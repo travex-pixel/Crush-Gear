@@ -45,6 +45,7 @@ const modes: Record<Mode, string> = {
 const wheels = { NORMAL_BALANCED: 'Balanced', HIGH_SPEED_SPIKE: 'Speed spike', WIDE_GRIP: 'Wide grip' };
 const biases = { BALANCED: 'Balanced', FRONT_DASH: 'Dash', REAR_SPIN: 'Spin' };
 const level = ['Rookie', 'Club', 'Ace', 'Champion'];
+const countLabel = (n: number, noun: string) => n + ' ' + noun + (n === 1 ? '' : 's');
 const num = (v: number) => String(v).padStart(2, '0');
 const tone = (v: number) => '#' + v.toString(16).padStart(6, '0');
 const art = (stem: string) =>
@@ -325,10 +326,10 @@ export class ArcadeUI {
     if (kind === 'records')
       body =
         '<h2>Trophy room</h2><p>' +
-        book.wins +
-        ' wins · ' +
-        book.matches +
-        ' fights · ' +
+        countLabel(book.wins, 'win') +
+        ' · ' +
+        countLabel(book.matches, 'fight') +
+        ' · ' +
         book.bestStreak +
         ' best streak</p><p>' +
         (book.bestTime
@@ -364,10 +365,10 @@ export class ArcadeUI {
     $('pilot').innerHTML =
       icons.records +
       '<span><b>Trophy room</b><small>' +
-      b.wins +
-      ' WINS&nbsp; / &nbsp;' +
-      b.medals.length +
-      ' MEDALS</small></span>';
+      countLabel(b.wins, 'win') +
+      '&nbsp; / &nbsp;' +
+      countLabel(b.medals.length, 'medal') +
+      '</small></span>';
     $('showName').innerHTML =
       '<small>' +
       g.code +
@@ -500,8 +501,8 @@ export class ArcadeUI {
     $('intermissionBody').innerHTML =
       `<div class="result-copy"><small>${s.reason.replaceAll('-', ' ')} · ${s.wins.slice(0, s.world.fighters.length).join(' – ')}</small><h2>${title}</h2>
  <h3>${victor?.name || 'Time up'}</h3>
- ${watch ? '' : `<div class="rating"><b>${grade(c.rating)}</b><span>${c.rating} / 100 &nbsp; · &nbsp; ${b.streak} streak<br>${c.counters} counters &nbsp; · &nbsp; ${c.locks} locks won</span></div>`}
- <p>${watch ? 'Broadcast complete' : cup ? s.ladder.points + ' cup points' : prize ? prize.name + ' build unlocked' : c.earned.length ? c.earned.join(' · ') : win ? b.wins + ' wins · ' + b.bestStreak + ' best streak' : s.tip}</p></div>
+ ${watch ? '' : `<div class="rating"><b>${grade(c.rating)}</b><span>${c.rating} / 100 &nbsp; · &nbsp; ${b.streak} streak<br>${countLabel(c.counters, 'counter')} &nbsp; · &nbsp; ${countLabel(c.locks, 'lock')} won</span></div>`}
+ <p>${watch ? 'Broadcast complete' : cup ? s.ladder.points + ' cup points' : prize ? prize.name + ' build unlocked' : c.earned.length ? c.earned.join(' · ') : win ? countLabel(b.wins, 'win') + ' · ' + b.bestStreak + ' best streak' : s.tip}</p></div>
  ${primary(cup && win ? 'tour' : 'again', cup && win ? 'Next round' : 'Rematch')}
  <div class="result-keys">${cup ? btn(win ? 'again' : 'tour', win ? 'Fight again' : 'Ladder') : btn('challenger', 'Next rival')}${btn('watch', 'Replay')}${btn('garage', 'Garage')}${btn('home', 'Home')}</div>`;
   }
