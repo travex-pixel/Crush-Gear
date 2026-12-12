@@ -1,0 +1,647 @@
+import type { PerspectiveCamera } from 'three';
+import type { GearState, World } from '../sim/types.ts';
+import type { SimEvent } from '../sim/events.ts';
+import { bankHeight } from '../sim/physics/bowlSdf.ts';
+import { asset } from '../render/assetManifest.ts';
+import { signatureInk } from './signatureInk.ts';
+import { Ink } from './projector.ts';
+
+const TAU = 2 * Math.PI;
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
+type Particle = {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  life: number;
+  max: number;
+  smoke: boolean;
+  color: string;
+};
+type Note = {
+  x: number;
+  y: number;
+  z: number;
+  life: number;
+  max: number;
+  text: string;
+  color: string;
+  badge: string;
+};
+type Mark = { x: number; z: number; tx: number; tz: number; life: number };
+type Pose = { x: number; y: number; z: number; yaw: number };
+type Track = {
+  poses: Pose[];
+  head: number;
+  count: number;
+  smoke: number;
+  sample: number;
+  cracked: boolean;
+};
+
+export class Effects {
+  reducedMotion = false;
+  private readonly ink: Ink;
+  private world: World | null = null;
+  private particles: Particle[] = Array.from({ length: 192 }, () => ({
+    x: 0,
+    y: 0,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    life: 0,
+    max: 1,
+    smoke: false,
+    color: '',
+  }));
+  private marks: Mark[] = Array.from({ length: 64 }, () => ({
+    x: 0,
+    z: 0,
+    tx: 0,
+    tz: 0,
+    life: 0,
+  }));
+  private notes: Note[] = Array.from({ length: 12 }, () => ({
+    x: 0,
+    y: 0,
+    z: 0,
+    life: 0,
+    max: 1,
+    text: '',
+    color: '',
+    badge: '',
+  }));
+  private tracks = new Map<number, Track>();
+  private particleHead = 0;
+  private markHead = 0;
+  private noteHead = 0;
+  private time = 0;
+  private flash = 0;
+  private goTime = 0;
+  private tunnel = 0;
+  private callout = 0;
+  private callActor = -1;
+  private generation = 0;
+  private shiftTime = 0;
+  private shiftActor = -1;
+  private arcHold = 0;
+  private arcA = -1;
+  private arcB = -1;
+  constructor(canvas: HTMLCanvasElement, camera: PerspectiveCamera) {
+    this.ink = new Ink(canvas, camera);
+  }
+  reset() {
+    for (const p of this.particles) p.life = 0;
+    for (const m of this.marks) m.life = 0;
+    for (const n of this.notes) n.life = 0;
+    this.tracks.clear();
+    this.world = null;
+    this.shiftTime = 0;
+    this.goTime = this.flash = this.tunnel = this.callout = this.arcHold = 0;
+    this.time = 0;
+    this.generation++;
+  }
+  dispose() {
+    this.reset();
+    this.ink.begin();
+    this.world = null;
+  }
+  private note(x: number, y: number, z: number, text: string, color: string, life = 0.76, badge = '') {
+    const slot = this.notes[this.noteHead++ % this.notes.length];
+    Object.assign(slot, { x, y, z, text, color, max: life, life, badge });
+  }
+  private spray(e: SimEvent, blue: boolean, n: number, amp: number) {
+    const f = this.world?.fighters.find((f) => f.id === e.actor);
+    const q = this.world?.fighters.find((f) => f.id === e.target);
+    const floor = bankHeight(e.x, e.z);
+    const yaw = f && q ? Math.atan2(q.x - f.x, q.z - f.z) : (f?.yaw ?? 0);
+    // Local sequence only. Replaying an event serial reproduces its cone of sparks.
+    let seed = ((e.serial + 1) * 1664525 + this.generation) >>> 0;
+    const rand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < n; i++) {
+      const slot = this.particles[this.particleHead++ % this.particles.length];
+      const theta = yaw + (i % 2 ? 1 : -1) * (0.46 + rand() * 1.3),
+        speed = (2.5 + rand() * 6) * amp;
+      const life = (0.14 + rand() * 0.27) * (blue ? 1.22 : 1);
+      Object.assign(slot, {
+        x: e.x,
+        y: Math.max(floor + 0.35, q && f ? (q.y + f.y) * 0.5 + 0.38 : floor + 0.38),
+        z: e.z,
+        vx: Math.sin(theta) * speed,
+        vy: 0.4 + rand() * 3.8,
+        vz: Math.cos(theta) * speed,
+        life,
+        max: life,
+        smoke: false,
+        color: blue ? (i % 3 ? '#64ceff' : '#f1fbff') : i % 4 ? '#ffac36' : '#fff2bd',
+      });
+    }
+  }
+  event(e: SimEvent) {
+    if (e.type === 'launch') {
+      this.reset();
+      return;
+    }
+    const f = this.world?.fighters.find((f) => f.id === e.actor),
+      y = f?.y ?? bankHeight(e.x, e.z);
+    switch (e.type) {
+      case 'go':
+        this.goTime = 0.44;
+        break;
+      case 'awakening':
+        this.spray(e, true, 42, 0.95);
+        this.note(e.x, y + 1.28, e.z, 'BLUE AWAKENING', '#96d9ff', 1.15);
+        break;
+      case 'vt':
+        this.shiftActor = e.actor;
+        this.shiftTime = 0.52;
+        break;
+      case 'perfect':
+        this.spray(e, false, 28, 1.2);
+        this.tunnel = 0.6;
+        this.note(e.x, y + 1.3, e.z, 'PERFECT LAUNCH', '#ffe7a0', 0.85, 'badge-perfect-launch');
+        break;
+      case 'impact':
+      case 'grind': {
+        const force = clamp(e.value * 0.06, 0.38, 1.65);
+        this.spray(e, false, e.type === 'grind' ? 4 : Math.min(36, Math.round(9 + force * 13)), force);
+        if (e.value > 12) this.flash = Math.max(this.flash, 0.075);
+        if (e.target >= 0 && e.type === 'impact' && e.value >= 3)
+          this.note(
+            e.x,
+            y + 0.95,
+            e.z,
+            ['DIRECT HIT', 'COUNTER RAM', 'SIDE SHRED'].includes(e.text) ? e.text : 'STRIKE',
+            '#ffe5ae',
+            0.58,
+          );
+        break;
+      }
+      case 'clash':
+      case 'clash-win':
+      case 'super-clash':
+        if (e.type === 'clash-win') this.note(e.x, y + 1.25, e.z, 'CLASH WIN!', '#a9eeff', 0.85);
+        this.arcHold = e.type === 'super-clash' ? 0.95 : 0.47;
+        this.arcA = e.actor;
+        this.arcB = e.target;
+        this.spray(e, true, e.type === 'super-clash' ? 54 : 23, 1.28);
+        if (e.type !== 'clash') this.flash = Math.max(this.flash, 0.105);
+        break;
+      case 'flip':
+        if (e.target >= 0) this.note(e.x, y + 1.95, e.z, 'SCOOP!', '#ffc46b', 0.7);
+        break;
+      case 'counter':
+      case 'save':
+      case 'recover':
+      case 'snap':
+        this.spray(e, true, 12, 0.62);
+        this.note(
+          e.x,
+          y + 1.16,
+          e.z,
+          {
+            counter: 'COUNTER',
+            save: 'RIM SAVE',
+            recover: 'SELF RIGHT',
+            snap: 'SNAP TURN',
+          }[e.type]!,
+          '#9aefff',
+        );
+        break;
+      case 'phase':
+        if (e.text === 'CALLOUT') {
+          this.callout = 0.55;
+          this.callActor = e.actor;
+        }
+        if (e.text === 'HITSTOP') {
+          this.flash = Math.max(this.flash, 0.12);
+          this.spray(e, false, 28, 1.5);
+        }
+        break;
+      case 'ko':
+        this.spray(e, false, 38, 1.45);
+        this.flash = Math.max(this.flash, 0.1);
+        this.note(
+          e.x,
+          Math.max(1.2, y + 1.4),
+          e.z,
+          e.text === 'destruction' ? 'GEAR CRACKED!' : e.text.replaceAll('-', ' ').toUpperCase(),
+          '#fff0b5',
+          1.1,
+          e.text === 'ring-out' ? 'badge-ring-out' : '',
+        );
+        break;
+    }
+  }
+  private sample(f: GearState, dt: number) {
+    let track = this.tracks.get(f.id);
+    if (!track) {
+      track = {
+        poses: Array.from({ length: 17 }, () => ({ x: 0, y: 0, z: 0, yaw: 0 })),
+        count: 0,
+        cracked: false,
+        head: 0,
+        sample: 0,
+        smoke: 0,
+      };
+      this.tracks.set(f.id, track);
+    }
+    if (f.damage > 65 && !track.cracked && !f.ko) {
+      track.cracked = true;
+      this.note(f.x, f.y + 1.25, f.z, 'GEAR CRACKED!', '#ffb180', 0.85);
+    }
+    track.sample -= dt;
+    track.smoke -= dt;
+    if (track.sample <= 0) {
+      const prev = track.poses[track.head];
+      if (track.count && f.airborne <= 0 && !f.ko && f.y <= bankHeight(f.x, f.z) + 0.12) {
+        const slip = Math.abs(f.vx * Math.cos(f.yaw) - f.vz * Math.sin(f.yaw));
+        const travel = Math.hypot(f.x - prev.x, f.z - prev.z);
+        if ((slip > 2.6 || f.spin > 8 || f.clash > 0) && travel > 0.08 && travel < 1.8) {
+          const offset = 0.58 * (this.markHead % 2 ? 1 : -1);
+          const mark = this.marks[this.markHead++ % 64];
+          Object.assign(mark, {
+            x: prev.x + Math.cos(prev.yaw) * offset,
+            z: prev.z - Math.sin(prev.yaw) * offset,
+            tx: f.x + Math.cos(f.yaw) * offset,
+            tz: f.z - Math.sin(f.yaw) * offset,
+            life: 3.7,
+          });
+        }
+      }
+      track.head = (track.head + 1) % 17;
+      track.count = Math.min(17, track.count + 1);
+      Object.assign(track.poses[track.head], {
+        x: f.x,
+        y: f.y,
+        z: f.z,
+        yaw: f.yaw,
+      });
+      track.sample = 0.035;
+    }
+    const mist = /mist/i.test(f.signature) && !!f.phase && f.phase !== 'RECOVERY';
+    if ((f.damage > 65 || mist) && !f.ko && track.smoke <= 0) {
+      const p = this.particles[this.particleHead++ % this.particles.length];
+      const a = f.yaw + Math.PI + 0.37 * Math.sin(this.time * 9 + f.id);
+      Object.assign(p, {
+        x: f.x + Math.sin(a) * 0.76,
+        y: f.y + 0.6,
+        z: f.z + Math.cos(a) * 0.76,
+        vx: Math.sin(a) * 0.35,
+        vy: mist ? 0.72 : 1.1,
+        vz: Math.cos(a) * 0.35,
+        smoke: true,
+        color: mist ? '#dcccf3' : '#685c52',
+        max: 0.83,
+        life: 0.83,
+      });
+      track.smoke = mist ? 0.08 : 0.15;
+    }
+    return track;
+  }
+  private trails(f: GearState, tr: Track) {
+    const ink = this.ink,
+      c = ink.ctx,
+      fx = Math.sin(f.yaw),
+      fz = Math.cos(f.yaw);
+    const lightning = /lightning flash/i.test(f.signature) && !!f.phase;
+    // Retain up to sixteen historical poses. Lightning silhouettes depict the
+    // machine's actual heading through the turn, including missed attacks.
+    if (lightning) {
+      for (let i = tr.count - 1; i >= 1; i--) {
+        const p = tr.poses[(tr.head - i + 17) % 17],
+          sx = Math.cos(p.yaw),
+          sz = -Math.sin(p.yaw),
+          dx = -sz,
+          dz = sx;
+        ink.trace(
+          6,
+          (n) => {
+            const k = Math.round(n * 6),
+              side = [0, -0.74, -0.66, 0, 0.66, 0.74, 0][k],
+              fore = [1.5, 0.45, -0.9, -1.1, -0.9, 0.45, 1.5][k];
+            ink.project(p.x + side * sx + fore * dx, p.y + 0.36, p.z + side * sz + fore * dz);
+          },
+          i % 3 ? '#9279ff' : '#86deff',
+          1,
+          0.047 + 0.15 * (1 - i / 17),
+          true,
+        );
+      }
+    }
+    if (f.ko || f.rpm < 1000 || f.inverted > 0) return;
+    const speed = Math.hypot(f.vx, f.vz),
+      strength = clamp(Math.max(speed / 12, this.shiftActor === f.id ? this.shiftTime * 2.2 : 0), 0, 1);
+    if (strength < 0.28 && !f.clash) return;
+    c.globalCompositeOperation = 'lighter';
+    const burn = f.vt === 'FRONT_DASH',
+      spin = f.vt === 'REAR_SPIN',
+      color = burn ? '#ffbd48' : spin ? '#55e6f0' : '#9abfe7';
+    for (const side of [-1, 1]) {
+      const path = Math.min(tr.count - 1, burn ? 6 : 4);
+      if (path < 1) continue;
+      ink.trace(
+        path,
+        (n) => {
+          const p = tr.poses[(tr.head - Math.round(n * path) + 17) % 17];
+          ink.project(
+            p.x + side * Math.cos(p.yaw) * 0.55 - Math.sin(p.yaw) * 0.7,
+            p.y + 0.32,
+            p.z - side * Math.sin(p.yaw) * 0.55 - Math.cos(p.yaw) * 0.7,
+          );
+        },
+        color,
+        1.55,
+        0.18 + 0.31 * strength,
+      );
+    }
+    if (burn) {
+      const pulse = 0.76 + 0.24 * Math.sin(this.time * 33 + f.id);
+      for (const s of [-1, 1])
+        ink.trace(
+          3,
+          (n) => {
+            const k = Math.round(n * 3),
+              width = (k === 0 ? -0.13 : k === 2 ? 0.13 : 0) + s * 0.48;
+            const l = k === 1 ? 1.03 + strength * pulse : 1;
+            ink.project(
+              f.x + width * fz - l * fx,
+              f.y + (k === 1 ? 0.25 : 0.33),
+              f.z - width * fx - l * fz,
+            );
+          },
+          '#ffac3e',
+          1,
+          strength * 0.68,
+          true,
+        );
+    } else if (spin) {
+      for (let i = 0; i < 2; i++)
+        ink.trace(
+          15,
+          (n) => {
+            const t = this.time * 7 + i * Math.PI + n * 3,
+              radius = 0.96 + n * 0.39;
+            ink.project(f.x + Math.cos(t) * radius, f.y + 0.1 + n * 0.54, f.z + Math.sin(t) * radius);
+          },
+          '#63dded',
+          1.8,
+          0.62 * strength,
+        );
+    }
+    c.globalCompositeOperation = 'source-over';
+  }
+  private pop(x: number, y: number, z: number, label: string, color: string, opacity = 1, big = false) {
+    const ink = this.ink,
+      c = ink.ctx;
+    if (!ink.project(x, y, z)) return;
+    c.save();
+    c.globalAlpha = opacity;
+    c.textAlign = 'center';
+    c.textBaseline = 'bottom';
+    c.font =
+      (big ? 'italic 900 ' : '700 ') +
+      (big ? clamp(ink.h * 0.11, 44, 84) : 14) +
+      'px "Barlow Condensed", sans-serif';
+    c.lineWidth = 3.5;
+    c.strokeStyle = '#15212b';
+    c.strokeText(label, ink.sx, ink.sy);
+    c.fillStyle = color;
+    c.fillText(label, ink.sx, ink.sy);
+    c.restore();
+  }
+  private call(f: GearState) {
+    const ink = this.ink,
+      c = ink.ctx,
+      w = ink.w,
+      h = ink.h;
+    const u = clamp((0.55 - this.callout) / 0.55, 0, 1),
+      inOut = Math.min(1, u * 11, (1 - u) * 10);
+    const width = Math.min(w * 0.92, 680),
+      height = clamp(h * 0.17, 74, 124);
+    const x = (w - width) / 2 + (1 - inOut) * w * (u < 0.5 ? -1 : 1),
+      y = h * (w < h ? 0.19 : 0.21);
+    const color = '#' + f.gear.accent.toString(16).padStart(6, '0');
+    c.save();
+    c.translate(x, y);
+    c.beginPath();
+    c.moveTo(20, 0);
+    c.lineTo(width, 0);
+    c.lineTo(width - 20, height);
+    c.lineTo(0, height);
+    c.closePath();
+    c.clip();
+    c.fillStyle = '#0a1825';
+    c.fillRect(0, 0, width, height);
+    c.fillStyle = color;
+    c.fillRect(0, 0, width, 3);
+    c.fillRect(0, height - 4, width, 4);
+    c.fillStyle = color;
+    c.globalAlpha = 0.16;
+    c.beginPath();
+    c.moveTo(35, 0);
+    c.lineTo(width * 0.39, 0);
+    c.lineTo(width * 0.26, height);
+    c.lineTo(0, height);
+    c.fill();
+    c.globalAlpha = 1;
+    const art = asset(f.gear.spirit);
+    c.drawImage(art, 12, -height * 0.14, height * 1.26, height * 1.26);
+    c.textBaseline = 'middle';
+    c.fillStyle = color;
+    c.font = '700 ' + clamp(height * 0.13, 10, 16) + 'px "IBM Plex Mono", monospace';
+    const left = height * 1.22;
+    c.fillText(f.gear.fighter.toUpperCase(), left, height * 0.27, width - left - 27);
+    c.font = 'italic 900 ' + clamp(height * 0.4, 24, 49) + 'px "Barlow Condensed", sans-serif';
+    c.fillStyle = '#fff7e1';
+    c.fillText(
+      (f.signature || f.gear.moves[f.moveIndex] || f.gear.name).toUpperCase(),
+      left,
+      height * 0.6,
+      width - left - 24,
+    );
+    c.restore();
+  }
+  update(world: World, dt: number) {
+    dt = clamp(dt, 0, 0.12);
+    if (this.world && this.world !== world) this.reset();
+    this.world = world;
+    this.time += dt;
+    this.shiftTime -= dt;
+    const ink = this.ink,
+      c = ink.ctx;
+    ink.begin();
+    for (const m of this.marks)
+      if (m.life > 0) {
+        m.life -= dt;
+        ink.line(
+          m.x,
+          bankHeight(m.x, m.z) + 0.015,
+          m.z,
+          m.tx,
+          bankHeight(m.tx, m.tz) + 0.015,
+          m.tz,
+          '#342f32',
+          2.1,
+          0.24 * clamp(m.life, 0.01, 1),
+        );
+      }
+    for (const f of world.fighters) {
+      const tr = this.sample(f, dt);
+      this.trails(f, tr);
+      // A contracting red marker tracks the actual counter window at the nose.
+      if (!f.ko && f.telegraph > 0 && !f.clash) {
+        const x = f.x + Math.sin(f.yaw) * 1.22,
+          z = f.z + Math.cos(f.yaw) * 1.22;
+        const u = clamp(f.telegraph / 0.32, 0, 1);
+        ink.ring(x, f.y + 0.23, z, 0.42 + u * 0.7, '#fc503e', 3, 0.92);
+        if (ink.project(x, f.y + 1.05, z)) {
+          c.save();
+          c.translate(ink.sx, ink.sy);
+          c.rotate(Math.PI * 0.25);
+          c.fillStyle = '#d02827';
+          c.fillRect(-9, -9, 18, 18);
+          c.strokeStyle = '#fff5de';
+          c.lineWidth = 1.6;
+          c.strokeRect(-9, -9, 18, 18);
+          c.rotate(-Math.PI * 0.25);
+          c.fillStyle = '#fff';
+          c.font = '900 16px sans-serif';
+          c.textAlign = 'center';
+          c.fillText('!', 0, 6);
+          c.restore();
+        }
+      }
+      if (!f.ko && f.phase) signatureInk(ink, f, world.fighters[f.target], this.time);
+    }
+    if (this.arcHold > 0) {
+      this.arcHold -= dt;
+      const a = world.fighters.find((f) => f.id === this.arcA),
+        b = world.fighters.find((f) => f.id === this.arcB);
+      if (a && b) {
+        const nx = b.x - a.x,
+          nz = b.z - a.z,
+          len = Math.hypot(nx, nz) || 1;
+        for (let j = 0; j < 3; j++)
+          ink.trace(
+            9,
+            (t) => {
+              const zig =
+                Math.sin(Math.round(t * 9) * 11 + j * 9 + Math.floor(this.time * 22)) *
+                0.31 *
+                Math.sin(t * Math.PI);
+              ink.project(
+                a.x + nx * t + (nz / len) * zig,
+                (1 - t) * a.y + t * b.y + 0.47 + Math.sin(t * Math.PI) * (0.28 + j * 0.31) + zig,
+                b.z * t + a.z * (1 - t) - (nx / len) * zig,
+              );
+            },
+            j ? '#68c9ff' : '#e9fbff',
+            j ? 1.4 : 2.7,
+            clamp(this.arcHold * 3, 0, 1),
+          );
+      }
+    }
+    c.save();
+    for (const p of this.particles)
+      if (p.life > 0) {
+        p.life -= dt;
+        if (p.life <= 0) continue;
+        p.x += dt * p.vx;
+        p.y += dt * p.vy;
+        p.z += dt * p.vz;
+        if (p.smoke) {
+          if (!ink.project(p.x, p.y, p.z)) continue;
+          const rad = (1 - p.life / p.max) * 8 + 2;
+          c.beginPath();
+          c.globalAlpha = (0.19 * p.life) / p.max;
+          c.fillStyle = p.color;
+          c.arc(ink.sx, ink.sy, rad, 0, TAU);
+          c.fill();
+        } else {
+          p.vy -= dt * 9;
+          ink.line(
+            p.x,
+            p.y,
+            p.z,
+            p.x - 0.053 * p.vx,
+            p.y - 0.053 * p.vy,
+            p.z - 0.053 * p.vz,
+            p.color,
+            1.5,
+            clamp((p.life / p.max) * 2, 0, 1),
+          );
+        }
+      }
+    c.restore();
+    for (const n of this.notes)
+      if (n.life > 0) {
+        n.life -= dt;
+        const height = n.y + (1 - n.life / n.max) * 0.95;
+        if (n.badge && ink.project(n.x, height, n.z)) {
+          c.save();
+          c.globalAlpha = clamp(n.life * 4, 0, 1);
+          const size = clamp(ink.h * 0.075, 34, 62);
+          c.drawImage(asset(n.badge), ink.sx - size / 2, ink.sy - size - 17, size, size);
+          c.restore();
+        }
+        this.pop(n.x, height, n.z, n.text, n.color, clamp(n.life * 4, 0, 1));
+      }
+    for (const f of world.fighters)
+      if (f.inverted > 0 && !f.ko)
+        this.pop(f.x, f.y + 1.42, f.z, String(Math.ceil(f.inverted)), '#ff3c37', 0.82, true);
+    if (this.tunnel > 0) {
+      this.tunnel -= dt;
+      if (!this.reducedMotion) {
+        c.save();
+        c.translate(ink.w / 2, ink.h * 0.47);
+        c.strokeStyle = '#ffe6a7';
+        c.lineWidth = 1.5;
+        c.globalAlpha = clamp(this.tunnel * 0.9, 0, 0.5);
+        c.beginPath();
+        for (let i = 0; i < 26; i++) {
+          const a = (i * TAU) / 26 + 0.05 * Math.sin(i * 3.7),
+            k = 0.63 + 0.06 * Math.sin(i + this.time * 21),
+            rx = ink.w * 0.69,
+            ry = ink.h * 0.72;
+          c.moveTo(Math.cos(a) * rx * k, Math.sin(a) * ry * k);
+          c.lineTo(Math.cos(a) * rx, Math.sin(a) * ry);
+        }
+        c.stroke();
+        c.restore();
+      }
+    }
+    if (this.flash > 0) {
+      this.flash -= dt;
+      if (!this.reducedMotion) {
+        c.fillStyle = 'rgba(255,249,224,' + clamp(this.flash * 2, 0, 0.23) + ')';
+        c.fillRect(0, 0, ink.w, ink.h);
+      }
+    }
+    if (this.goTime > 0) {
+      this.goTime -= dt;
+      c.save();
+      c.globalAlpha = clamp(this.goTime * 5, 0, 1);
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = 'italic 900 ' + clamp(ink.h * 0.15, 56, 115) + 'px "Barlow Condensed", sans-serif';
+      c.lineWidth = 7;
+      c.strokeStyle = '#122234';
+      c.strokeText('GO!', ink.w * 0.5, ink.h * 0.48);
+      c.fillStyle = '#ffd259';
+      c.fillText('GO!', ink.w * 0.5, ink.h * 0.48);
+      c.restore();
+    }
+    if (this.callout > 0) {
+      const f = world.fighters[this.callActor];
+      if (f) this.call(f);
+      this.callout -= dt;
+    }
+  }
+}

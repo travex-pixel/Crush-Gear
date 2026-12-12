@@ -1,0 +1,424 @@
+import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
+import type { GearState, World } from '../sim/types.ts';
+import type { SimEvent } from '../sim/events.ts';
+import { bankHeight, rimDistance } from '../sim/physics/bowlSdf.ts';
+import { fitSubjects } from './framing.ts';
+
+export type DirectionMode = 'FULL' | 'LITE' | 'TACTICAL';
+export type Shot =
+  | 'ZENITH_FLOODLIGHT_KO'
+  | 'VICTORY_HERO_SKID'
+  | 'SUPER_CLASH_AERIAL'
+  | 'FINISHER_CINEMATIC'
+  | 'CLASH_ORBIT'
+  | 'RIM_CLAW_SAVE_CAM'
+  | 'MODE_MACRO'
+  | 'LAUNCH_TUNNEL'
+  | 'ANT_EYE_CHASE'
+  | 'TACTICAL_FOLLOW'
+  | 'BROADCAST_ESTABLISH';
+const priority: Record<Shot, number> = {
+  ZENITH_FLOODLIGHT_KO: 10,
+  VICTORY_HERO_SKID: 9,
+  SUPER_CLASH_AERIAL: 8,
+  FINISHER_CINEMATIC: 7,
+  RIM_CLAW_SAVE_CAM: 6,
+  CLASH_ORBIT: 5,
+  LAUNCH_TUNNEL: 4,
+  MODE_MACRO: 3,
+  ANT_EYE_CHASE: 2,
+  BROADCAST_ESTABLISH: 1,
+  TACTICAL_FOLLOW: 0,
+};
+const { clamp, lerp } = MathUtils;
+const clamp01 = (n: number) => clamp(n, 0, 1);
+
+/** The director receives committed physics events. Editing its state cannot alter a fighter or consume the sim RNG. */
+export class CameraDirector {
+  mode: DirectionMode = 'FULL';
+  shot: Shot = 'BROADCAST_ESTABLISH';
+  reducedMotion = false;
+  private readonly camera: PerspectiveCamera;
+  private position = new Vector3();
+  private target = new Vector3();
+  private base = new Vector3();
+  private look = new Vector3();
+  private impulse = new Vector3();
+  private focus = -1;
+  private rival = -1;
+  private winner = -1;
+  private hold = 0.65;
+  private age = 0;
+  private clock = 0;
+  private earliestChase = 1.5;
+  private macroAfter = 1.5;
+  private cut = true;
+  private lens = 48;
+  private orbit = 0;
+  private detailSide = 1;
+  private koAngle = 0;
+  private round = -1;
+  private pair: GearState[] = [];
+  private active: GearState[] = [];
+  private stage: string = '';
+  private lastMode: DirectionMode = 'FULL';
+  private lastWorld: World | null = null;
+
+  constructor(camera: PerspectiveCamera) {
+    this.camera = camera;
+  }
+  get timeScale() {
+    return this.mode === 'FULL' && this.shot === 'ZENITH_FLOODLIGHT_KO' ? 0.25 : 1;
+  }
+
+  private take(shot: Shot, hold: number, actor = -1, target = -1, force = false) {
+    if (this.mode === 'TACTICAL' && shot !== 'TACTICAL_FOLLOW' && shot !== 'BROADCAST_ESTABLISH')
+      return;
+    if (
+      this.mode === 'LITE' &&
+      ['ANT_EYE_CHASE', 'MODE_MACRO', 'CLASH_ORBIT', 'ZENITH_FLOODLIGHT_KO'].includes(shot)
+    )
+      return;
+    if (!force && this.hold > 0 && priority[this.shot] > priority[shot]) return;
+    if (shot !== this.shot || actor !== this.focus) {
+      this.age = 0;
+      this.cut = true;
+      this.orbit = Math.atan2(this.position.x - this.look.x, this.position.z - this.look.z);
+    }
+    this.shot = shot;
+    this.hold = hold;
+    this.focus = actor;
+    this.rival = target;
+  }
+  reset() {
+    this.shot = 'BROADCAST_ESTABLISH';
+    this.hold = 0.65;
+    this.focus = this.rival = this.winner = -1;
+    this.age = 0;
+    this.clock = 0;
+    this.earliestChase = this.macroAfter = 1.5;
+    this.cut = true;
+    this.impulse.set(0, 0, 0);
+  }
+  event(e: SimEvent) {
+    switch (e.type) {
+      case 'launch':
+        this.reset();
+        this.take('LAUNCH_TUNNEL', 3.2, e.actor, e.target, true);
+        break;
+      case 'perfect':
+        this.take('LAUNCH_TUNNEL', 0.85, e.actor, e.target, true);
+        break;
+      case 'go':
+        this.clock = 0;
+        this.earliestChase = this.macroAfter = 1.5;
+        this.take('TACTICAL_FOLLOW', 0.7, 0, -1, true);
+        break;
+      case 'vt': {
+        // The controls still acknowledge every shift. Reserve the macro for
+        // a gap in the exchange, with at least six wall seconds between inserts.
+        if (this.reducedMotion || this.clock < this.macroAfter || (this.lastWorld?.time ?? 0) < 1.5)
+          break;
+        const subject = this.lastWorld?.fighters.find((f) => f.id === e.actor);
+        const other = this.lastWorld?.fighters.find((f) => f.id === subject?.target);
+        if (subject && other) {
+          const x = other.x - subject.x,
+            z = other.z - subject.z,
+            d = Math.hypot(x, z) || 1;
+          const closing = ((subject.vx - other.vx) * x + (subject.vz - other.vz) * z) / d;
+          if ((closing > 2 && (d - 1.5) / closing < 0.72) || (this.camera.aspect < 0.93 && d > 4.5))
+            break;
+        }
+        this.take('MODE_MACRO', this.camera.aspect < 0.93 ? 0.42 : 0.56, e.actor, e.target);
+        if (this.shot === 'MODE_MACRO') this.macroAfter = this.clock + 6;
+        break;
+      }
+      case 'clash':
+        this.take('CLASH_ORBIT', 1.45, e.actor, e.target);
+        break;
+      case 'signature':
+        this.stage = 'WINDUP';
+        this.take('FINISHER_CINEMATIC', 2.4, e.actor, e.target);
+        break;
+      case 'phase':
+        if (e.actor === this.focus && this.shot === 'FINISHER_CINEMATIC') {
+          this.stage = e.text;
+          if (this.stage === 'APEX') this.cut = true;
+          this.hold = this.stage === 'RECOVERY' ? 0.38 : 0.95;
+        }
+        break;
+      case 'super-clash':
+        this.take('SUPER_CLASH_AERIAL', 1.72, e.actor, e.target);
+        break;
+      case 'rim':
+      case 'save':
+        this.take('RIM_CLAW_SAVE_CAM', 1.02, e.actor, e.target);
+        break;
+      case 'ko':
+        if (this.mode === 'LITE') this.take('BROADCAST_ESTABLISH', 1.05, e.actor, e.target, true);
+        else this.take('ZENITH_FLOODLIGHT_KO', 1.05, e.actor, e.target, true);
+        break;
+      case 'win':
+        this.winner = e.actor;
+        if (this.shot !== 'ZENITH_FLOODLIGHT_KO')
+          this.take('VICTORY_HERO_SKID', 1.6, e.actor, -1, true);
+        break;
+    }
+    if (['impact', 'counter', 'super-clash', 'clash-win', 'ko'].includes(e.type)) {
+      // Kick away from the actual contact on the camera plane. A smooth, damped
+      // return keeps minor taps readable without turning the lens into noise.
+      const amplitude = clamp(e.value * 0.035, e.type === 'impact' ? 0.025 : 0.11, 0.28);
+      this.impulse
+        .set(this.look.x - e.x, 0.46, this.look.z - e.z)
+        .normalize()
+        .multiplyScalar(amplitude);
+    }
+  }
+  private lastAspect = 0;
+  update(w: World, dt: number) {
+    if (Math.abs(this.camera.aspect - this.lastAspect) > 0.05) this.cut = true;
+    this.lastAspect = this.camera.aspect;
+    if (!w.fighters.length) return;
+    if (this.lastWorld !== w || this.round !== w.round) {
+      if (this.shot !== 'LAUNCH_TUNNEL') this.reset();
+      this.lastWorld = w;
+      this.round = w.round;
+    }
+    if (this.lastMode !== this.mode) {
+      this.take('TACTICAL_FOLLOW', 0.65, 0, -1, true);
+      this.lastMode = this.mode;
+    }
+    dt = clamp(dt, 0, 0.12);
+    this.age += dt;
+    this.clock += dt;
+    this.hold -= dt;
+    this.active.length = 0;
+    for (const f of w.fighters) if (!f.ko) this.active.push(f);
+    const owner = this.active.find((f) => f.id === 0) ?? this.active[0] ?? w.fighters[0];
+    const focus = w.fighters.find((f) => f.id === this.focus) ?? owner;
+    const rival =
+      w.fighters.find((f) => f.id === (this.rival >= 0 ? this.rival : focus.target) && f !== focus) ??
+      this.active.find((f) => f !== focus) ??
+      w.fighters.find((f) => f !== focus) ??
+      focus;
+    if (this.hold <= 0) {
+      if (this.shot === 'ZENITH_FLOODLIGHT_KO')
+        this.take('VICTORY_HERO_SKID', 1.4, this.winner >= 0 ? this.winner : owner.id, -1, true);
+      else if (this.shot === 'VICTORY_HERO_SKID' && this.active.length <= 1) this.hold = 0.8;
+      else if (this.shot !== 'TACTICAL_FOLLOW') {
+        this.take('TACTICAL_FOLLOW', 1.1, owner.id, -1, true);
+        this.earliestChase = this.clock + 3;
+      } else if (
+        this.mode === 'FULL' &&
+        !this.reducedMotion &&
+        this.camera.aspect >= 0.93 &&
+        this.clock >= this.earliestChase &&
+        this.active.length <= 2
+      ) {
+        const x = rival.x - owner.x,
+          z = rival.z - owner.z,
+          d = Math.hypot(x, z) || 1;
+        const closing = ((owner.vx - rival.vx) * x + (owner.vz - rival.vz) * z) / d;
+        if (d > 3.2 && closing > 3 && (d - 1.5) / closing < 1.25) {
+          this.take('ANT_EYE_CHASE', 0.9, owner.id, rival.id);
+          this.earliestChase = this.clock + 5;
+        }
+      }
+    }
+    const a = w.fighters.find((f) => f.id === this.focus) ?? owner;
+    const b =
+      w.fighters.find((f) => f.id === this.rival && f !== a) ??
+      w.fighters.find((f) => f.id === a.target && f !== a && !f.ko) ??
+      this.active.find((f) => f !== a) ??
+      rival;
+    this.pair.length = 0;
+    this.pair.push(a, b);
+    const wide = this.shot === 'TACTICAL_FOLLOW' || this.shot === 'BROADCAST_ESTABLISH';
+    const framed = wide && this.active.length ? this.active : this.pair;
+    let x = 0,
+      z = 0,
+      y = 0;
+    for (const f of framed) {
+      x += f.x / framed.length;
+      z += f.z / framed.length;
+      y = Math.max(y, f.y);
+    }
+    const dx = b.x - a.x,
+      dz = b.z - a.z,
+      d = Math.hypot(dx, dz) || 0.01;
+    const sideX = dz / d,
+      sideZ = -dx / d;
+    const fx = Math.sin(a.yaw),
+      fz = Math.cos(a.yaw),
+      portrait = this.camera.aspect < 0.92;
+    let lens = 46,
+      spring = 7,
+      fit = false;
+    this.target.set(x, 0.48 + y * 0.5, z);
+    if (this.cut) {
+      this.detailSide = dx * fz - dz * fx > 0 ? -1 : 1;
+      if (this.shot === 'ZENITH_FLOODLIGHT_KO') {
+        // Pick a low lens position inside the deck and clear of other machines.
+        // Keep the bay fixed during the fall, avoiding a jump if the victor moves.
+        let best = -Infinity;
+        for (let i = 0; i < 12; i++) {
+          const angle = a.yaw + (i * Math.PI) / 6,
+            ox = Math.sin(angle) * 3.05,
+            oz = Math.cos(angle) * 3.05;
+          let score =
+            Math.min(1, rimDistance(a.x + ox, a.z + oz)) * 3 + Math.cos(angle - a.yaw - 0.65) * 0.4;
+          for (const other of w.fighters) {
+            if (other === a) continue;
+            const vx = other.x - a.x,
+              vz = other.z - a.z;
+            const t = clamp((ox * vx + oz * vz) / (3.05 * 3.05), 0, 1);
+            score -= Math.max(0, 1.9 - Math.hypot(vx - t * ox, vz - t * oz)) * 6;
+          }
+          if (score > best) {
+            this.koAngle = angle;
+            best = score;
+          }
+        }
+      }
+    }
+    switch (this.shot) {
+      case 'BROADCAST_ESTABLISH':
+        this.position.set(x + 6.5, 11 + y * 0.42, z + 13);
+        fit = true;
+        lens = 51;
+        spring = 4;
+        break;
+      case 'TACTICAL_FOLLOW': {
+        const pull = 5.2 + d * 0.44;
+        this.position.set(
+          x + pull * (portrait ? 0.92 : 0.31),
+          0.7 + y * 0.52 + pull * 0.77,
+          z + pull * (portrait ? 0.3 : 0.83),
+        );
+        fit = true;
+        spring = 5;
+        break;
+      }
+      case 'ANT_EYE_CHASE':
+        this.position.set(
+          a.x - fx * 3.8 + fz * 0.8,
+          Math.max(0.22, a.y + 0.26),
+          a.z - fz * 3.8 - fx * 0.8,
+        );
+        this.target.set(a.x + fx * 2, a.y + 0.48, a.z + fz * 2);
+        lens = 70;
+        spring = 11;
+        break;
+      case 'LAUNCH_TUNNEL': {
+        const pull = 3.3 - Math.min(0.8, this.age * 0.32);
+        this.position.set(a.x - fx * pull + fz * 1.6, a.y + 0.62, a.z - fz * pull - fx * 1.6);
+        this.target.set(a.x + fx * 1.6, a.y + 0.44, a.z + fz * 1.6);
+        lens = 61;
+        break;
+      }
+      case 'MODE_MACRO':
+        this.position.set(
+          a.x + fz * 2.25 * this.detailSide + fx * 0.64,
+          a.y + 0.62,
+          a.z - fx * 2.25 * this.detailSide + fz * 0.64,
+        );
+        this.target.set(a.x + 0.35 * fx, a.y + 0.38, a.z + 0.35 * fz);
+        if (portrait) {
+          this.target.set(x, 0.5 + y * 0.5, z);
+          this.position.y += 0.75;
+          fit = true;
+        }
+        lens = 60;
+        spring = 15;
+        break;
+      case 'CLASH_ORBIT': {
+        const angle = this.orbit + this.age * (this.reducedMotion ? 0.09 : 0.65);
+        this.position.set(x + Math.sin(angle) * 4.2, 1.35 + y * 0.5, z + Math.cos(angle) * 4.2);
+        lens = 55;
+        fit = true;
+        break;
+      }
+      case 'SUPER_CLASH_AERIAL':
+        this.position.set(x + 0.3, 7.9 + y + d * 0.24, z + 1.8);
+        lens = 53;
+        fit = true;
+        break;
+      case 'FINISHER_CINEMATIC': {
+        if (this.stage === 'WINDUP' || this.stage === 'CALLOUT') {
+          this.position.set(
+            a.x + fz * 2.9 * this.detailSide + fx,
+            a.y + 0.79,
+            a.z - fx * 2.9 * this.detailSide + fz,
+          );
+          this.target.set(a.x + 0.4 * fx, a.y + 0.46, a.z + 0.4 * fz);
+          lens = 52;
+          if (portrait) {
+            this.target.set(a.x, a.y + 0.53, a.z);
+            const distance = Math.max(4.2, 3.65 / this.camera.aspect);
+            this.position.sub(this.target).normalize().multiplyScalar(distance).add(this.target);
+          }
+        } else {
+          const flank = sideX * 0.82 + sideZ * 0.58 >= 0 ? 1 : -1;
+          this.position.set(
+            x + sideX * flank * (4 + d * 0.45),
+            1.1 + y * 0.53,
+            z + sideZ * flank * (4 + d * 0.45),
+          );
+          fit = true;
+          lens = 56;
+        }
+        break;
+      }
+      case 'RIM_CLAW_SAVE_CAM': {
+        const len = Math.hypot(a.x, a.z) || 1;
+        this.position.set(
+          a.x - (a.x / len) * 3.6 + (a.z / len) * 1.4,
+          a.y + 1.3,
+          a.z - (a.z / len) * 3.6 - (a.x / len) * 1.4,
+        );
+        this.target.set(a.x, a.y + 0.55, a.z);
+        lens = 54;
+        break;
+      }
+      case 'ZENITH_FLOODLIGHT_KO': {
+        const u = clamp01(this.age / 1.05);
+        this.position.set(
+          a.x + Math.sin(this.koAngle) * (3.05 + u * 0.7),
+          Math.max(0.19, a.y * 0.29 + 0.13),
+          a.z + Math.cos(this.koAngle) * (3.05 + u * 0.7),
+        );
+        this.target.set(a.x, Math.max(0.65, a.y + 0.42) + Math.sin(Math.PI * u) * 1.25, a.z);
+        lens = 60 - 9 * u;
+        spring = 9;
+        break;
+      }
+      case 'VICTORY_HERO_SKID': {
+        const yaw = a.yaw + 0.74 - this.age * 0.13;
+        this.position.set(a.x + Math.sin(yaw) * 4.5, a.y + 1.35, a.z + Math.cos(yaw) * 4.5);
+        this.target.set(a.x, a.y + 0.47, a.z);
+        lens = 42;
+        break;
+      }
+    }
+    this.position.y = Math.max(this.position.y, bankHeight(this.position.x, this.position.z) + 0.13);
+    if (fit) fitSubjects(this.position, this.target, lens, this.camera.aspect, framed, 1.65);
+    const weight = this.cut ? 1 : -Math.expm1(-spring * dt);
+    this.cut = false;
+    this.look.lerp(this.target, weight);
+    this.base.lerp(this.position, weight);
+    this.lens = lerp(this.lens, lens, weight);
+    // The damped transition can lag rapid separation or a viewport change.
+    // Pull straight back just enough to keep the competitors in frame.
+    if (fit) fitSubjects(this.base, this.look, this.lens, this.camera.aspect, framed, 1.12);
+    this.camera.position.copy(this.base);
+    if (!this.reducedMotion && this.mode !== 'TACTICAL')
+      this.camera.position.addScaledVector(this.impulse, Math.sin(this.clock * 58));
+    this.impulse.multiplyScalar(Math.exp(-10 * dt));
+    this.camera.lookAt(this.look);
+    if (Math.abs(this.lens - this.camera.fov) > 0.01) {
+      this.camera.fov = this.lens;
+      this.camera.updateProjectionMatrix();
+    }
+    this.camera.updateMatrixWorld();
+  }
+}

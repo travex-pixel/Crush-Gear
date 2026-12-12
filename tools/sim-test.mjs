@@ -43,7 +43,7 @@ async function run() {
 
   const browser = await chromium.launch({
     headless: true,
-    executablePath: "/opt/ms-playwright/chromium-1255/chrome-linux64/chrome",
+    executablePath: process.env.CHROMIUM_PATH ?? (fs.existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined),
     args: [
       "--use-gl=angle",
       "--use-angle=swiftshader",
@@ -71,7 +71,7 @@ async function run() {
     });
 
     console.log("1. Testing root / and 4-machine x 3-arena headless balance sim ...");
-    await page.goto(`http://127.0.0.1:${PORT}/?seed=1337`, { waitUntil: "domcontentloaded" });
+    await page.goto(`http://127.0.0.1:${PORT}/legacy.html?seed=1337`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector("#title.show", { timeout: 25000 });
     await page.screenshot({ path: path.join(OUT_DIR, "m2-title.png"), animations: "disabled" });
 
@@ -263,8 +263,8 @@ async function run() {
     }));
     console.log("Cup Bout 1 active:", JSON.stringify(cupMatchState));
 
-    console.log("7. Verifying /play/ route ...");
-    await page.goto(`http://127.0.0.1:${PORT}/play/`, { waitUntil: "domcontentloaded" });
+    console.log("7. Verifying legacy entry ...");
+    await page.goto(`http://127.0.0.1:${PORT}/legacy.html`, { waitUntil: "domcontentloaded" });
     await page.waitForSelector("#title.show", { timeout: 25000 });
 
     console.log("Summary -> Errors:", errors.length, "BadHTTP:", badResponses.length);

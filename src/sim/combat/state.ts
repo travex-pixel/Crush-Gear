@@ -1,0 +1,144 @@
+import type { EventKind } from '../events.ts';
+import type { GearState, World } from '../types.ts';
+
+export interface MotorState {
+  desiredYaw: number;
+  drive: number;
+  thrust: number;
+  steerBoost: number;
+  side: number;
+  brainTick: number;
+  holdPlan: number;
+  brake: number;
+  ram: number;
+  evasion: number;
+  hitUntil: number;
+  hazardUntil: number;
+  lastSignature: number;
+  wakeUntil: number;
+  clashEnemy: number;
+  clashScore: number;
+  clashTime: number;
+  superClash: boolean;
+  tapLock: number;
+  recoveryDrive: number;
+  recoveryHeld: boolean;
+  flipGuard: number;
+  hidden: number;
+  move: string;
+  pattern: string;
+  strikeDone: boolean;
+  heading: number;
+  goalX: number;
+  goalZ: number;
+  popups: number;
+  adapt: number;
+  round: number;
+  initialVT: string;
+  snapCooldown: number;
+  eject: boolean;
+  awakened: boolean;
+  breachRisk: number;
+  nextReaction: number;
+  style: number;
+  lastClash: number;
+  braceUntil: number;
+}
+const states = new WeakMap<GearState, MotorState>();
+export function mechanics(f: GearState): MotorState {
+  const state = states.get(f);
+  if (!state) throw new Error('resetCombat must initialise gear mechanics before a round');
+  return state;
+}
+export function resetMechanics(w: World, f: GearState) {
+  const previous = states.get(f);
+  const state: MotorState = {
+    desiredYaw: f.yaw,
+    drive: 1,
+    thrust: 0,
+    steerBoost: 0,
+    side: w.random() < 0.5 ? -1 : 1,
+    brainTick: 0,
+    holdPlan: 0,
+    brake: 0,
+    ram: 0,
+    evasion: 0,
+    hitUntil: -99,
+    hazardUntil: -99,
+    lastSignature: -99,
+    wakeUntil: 0,
+    clashEnemy: -1,
+    clashScore: 0,
+    clashTime: 0,
+    superClash: false,
+    tapLock: 0,
+    recoveryDrive: 0,
+    recoveryHeld: false,
+    flipGuard: 0,
+    hidden: 0,
+    move: '',
+    pattern: '',
+    strikeDone: false,
+    heading: f.yaw,
+    goalX: 0,
+    goalZ: 0,
+    popups: 0,
+    adapt: previous?.adapt || 0,
+    round: w.round,
+    initialVT: f.vt,
+    snapCooldown: 0,
+    eject: false,
+    awakened: false,
+    breachRisk: 0,
+    nextReaction: 0,
+    style: w.random(),
+    lastClash: -99,
+    braceUntil: 0,
+  };
+  states.set(f, state);
+  return state;
+}
+export function emit(
+  w: World,
+  type: EventKind,
+  f: GearState,
+  opponent?: GearState,
+  value = 0,
+  text = '',
+) {
+  w.events.emit(type, f.id, opponent?.id ?? -1, f.x, f.z, value, text);
+}
+export function slow(w: World, scale: number, seconds: number) {
+  if (w.slow <= 0 || scale <= w.scale) {
+    w.scale = scale;
+    w.slow = Math.max(w.slow, seconds);
+  }
+}
+export function target(w: World, f: GearState): GearState | undefined {
+  let closest: GearState | undefined;
+  let best = Infinity;
+  for (const o of w.fighters) {
+    if (o === f || o.ko) continue;
+    const dist = (o.x - f.x) ** 2 + (o.z - f.z) ** 2;
+    const score = dist * (o.id === f.target ? 0.86 : 1);
+    if (score < best) {
+      best = score;
+      closest = o;
+    }
+  }
+  return closest;
+}
+export function defeat(w: World, f: GearState, reason: string) {
+  if (f.ko) return;
+  f.ko = reason;
+  f.rpm = 0;
+  f.phase = '';
+  f.clash = 0;
+  f.telegraph = 0;
+  f.vx *= 0.45;
+  f.vz *= 0.45;
+  emit(w, 'ko', f, undefined, 1, reason);
+}
+
+export const canRimSave = (f: GearState) =>
+  f.gear.rear === 'REAR_WING_BLADE' || f.gear.rear === 'REAR_TIGER_TAIL';
