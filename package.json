@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "node scripts/build-pages.mjs",
-    "preview": "npx http-server . -p 4173"
+    "preview": "npx http-server . -p 4173",
+    "test:sim": "node tools/sim-test.mjs"
   },
   "dependencies": {
     "postprocessing": "^6.36.0",

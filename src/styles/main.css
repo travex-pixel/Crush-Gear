@@ -1700,3 +1700,222 @@ select {font:600 15px var(--ui);color:var(--ink);background:var(--panel2);border
 .in-replay .signature-card {
   display: none;
 }
+
+/* === Milestone 2: Interactive Launch, 2P Deck, Rival Challenge Banner === */
+#launchPrompt {
+  position: fixed;
+  left: 50%;
+  bottom: max(22px, calc(var(--sb) + 18px));
+  transform: translateX(-50%);
+  z-index: 25;
+  width: min(390px, calc(100vw - 24px));
+  padding: 12px 14px;
+  background: rgba(10, 16, 29, 0.92);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--hazard);
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+#launchPrompt[hidden] {
+  display: none !important;
+}
+.launch-title {
+  font: 700 11px/1 "IBM Plex Mono", monospace;
+  letter-spacing: 0.14em;
+  color: var(--hazard);
+  text-transform: uppercase;
+}
+.launch-lanes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.launch-lanes button {
+  padding: 6px 4px;
+  font: 700 11px/1.1 var(--ui);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.launch-lanes button[aria-pressed="true"] {
+  background: rgba(255, 201, 60, 0.22);
+  border-color: var(--hazard);
+  color: #fff;
+}
+.launch-meter {
+  position: relative;
+  height: 16px;
+  background: #0d1526;
+  border: 1px solid #303d5a;
+  overflow: hidden;
+}
+.launch-meter .sweet {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 42%;
+  width: 16%;
+  background: rgba(95, 211, 138, 0.38);
+  border-inline: 1px solid #5fd38a;
+}
+#launchNeedle {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: 50%;
+  width: 4px;
+  transform: translateX(-50%);
+  background: var(--hazard);
+  box-shadow: 0 0 8px var(--hazard);
+}
+.launch-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+#launchHint {
+  font: 500 11px/1.2 "IBM Plex Mono", monospace;
+  color: var(--dim);
+}
+#launchLockBtn {
+  padding: 8px 16px;
+  font: 800 13px/1 "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background: var(--hazard);
+  color: #0b111e;
+  border: 0;
+  cursor: pointer;
+}
+
+/* 2P Local deck */
+#battleDeckP2 {
+  position: fixed;
+  right: max(12px, var(--sr));
+  bottom: max(14px, var(--sb));
+  z-index: 9;
+  pointer-events: auto;
+}
+#battleDeckP2[hidden] {
+  display: none !important;
+}
+.two-player #battleDeck {
+  left: max(12px, var(--sl));
+  transform: none;
+}
+.two-player #lensControls {
+  top: calc(var(--plate-bottom, 110px) + 8px);
+  bottom: auto;
+  right: max(12px, var(--sr));
+}
+.commands-p2 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(70px, auto));
+  gap: 5px;
+}
+.commands-p2 button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 10px 7px;
+  background: rgba(15, 22, 38, 0.9);
+  border: 1px solid #35415e;
+  color: var(--ink);
+  font: 700 11px/1 "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.commands-p2 button[aria-pressed="true"] {
+  background: rgba(255, 98, 60, 0.22);
+  border-color: #ff6e48;
+  color: #fff;
+}
+.commands-p2 button.is-ready {
+  border-color: var(--hazard);
+  box-shadow: 0 0 12px rgba(255, 201, 60, 0.4);
+}
+.commands-p2 button[aria-disabled="true"] {
+  opacity: 0.45;
+}
+.commands-p2 kbd {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: rgba(8, 12, 22, 0.72);
+  color: #e6ecf8;
+  font: 600 9px/1.1 "IBM Plex Mono", monospace;
+}
+.led.p2 {
+  background: #ff6e48;
+  box-shadow: 0 0 8px #ff6e48;
+}
+
+/* Rival Challenge Banner & Select 2P controls */
+.rival-banner {
+  margin: 8px 0 6px;
+  padding: 8px 10px;
+  background: rgba(255, 197, 49, 0.12);
+  border: 1px solid rgba(255, 197, 49, 0.55);
+  border-left: 3px solid var(--hazard);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.rival-banner[hidden] {
+  display: none !important;
+}
+.rival-banner strong {
+  color: var(--hazard);
+}
+.rival-banner .rb-actions {
+  display: flex;
+  gap: 6px;
+}
+.rival-banner button {
+  padding: 5px 9px;
+  font: 700 11px/1 var(--ui);
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.rival-banner button.accept {
+  background: var(--hazard);
+  color: #0b111e;
+  border-color: var(--hazard);
+}
+.p2-row {
+  margin: 6px 0 8px;
+}
+.p2-row[hidden] {
+  display: none !important;
+}
+.p2-row label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--dim);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+@media (max-width: 780px) {
+  #battleDeckP2 {
+    top: calc(var(--plate-bottom, 120px) + 10px);
+    bottom: auto;
+  }
+}

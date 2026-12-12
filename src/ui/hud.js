@@ -24,19 +24,23 @@
         this.show(null);
       },
       buildSelect(s) {
-        const n = t("machineTabs");
-        n.innerHTML = "";
-        for (const t of e.MACHINE_ORDER) {
-          const o = e.MACHINES[t],
-            r = document.createElement("button");
-          ((r.textContent = o.name),
-            r.style.setProperty("--tc", o.palette.ui),
-            (r.dataset.id = t),
-            (r.onclick = () => {
-              (e.Audio.click(), s.pickMachine(t));
-            }),
-            n.appendChild(r));
-        }
+        const fillTabs = (container, onPick) => {
+          if (!container) return;
+          container.innerHTML = "";
+          for (const id of e.MACHINE_ORDER) {
+            const def = e.MACHINES[id],
+              btn = document.createElement("button");
+            ((btn.textContent = def.name),
+              btn.style.setProperty("--tc", def.palette.ui),
+              (btn.dataset.id = id),
+              (btn.onclick = () => {
+                (e.Audio.click(), onPick(id));
+              }),
+              container.appendChild(btn));
+          }
+        };
+        fillTabs(t("machineTabs"), (id) => s.pickMachine(id));
+        fillTabs(t("p2Tabs"), (id) => s.pickP2(id));
         const o = t("diffSeg");
         o.innerHTML = "";
         for (const t in e.DIFFICULTY) {
@@ -51,16 +55,44 @@
         }
       },
       renderSelect(s, r) {
-        const a = e.defFor ? e.defFor(s) : e.MACHINES[s],
-          i = e.MACHINES[e.MACHINE_ORDER.find((e) => e !== s)];
+        const app = e.App,
+          twoP = Boolean(app?.twoPlayer && !app?.spectator),
+          rival = !twoP && !app?.spectator ? app?.challengedRival : null,
+          a = e.defFor ? e.defFor(s) : e.MACHINES[s],
+          p2Id = app?.sel2 || e.MACHINE_ORDER.find((id) => id !== s),
+          i = rival
+            ? e.MACHINES[rival.machineId]
+            : twoP
+              ? e.MACHINES[p2Id]
+              : e.MACHINES[e.MACHINE_ORDER.find((id) => id !== s)];
         (t("select").style.setProperty("--pc", a.palette.ui),
           document
             .querySelectorAll("#machineTabs button")
-            .forEach((e) => e.setAttribute("aria-pressed", e.dataset.id === s)),
-          document.querySelectorAll("#diffSeg button").forEach((e) => {
-            const t = e.dataset.v === r;
-            (e.setAttribute("aria-pressed", t),
-              e.setAttribute("aria-checked", t));
+            .forEach((btn) =>
+              btn.setAttribute("aria-pressed", btn.dataset.id === s),
+            ),
+          document
+            .querySelectorAll("#p2Tabs button")
+            .forEach((btn) =>
+              btn.setAttribute("aria-pressed", btn.dataset.id === p2Id),
+            ),
+          document
+            .querySelectorAll("#modeSeg button")
+            .forEach((btn) =>
+              btn.setAttribute(
+                "aria-pressed",
+                String((btn.dataset.mode === "2p") === twoP),
+              ),
+            ),
+          t("p2Row") && (t("p2Row").hidden = !twoP),
+          t("modeSeg") && (t("modeSeg").hidden = Boolean(app?.spectator)),
+          t("diffSeg") && (t("diffSeg").style.opacity = twoP ? "0.4" : "1"),
+          t("diffSeg") &&
+            (t("diffSeg").style.pointerEvents = twoP ? "none" : "auto"),
+          document.querySelectorAll("#diffSeg button").forEach((btn) => {
+            const t = btn.dataset.v === r;
+            (btn.setAttribute("aria-pressed", t),
+              btn.setAttribute("aria-checked", t));
           }),
           (t("selGear").textContent = a.name),
           (t("selPilot").textContent =
@@ -76,9 +108,14 @@
           l("Spin", a.spin.max / 27)),
           (t("selFin").textContent = a.finisher.name),
           (t("selFinDesc").textContent = n[a.finisher.kind]),
-          (t("selRival").innerHTML =
-            `Your rival: <b>${i.pilot}</b> and <b style="color:${i.palette.ui}">${i.name}</b>`),
-          (t("diffDesc").textContent = o[r]));
+          (t("selRival").innerHTML = twoP
+            ? `P2 Local: <b>${i.pilot}</b> and <b style="color:${i.palette.ui}">${i.name}</b>`
+            : rival
+              ? `Shared rival: <b>${rival.name}</b> · <b style="color:${i.palette.ui}">${i.name}</b>`
+              : `Your rival: <b>${i.pilot}</b> and <b style="color:${i.palette.ui}">${i.name}</b>`),
+          (t("diffDesc").textContent = twoP
+            ? "Local 2-Player battle: Player 1 uses keys 1-4, Player 2 uses J/K/L/I."
+            : o[r]));
       },
       bindSettings(t) {
         (document.querySelectorAll("#settings .seg").forEach((s) => {
@@ -288,9 +325,13 @@
           d = o ? l : i;
         ((t("resTitle").textContent = s.spectator
           ? c.def.short + " wins"
-          : o
-            ? "Victory"
-            : "Defeat"),
+          : s.twoPlayer
+            ? o
+              ? "Player 1 wins"
+              : "Player 2 wins"
+            : o
+              ? "Victory"
+              : "Defeat"),
           (t("resTitle").style.color = s.spectator
             ? c.def.palette.ui
             : o

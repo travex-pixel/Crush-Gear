@@ -6,6 +6,7 @@
   const cinema = GC.Cinema;
   const byId = (id) => document.getElementById(id);
   const buttons = Array.from(document.querySelectorAll("[data-command]"));
+  const p2Buttons = Array.from(document.querySelectorAll("[data-p2]"));
   const cameras = [byId("battleLens"), byId("settingsLens")];
   const shortcuts = {
     Digit1: "attack",
@@ -13,9 +14,16 @@
     Digit3: "evade",
     Digit4: "signature",
   };
+  const shortcutsP2 = {
+    KeyJ: "attack",
+    KeyK: "counter",
+    KeyL: "evade",
+    KeyI: "signature",
+    KeyU: "signature",
+  };
 
   function setText(element, text) {
-    if (element.textContent !== text) element.textContent = text;
+    if (element && element.textContent !== text) element.textContent = text;
   }
 
   function drawTactics() {
@@ -49,16 +57,48 @@
           button.style.setProperty("--charge", charge + "%");
       }
     }
+    const p2 = app.tactician2;
+    if (p2 && app.twoPlayer) {
+      setText(
+        byId("commandStanceP2"),
+        p2.stance === "counter" ? "P2 Counter" : "P2 Attack",
+      );
+      setText(byId("commandActionP2"), p2.action);
+      const charge2 = Math.floor(
+        Math.max(0, Math.min(100, app.match.f[1].special)),
+      );
+      setText(
+        byId("signatureLevelP2"),
+        p2.signatureReady ? "Ready" : charge2 + "%",
+      );
+      for (const button of p2Buttons) {
+        const cmd = button.dataset.p2;
+        if (cmd === "attack" || cmd === "counter") {
+          button.setAttribute("aria-pressed", String(p2.stance === cmd));
+        } else {
+          const ready =
+            cmd === "evade" ? p2.evadeReady : p2.signatureReady;
+          button.setAttribute("aria-disabled", String(!ready));
+          button.classList.toggle("is-ready", cmd === "signature" && ready);
+        }
+      }
+    }
   }
 
   function paintControls() {
     const fighting = app.state === "fight";
-    byId("battleDeck").hidden =
+    const hideAllDecks =
       !fighting || app.spectator || cinema.hudHidden || cinema.replaying;
+    byId("battleDeck").hidden = hideAllDecks;
+    const p2Deck = byId("battleDeckP2");
+    if (p2Deck) p2Deck.hidden = hideAllDecks || !app.twoPlayer;
     byId("lensControls").hidden =
       !["fight", "roundIntro", "roundEnd", "release"].includes(app.state) ||
       cinema.replaying;
     byId("watchHighlight").hidden = !cinema.hasReplay;
+    const saveClipBtn = byId("saveClipBtn");
+    if (saveClipBtn)
+      saveClipBtn.hidden = !cinema.hasReplay || !GC.ClipRecorder?.supported;
     byId("hideHud").setAttribute("aria-pressed", String(cinema.hudHidden));
     cameras.forEach((select) => {
       select.value = cinema.mode;
@@ -176,8 +216,20 @@
       seconds > 0 ? `Next match in ${seconds}s` : "",
     );
   });
+  function issueP2(command) {
+    if (!app.issueCommandP2?.(command)) return;
+    const button = p2Buttons.find((item) => item.dataset.p2 === command);
+    if (button) {
+      button.classList.remove("ack");
+      requestAnimationFrame(() => button.classList.add("ack"));
+    }
+    drawTactics();
+  }
   buttons.forEach((button) => {
     button.onclick = () => issue(button.dataset.command);
+  });
+  p2Buttons.forEach((button) => {
+    button.onclick = () => issueP2(button.dataset.p2);
   });
   window.addEventListener("keydown", (event) => {
     if (
@@ -197,6 +249,16 @@
       event.preventDefault();
       issue(shortcuts[event.code]);
     }
+    if (
+      shortcutsP2[event.code] &&
+      app.state === "fight" &&
+      app.twoPlayer &&
+      !app.spectator &&
+      !cinema.replaying
+    ) {
+      event.preventDefault();
+      issueP2(shortcutsP2[event.code]);
+    }
     if (event.code === "KeyH" && app.inBattle() && !cinema.replaying)
       cinema.toggleHud();
   });
@@ -212,6 +274,37 @@
   });
   byId("hideHud").onclick = () => cinema.toggleHud();
   byId("watchHighlight").onclick = () => cinema.playLast();
+  const saveClipBtn = byId("saveClipBtn");
+  if (saveClipBtn) {
+    saveClipBtn.onclick = () => {
+      if (!cinema.hasReplay || !GC.ClipRecorder?.supported) return;
+      const canvas = app.stage?.renderer?.domElement;
+      if (!canvas || !GC.ClipRecorder.start(canvas, 30)) {
+        GC.UI.toast("Video capture unavailable in this browser.");
+        return;
+      }
+      saveClipBtn.disabled = true;
+      let finished = false;
+      let fallbackTimer = 0;
+      const finalize = async () => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(fallbackTimer);
+        window.removeEventListener("gear-replay", onReplayEvent);
+        const res = await GC.ClipRecorder.stop(true);
+        saveClipBtn.disabled = false;
+        GC.UI.toast(res?.ok ? "Saved KO clip!" : "Could not capture clip.");
+      };
+      const onReplayEvent = () => {
+        if (!cinema.replaying) finalize();
+      };
+      window.addEventListener("gear-replay", onReplayEvent);
+      fallbackTimer = setTimeout(finalize, 7000);
+      if (!cinema.playLast()) {
+        finalize();
+      }
+    };
+  }
   window.addEventListener("gear-camera", paintControls);
   window.addEventListener("gear-replay", () => queueMicrotask(paintControls));
   new MutationObserver(paintControls).observe(byId("pauseBtn"), {

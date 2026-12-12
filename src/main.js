@@ -1,9 +1,12 @@
 import "./globals.js";
+import "./core/vclock.js";
 import "./styles/main.css";
 
 import "./core/const.js";
 import "./core/parts.js";
 import "./core/save.js";
+import "./core/share.js";
+import "./core/haptics.js";
 import "./sim/physics.js";
 import "./sim/fighter.js";
 import "./sim/match.js";
@@ -20,6 +23,7 @@ import "./render/workshop.js";
 import "./render/tiremarks.js";
 import "./render/launchbay.js";
 import "./render/camrig.js";
+import "./render/recorder.js";
 import "./ui/input.js";
 import "./ui/hud.js";
 import "./ui/garage.js";

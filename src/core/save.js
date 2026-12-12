@@ -6,6 +6,7 @@
       steer: ["assist", "manual"],
       shake: ["full", "reduced", "off"],
       quality: ["auto", "high", "low"],
+      haptics: ["on", "off"],
     };
   const o = [
       "matches",
@@ -30,6 +31,7 @@
         steer: "assist",
         shake: "full",
         quality: "auto",
+        haptics: "on",
         master: 0.8,
         music: 0.5,
         sfx: 0.9,

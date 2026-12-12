@@ -24,7 +24,13 @@
           return;
         if (event.code === "Space" && event.target.closest?.("button")) return;
         onAction("key", event.code);
-        if (event.code === "Space" && GC.App.inBattle()) event.preventDefault();
+        if (
+          (event.code === "Space" ||
+            event.code === "ArrowLeft" ||
+            event.code === "ArrowRight") &&
+          GC.App.inBattle()
+        )
+          event.preventDefault();
       });
       window.addEventListener("gamepadconnected", (event) => {
         this.index = event.gamepad.index;

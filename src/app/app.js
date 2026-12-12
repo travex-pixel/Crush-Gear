@@ -33,13 +33,19 @@
       slowT: 0,
       now: 0,
       sel: "meteor",
+      sel2: "ox",
+      twoPlayer: false,
+      challengedRival: null,
+      launchBonus: null,
+      launchUI: null,
       diff: "pro",
       spectator: false,
       session: "night",
       backTo: "title",
       openEntry(isSpectator) {
         this.spectator = Boolean(isSpectator);
-        if (!this.spectator) this.stopBroadcastLoop();
+        if (this.spectator) this.twoPlayer = false;
+        else this.stopBroadcastLoop();
         t.Audio.click();
         this.go("select");
       },
@@ -61,8 +67,125 @@
         if (this.spectator || this.state !== "fight") return false;
         const accepted = this.tactician.command(type);
         if (accepted) t.Audio.command(type);
-        t.UI.toast(this.tactician.feedback);
+        if (!this.twoPlayer) t.UI.toast(this.tactician.feedback);
         return accepted;
+      },
+      issueCommandP2(type) {
+        if (this.spectator || !this.twoPlayer || this.state !== "fight" || !this.tactician2)
+          return false;
+        const accepted = this.tactician2.command(type);
+        if (accepted) t.Audio.command(type);
+        return accepted;
+      },
+      pickP2(id) {
+        if (!t.MACHINES[id]) return;
+        this.sel2 = id;
+        t.UI.renderSelect(this.sel, this.diff);
+      },
+      renderRivalBanners() {
+        const r = this.challengedRival;
+        const label = r
+          ? `Rival Challenge: <strong>${r.name}</strong> · ${t.MACHINES[r.machineId].name} (${t.Share.summary(r.loadout)})`
+          : "";
+        for (const [bannerId, textId] of [
+          ["rivalBannerTitle", "rivalBannerTitleText"],
+          ["rivalBannerSelect", "rivalBannerSelectText"],
+        ]) {
+          const b = e(bannerId),
+            tx = e(textId);
+          if (b && tx) {
+            b.hidden = !r;
+            if (r) tx.innerHTML = label;
+          }
+        }
+      },
+      syncRivalHash() {
+        const parsed = t.Share?.decode(location.hash) || null;
+        this.challengedRival = parsed;
+        if (parsed && this.twoPlayer) this.twoPlayer = false;
+        this.renderRivalBanners();
+        if (this.state === "select") t.UI.renderSelect(this.sel, this.diff);
+      },
+      clearRival() {
+        this.challengedRival = null;
+        if (location.hash.includes("rival=")) {
+          try {
+            history.replaceState(null, "", location.pathname + location.search);
+          } catch {
+            location.hash = "";
+          }
+        }
+        this.renderRivalBanners();
+        if (this.state === "select") t.UI.renderSelect(this.sel, this.diff);
+      },
+      shareCurrentBuild() {
+        const id = this.sel;
+        const def = t.MACHINES[id];
+        const loadout = t.Save.build(id);
+        const url = t.Share?.buildUrl(id, loadout, def?.pilot || "Rival");
+        if (!url) return;
+        try {
+          if (history.replaceState) {
+            history.replaceState(null, "", "#rival=" + url.split("#rival=")[1]);
+          }
+        } catch {}
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard
+            .writeText(url)
+            .then(() => t.UI.toast("Rival build link copied!"))
+            .catch(() => t.UI.toast("Rival URL updated in address bar."));
+        } else {
+          t.UI.toast("Rival URL updated in address bar.");
+        }
+      },
+      selectLaunchLane(lane) {
+        if (!this.launchUI || this.launchUI.locked) return;
+        this.launchUI.lane = lane;
+        document.querySelectorAll("#launchLanes button").forEach((btn) => {
+          btn.setAttribute("aria-pressed", String(btn.dataset.lane === lane));
+        });
+      },
+      lockInteractiveLaunch() {
+        if (this.state !== "release" || this.spectator || !this.launchUI || this.launchUI.locked)
+          return false;
+        const ui = this.launchUI;
+        ui.locked = true;
+        const val = ui.val ?? 0.5;
+        const dist = Math.abs(val - 0.5);
+        const laneAngles = { left: 0.26, center: 0, right: -0.26 };
+        const angleOff = laneAngles[ui.lane] ?? 0;
+        let bonus;
+        if (dist <= 0.085) {
+          bonus = { speedMul: 1.14, special: 25, angleOff, grade: "PERFECT" };
+          t.UI.announce("PERFECT LAUNCH!", "+25% Special · High Boost", 900, "parry");
+          this.stage.postfx?.pulse(0.65);
+          t.Haptics?.play("finisher");
+        } else if (dist <= 0.2) {
+          bonus = { speedMul: 1.07, special: 12, angleOff, grade: "GOOD" };
+          t.UI.announce("GOOD LAUNCH!", "+12% Special", 750, "go");
+          this.stage.postfx?.pulse(0.35);
+          t.Haptics?.play("impact");
+        } else {
+          bonus = { speedMul: 1.0, special: 0, angleOff, grade: "OK" };
+          t.UI.announce("LAUNCH!", null, 600);
+        }
+        this.launchBonus = bonus;
+        const prompt = e("launchPrompt");
+        if (prompt) prompt.hidden = true;
+        t.Audio.beep(true);
+        this.skipRelease();
+        return true;
+      },
+      applyLaunchBonus() {
+        const b = this.launchBonus;
+        if (!b || !this.match?.f?.[0]) return;
+        const f0 = this.match.f[0];
+        f0.special = Math.min(100, f0.special + b.special);
+        f0.b.a += b.angleOff;
+        const boost = f0.def.maxSpeed * 0.52 * b.speedMul;
+        f0.b.vx = Math.sin(f0.b.a) * boost;
+        f0.b.vz = Math.cos(f0.b.a) * boost;
+        this.launchBonus = null;
       },
       pausedFrom: null,
       pin: { mx: 0, mz: 0, mag: 0, strike: !1, guard: !1, special: !1 },
@@ -75,6 +198,7 @@
         const s = t.Save.load(),
           a = s.settings;
         ((this.sel = s.last.machine), (this.diff = s.last.diff));
+        this.sel2 = t.MACHINE_ORDER.find((id) => id !== this.sel) || "ox";
         const h =
           matchMedia("(pointer:coarse)").matches ||
           navigator.maxTouchPoints > 0;
@@ -95,6 +219,9 @@
         ((this.fx = new t.FX(o, this.quality)),
           (this.debris = new t.Debris(o, this.quality)),
           (this.views = {}),
+          (this.mirrorViews = {}),
+          (this.mirrorBays = {}),
+          (this.mirrorTrails = {}),
           (this.trails = {}));
         for (const e of t.MACHINE_ORDER) {
           const s = t.MACHINES[e];
@@ -115,6 +242,8 @@
           t.UI.recordLine(),
           t.Audio.setVolume({ master: a.master, music: a.music, sfx: a.sfx }),
           this.bindButtons(),
+          this.syncRivalHash(),
+          addEventListener("hashchange", () => this.syncRivalHash()),
           addEventListener("resize", () => this.resize()),
           this.resize(),
           document.addEventListener("visibilitychange", () => {
@@ -137,7 +266,8 @@
         (addEventListener("pointerdown", n, { capture: !0 }),
           addEventListener("keydown", n, { capture: !0 }),
           e("view").addEventListener("pointerdown", () => {
-            "release" === this.state && this.skipRelease();
+            "release" === this.state &&
+              (this.spectator ? this.skipRelease() : this.lockInteractiveLaunch());
           }),
           e("skip").addEventListener("pointerdown", () => {
             "release" === this.state && this.skipRelease();
@@ -160,6 +290,44 @@
               (t.Audio.click(), this.go(this.backTo));
             }),
           ),
+          document.querySelectorAll("#modeSeg button").forEach((btn) =>
+            btn.addEventListener("click", () => {
+              (t.Audio.click(),
+                (this.twoPlayer = btn.dataset.mode === "2p"),
+                t.UI.renderSelect(this.sel, this.diff));
+            }),
+          ),
+          e("shareRivalBtn") &&
+            (e("shareRivalBtn").onclick = () => {
+              (t.Audio.click(), this.shareCurrentBuild());
+            }),
+          e("garShareBtn") &&
+            (e("garShareBtn").onclick = () => {
+              (t.Audio.click(), this.shareCurrentBuild());
+            }),
+          e("acceptRivalTitle") &&
+            (e("acceptRivalTitle").onclick = () => {
+              (t.Audio.click(), (this.spectator = false), (this.twoPlayer = false), this.go("select"));
+            }),
+          e("clearRivalTitle") &&
+            (e("clearRivalTitle").onclick = () => {
+              (t.Audio.click(), this.clearRival());
+            }),
+          e("clearRivalSelect") &&
+            (e("clearRivalSelect").onclick = () => {
+              (t.Audio.click(), this.clearRival());
+            }),
+          document.querySelectorAll("#launchLanes button").forEach((btn) =>
+            btn.addEventListener("click", (ev) => {
+              (ev.stopPropagation(), t.Audio.click(), this.selectLaunchLane(btn.dataset.lane));
+            }),
+          ),
+          e("launchLockBtn") &&
+            e("launchLockBtn").addEventListener("click", (ev) => {
+              (ev.stopPropagation(), this.lockInteractiveLaunch());
+            }),
+          e("launchPrompt") &&
+            e("launchPrompt").addEventListener("pointerdown", (ev) => ev.stopPropagation()),
           (e("fightBtn").onclick = () => {
             (t.Audio.click(), this.startMatch());
           }),
@@ -224,7 +392,11 @@
                 (this.backTo = "title"),
                 t.UI.show("title"),
                 t.UI.recordLine(),
-                void this.showAll())
+                Object.values(this.views).forEach(
+                  (v) => (v.outer.visible = v.shadow.visible = false),
+                ),
+                this.pv && (this.pv.outer.visible = this.pv.shadow.visible = !0),
+                void (this.ev && (this.ev.outer.visible = this.ev.shadow.visible = !0)))
               : "pause" === e
                 ? ((this.state = "paused"), void t.UI.show("pause"))
                 : "howto" === e || "settings" === e
@@ -297,6 +469,8 @@
       showAll() {
         for (const view of Object.values(this.views))
           view.outer.visible = view.shadow.visible = true;
+        for (const view of Object.values(this.mirrorViews || {}))
+          view.outer.visible = view.shadow.visible = false;
       },
       setSetting(e, s) {
         const i = t.Save.data.settings;
@@ -310,6 +484,8 @@
           t.Audio.setVolume({ [e]: s }));
       },
       startAttract() {
+        document.body.classList.remove("two-player");
+        this.tactician2 = null;
         ((this.match = new t.Match(t.MACHINES.meteor, t.MACHINES.ox)),
           this.match.startRound(),
           (this.brains = [
@@ -329,57 +505,108 @@
       },
       bindViews() {
         this.workshop.setViews(this.views, this.stage.scene);
-        const [t, e] = this.match.f;
-        ((this.pv = this.views[t.def.id]),
-          (this.ev = this.views[e.def.id]),
-          this.pv.reset(),
-          this.ev.reset(),
-          this.fx.clearTrails(),
-          this.showAll());
-        for (const t in this.bays) this.bays[t].setVisible(!1);
-        [t, e].forEach((t, e) => {
-          const s = this.bays[t.def.id];
+        const [f0, f1] = this.match.f;
+        const same = f0.def.id === f1.def.id;
+        const scene = this.stage.scene;
+        if (same && !this.mirrorViews[f1.def.id]) {
+          this.mirrorViews[f1.def.id] = new t.GearView(
+            t.MACHINES[f1.def.id],
+            scene,
+          );
+          this.mirrorBays[f1.def.id] = new t.LaunchBay(
+            t.MACHINES[f1.def.id],
+            scene,
+          );
+          this.mirrorTrails[f1.def.id] = i[f1.def.model].map(() =>
+            this.fx.addTrail(0xff5a36, 0.16, 16),
+          );
+        }
+        this.pv = this.views[f0.def.id];
+        this.ev = same ? this.mirrorViews[f1.def.id] : this.views[f1.def.id];
+        this.pv.reset();
+        this.ev.reset();
+        this.fx.clearTrails();
+        for (const view of Object.values(this.views))
+          view.outer.visible = view.shadow.visible = false;
+        for (const view of Object.values(this.mirrorViews || {}))
+          view.outer.visible = view.shadow.visible = false;
+        this.pv.outer.visible = this.pv.shadow.visible = true;
+        this.ev.outer.visible = this.ev.shadow.visible = true;
+        for (const b of Object.values(this.bays)) b.setVisible(!1);
+        for (const b of Object.values(this.mirrorBays || {})) b.setVisible(!1);
+        const bay0 = this.bays[f0.def.id];
+        const bay1 = same ? this.mirrorBays[f1.def.id] : this.bays[f1.def.id];
+        this.sideBays = [bay0, bay1];
+        this.sideTrails = [
+          this.trails[f0.def.id],
+          same ? this.mirrorTrails[f1.def.id] : this.trails[f1.def.id],
+        ];
+        this.sideBays.forEach((s, e) => {
           (s.place(this.stage.stations[e]), s.rest(), s.setVisible(!0));
         });
       },
       startMatch() {
         this.signatureCard.close();
         (t.Audio.init(), t.UI.clearMoments(), t.UI.show(null));
-        const e = t.defFor(this.sel),
-          s = t.applyBuild(
-            t.MACHINES[t.MACHINE_ORDER.find((t) => t !== this.sel)],
-            t.stockBuild(),
-          );
-        (this.views[e.id].applyVis(e.vis),
-          this.views[s.id].applyVis({}),
-          (this.match = new t.Match(e, s)),
-          (this.tactician = new t.Tactician(
-            this.match.f[0],
-            this.match.f[1],
-            this.spectator ? this.diff : "pro",
-            { auto: this.spectator },
-          )),
-          (this.brain = new t.Tactician(
-            this.match.f[1],
-            this.match.f[0],
-            this.diff,
-            { auto: true },
-          )),
-          this.stage.setSession(this.session),
-          (this.attract = !1),
-          this.bindViews(),
-          (this.matchStats = [0, 1].map(() => ({
-            landed: 0,
-            dealt: 0,
-            parries: 0,
-            finishers: 0,
-            topImpact: 0,
-          }))),
+        const twoP = Boolean(this.twoPlayer && !this.spectator);
+        const rival = !twoP && !this.spectator ? this.challengedRival : null;
+        const e = t.defFor(this.sel);
+        const p2Id = twoP
+          ? this.sel2
+          : rival
+            ? rival.machineId
+            : t.MACHINE_ORDER.find((id) => id !== this.sel);
+        const s = rival
+          ? t.applyBuild(t.MACHINES[p2Id], rival.loadout)
+          : twoP
+            ? t.applyBuild(t.MACHINES[p2Id], t.Save.build(p2Id))
+            : t.applyBuild(t.MACHINES[p2Id], t.stockBuild());
+        this.match = new t.Match(e, s);
+        this.stage.setSession(this.session);
+        this.attract = !1;
+        this.bindViews();
+        this.pv.applyVis(e.vis);
+        this.ev.applyVis(
+          e.id === s.id
+            ? { ...s.vis, glow: 0xff5a36 }
+            : rival || twoP
+              ? s.vis
+              : {},
+        );
+        this.tactician = new t.Tactician(
+          this.match.f[0],
+          this.match.f[1],
+          this.spectator ? this.diff : "pro",
+          { auto: this.spectator },
+        );
+        this.tactician2 = twoP
+          ? new t.Tactician(this.match.f[1], this.match.f[0], "pro", {
+              auto: false,
+            })
+          : null;
+        this.brain = new t.Tactician(
+          this.match.f[1],
+          this.match.f[0],
+          this.diff,
+          { auto: true },
+        );
+        document.body.classList.toggle("two-player", twoP);
+        ((this.matchStats = [0, 1].map(() => ({
+          landed: 0,
+          dealt: 0,
+          parries: 0,
+          finishers: 0,
+          topImpact: 0,
+        }))),
           t.UI.setupHUD([e, s]),
           t.UI.rounds(this.match),
           this.stage.setScreen(
             `${e.name}`,
-            `vs ${s.name}  \xb7  ${t.DIFFICULTY[this.diff].label}`,
+            twoP
+              ? `vs ${s.name}  \xb7  2P LOCAL`
+              : rival
+                ? `vs ${rival.name}  \xb7  CHALLENGE`
+                : `vs ${s.name}  \xb7  ${t.DIFFICULTY[this.diff].label}`,
             e.palette.ui,
             s.palette.ui,
           ),
@@ -395,6 +622,7 @@
           (this.tracks.mesh.visible = true),
           this.brain.reset(),
           this.tactician.reset(),
+          this.tactician2?.reset(),
           this.bindViews(),
           (this.acc = 0),
           (this.timeScale = 1),
@@ -436,6 +664,17 @@
             shot: null,
             counted: 0,
           });
+        this.launchBonus = null;
+        this.launchUI = this.spectator
+          ? null
+          : { clock: 0, val: 0.5, lane: "center", locked: false };
+        const prompt = e("launchPrompt");
+        if (prompt) {
+          prompt.hidden = Boolean(this.spectator);
+          this.selectLaunchLane("center");
+          const needle = e("launchNeedle");
+          if (needle) needle.style.left = "50%";
+        }
         ((h.T = h.full
           ? { throw0: 0.95, throw1: 2.15, faceoff: 3.5, count: 3.85, go: 5.05 }
           : { throw0: 0.1, throw1: 0.1, faceoff: 1.55, count: 1.7, go: 2.85 }),
@@ -444,7 +683,7 @@
           t.Input.clear(),
           e("skip").classList.toggle("on", h.skippable),
           i.f.forEach((t, e) => {
-            const s = this.bays[t.def.id];
+            const s = this.sideBays?.[e] || this.bays[t.def.id];
             (s.hold(),
               (h.g[e] = {
                 f: t,
@@ -474,6 +713,7 @@
           ((s.t = s.T.count),
             t.UI.nameCard(null, !1),
             e("skip").classList.remove("on"),
+            e("launchPrompt") && (e("launchPrompt").hidden = true),
             this.cam.cut());
         }
       },
@@ -482,6 +722,13 @@
           h = a.T,
           o = (this.match, this.now);
         let n, r;
+        if (this.launchUI && !this.launchUI.locked && !this.spectator) {
+          this.launchUI.clock += s * 1.45;
+          const phase = this.launchUI.clock % 2;
+          this.launchUI.val = phase <= 1 ? phase : 2 - phase;
+          const needle = e("launchNeedle");
+          if (needle) needle.style.left = (this.launchUI.val * 100).toFixed(1) + "%";
+        }
         ((a.t += s),
           a.g.forEach((e, n) => {
             const r = e.ff,
@@ -605,12 +852,14 @@
           (0 === a.counted &&
             (this.setControls(!0),
             e("skip").classList.remove("on"),
+            e("launchPrompt") && (e("launchPrompt").hidden = true),
             t.UI.nameCard(null, !1)),
             t.UI.announce(String(3 - a.counted), null, 330, "count"),
             t.Audio.beep(!1),
             a.counted++);
         a.t >= h.go &&
-          (t.UI.announce("GEAR FIGHT!", null, 800, "go"),
+          (e("launchPrompt") && (e("launchPrompt").hidden = true),
+          t.UI.announce("GEAR FIGHT!", null, 800, "go"),
           t.Audio.beep(!0),
           this.stage.cheer(0.8),
           t.Audio.cheer(0.25),
@@ -618,13 +867,15 @@
             ((t.Save.data.coach.release = !0), t.Save.write()),
           this.bindViews(),
           (this.state = "fight"),
+          this.applyLaunchBonus(),
           this.coachIntro());
       },
       skipIntro() {
         this.skipRelease();
       },
       beginRoundIntro() {
-        ((this.state = "roundIntro"),
+        (e("launchPrompt") && (e("launchPrompt").hidden = true),
+          (this.state = "roundIntro"),
           (this.riT = 0),
           (this.riStage = 0),
           this.cam.cut(),
@@ -646,6 +897,9 @@
       },
       endBattleUI() {
         ((e("hud").hidden = !0),
+          e("launchPrompt") && (e("launchPrompt").hidden = !0),
+          e("battleDeckP2") && (e("battleDeckP2").hidden = !0),
+          document.body.classList.remove("two-player"),
           this.setControls(!1),
           t.UI.clearMoments(),
           t.Input.clear(),
@@ -679,12 +933,28 @@
           else this.pause();
           return;
         }
-        if (
-          this.state === "release" &&
-          (key === "Space" || key === "Enter" || type === "padbtn")
-        ) {
-          this.skipRelease();
-          return;
+        if (this.state === "release") {
+          if (!this.spectator && this.launchUI && !this.launchUI.locked) {
+            if (key === "KeyA" || key === "ArrowLeft") {
+              this.selectLaunchLane(
+                this.launchUI.lane === "right" ? "center" : "left",
+              );
+              return;
+            }
+            if (key === "KeyD" || key === "ArrowRight") {
+              this.selectLaunchLane(
+                this.launchUI.lane === "left" ? "center" : "right",
+              );
+              return;
+            }
+            if (key === "Space" || key === "Enter" || type === "padbtn") {
+              this.lockInteractiveLaunch();
+              return;
+            }
+          } else if (key === "Space" || key === "Enter" || type === "padbtn") {
+            this.skipRelease();
+            return;
+          }
         }
         if (type === "padbtn") this.issueCommand(key);
         if (key === "KeyM") {
@@ -859,7 +1129,10 @@
                 t.Audio.beep(!0),
                 this.stage.cheer(0.8),
                 t.Audio.cheer(0.25)),
-              this.riT > 1.6 && ((this.state = "fight"), this.coachIntro()),
+              this.riT > 1.6 &&
+                ((this.state = "fight"),
+                this.applyLaunchBonus(),
+                this.coachIntro()),
               this.renderViews(e),
               this.frameCam(e, h),
               this.debris?.update(e, this.fx),
@@ -922,7 +1195,10 @@
               ? ((e = this.brains[0].think(s.DT)),
                 (h = this.brains[1].think(s.DT)))
               : "fight" === this.state
-                ? ((e = this.playerInput()), (h = this.brain.think(s.DT)))
+                ? ((e = this.playerInput()),
+                  (h = this.tactician2
+                    ? this.tactician2.think(s.DT)
+                    : this.brain.think(s.DT)))
                 : ((e = r), (h = r)),
             a.world.step(s.DT, e, h),
             "roundEnd" === this.state &&
@@ -1001,6 +1277,7 @@
           e?.react(0.2);
         }
         (t.Audio.ko(),
+          t.Haptics?.play("ko"),
           t.Audio.cheer(0.45),
           this.stage.cheer(1.5),
           a &&
@@ -1012,7 +1289,8 @@
       afterRound() {
         const e = this.match;
         t.UI.rounds(e);
-        for (const t of e.f) this.bays[t.def.id].rest();
+        if (this.sideBays) for (const b of this.sideBays) b.rest();
+        else for (const t of e.f) this.bays[t.def.id].rest();
         e.over ? this.finishMatch() : this.startRound(!1);
       },
       updateBroadcastLoop(dt) {
@@ -1053,7 +1331,7 @@
           h = t.Save.data.record,
           o = this.sel;
         this.newParts = [];
-        if (!this.spectator) {
+        if (!this.spectator && !this.twoPlayer) {
           ((h.by[o] = h.by[o] || { wins: 0, losses: 0 }),
             a
               ? (h.wins++,
@@ -1185,6 +1463,7 @@
                 (t.Audio.clang(r, i.def.mass > 1.3 ? 330 : 470),
                 e.finisher && !e.glancing
                   ? (t.Audio.boom(),
+                    t.Haptics?.play("finisher"),
                     (this.hitstop = 0.14),
                     (this.slowT = 0.7),
                     (this.slowK = 0.3),
@@ -1195,6 +1474,7 @@
                     t.UI.announce("DIRECT HIT!", null, 900, "finisher"))
                   : e.dmg > 10
                     ? ((this.hitstop = Math.min(0.11, 0.035 + 0.003 * e.dmg)),
+                      t.Haptics?.play("impact"),
                       this.stage.postfx?.pulse(Math.min(0.75, e.dmg / 26)),
                       this.cam.kick(
                         Math.min(1, e.dmg / 24),
@@ -1231,6 +1511,7 @@
               const s = this.viewOf(e.by);
               if ((s && (s.flash = 1), !o)) break;
               (t.Audio.parry(),
+                t.Haptics?.play("parry"),
                 (this.hitstop = 0.12),
                 this.stage.postfx?.pulse(0.65),
                 this.cam.kick(0.5, n[t.Save.data.settings.shake]),
@@ -1302,6 +1583,7 @@
                 }),
                 o &&
                   (t.Audio.boom(),
+                  t.Haptics?.play("impact"),
                   this.stage.postfx?.pulse(0.6),
                   this.cam.kick(0.7, n[t.Save.data.settings.shake]),
                   t.UI.call(e.who, i.def.pilot, "Argh, the barrier!", 900)));
@@ -1341,7 +1623,7 @@
                   [i.def.palette.main, i.def.palette.accent, i.def.palette.glow],
                   { speed: 11.5, scale: 1.35, emberRatio: 0.45 },
                 ),
-                o && this.stage.postfx?.pulse(1.15));
+                o && (this.stage.postfx?.pulse(1.15), t.Haptics?.play("ko")));
               for (let t = 0; t < 8; t++) a.smoke(h, 2763306, 1.8);
               break;
             case "ringout":
@@ -1354,10 +1636,15 @@
         return 0 === t ? this.pv : this.ev;
       },
       bayOf(t) {
-        return this.match ? this.bays[this.match.f[t].def.id] : null;
+        return (
+          this.sideBays?.[t] ||
+          (this.match ? this.bays[this.match.f[t].def.id] : null)
+        );
       },
       updateBays(t) {
-        if (this.match) {
+        if (this.sideBays) {
+          for (const b of this.sideBays) b.update(t, this.now);
+        } else if (this.match) {
           for (const e of this.match.f) this.bays[e.def.id].update(t, this.now);
         }
       },
@@ -1391,12 +1678,12 @@
         (this.pv.update(t, s, this.fx, o), this.ev.update(t, h, this.fx, o));
         let n = !1,
           r = !1;
-        for (const [t, e] of [
-          [s, this.pv],
-          [h, this.ev],
+        for (const [idx, [t, e]] of [
+          [0, [s, this.pv]],
+          [1, [h, this.ev]],
         ]) {
           e.outer.updateMatrixWorld(!0);
-          const s = this.trails[t.def.id],
+          const s = this.sideTrails?.[idx] || this.trails[t.def.id],
             h = i[t.def.model],
             c = t.alive
               ? Math.min(

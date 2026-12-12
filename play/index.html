@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#0A0F1C">
 <title>Crush Gear Turbo · Gear Masters Cup</title>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHJlY3Qgd2lkdGg9IjQ4IiBoZWlnaHQ9IjQ4IiByeD0iNyIgZmlsbD0iIzE0MWUyYyIvPjxnIGZpbGw9IiNmZjZhNDIiIHRyYW5zZm9ybT0idHJhbnNsYXRlKDE1IDExKSBza2V3WCgtMjApIj48cGF0aCBkPSJNMCAwaDZ2MjZIMHpNOSAwaDZ2MjBIOXpNMTggMGg2djE0aC02eiIvPjwvZz48L3N2Zz4K" type="image/svg+xml">
-  <script type="module" crossorigin src="../assets/index-BRQT8q4h.js"></script>
-  <link rel="stylesheet" crossorigin href="../assets/index-DtGenAEt.css">
+  <script type="module" crossorigin src="../assets/index-CRgFkYCB.js"></script>
+  <link rel="stylesheet" crossorigin href="../assets/index-Cy2kurF4.css">
 </head>
 <body>
 <svg class="icon-bank" aria-hidden="true"><symbol id="ic-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol><symbol id="ic-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none"/></symbol><symbol id="ic-camera" viewBox="0 0 24 24"><path d="M2.5 6.5h12v11h-12zM14.5 10l7-4v12l-7-4"/></symbol><symbol id="ic-wrench" viewBox="0 0 24 24"><path d="M14 5a5 5 0 0 0-6 6L3 16a2.1 2.1 0 0 0 3 3l5-5a5 5 0 0 0 6-6l-3 3-3-3 3-3z"/></symbol><symbol id="ic-audio" viewBox="0 0 24 24"><path d="M3 10h4l5-5v14l-5-5H3zm13-2a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol><symbol id="ic-settings" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h10m5 0h3"/><circle cx="10" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol><symbol id="ic-book" viewBox="0 0 24 24"><path d="M2.5 5.5c4-1.4 7-.8 9.5 1.4 2.5-2.2 5.5-2.8 9.5-1.4v13c-4-1.4-7-.8-9.5 1.4-2.5-2.2-5.5-2.8-9.5-1.4zM12 7v13"/></symbol><symbol id="ic-attack" viewBox="0 0 24 24"><path d="m4 20 6-6m-4-3 7 7m-3.5-5.5L18 4l3-1-1 5-8.6 7.6"/></symbol><symbol id="ic-counter" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 5-4 8.5-8 11-4-2.5-8-6-8-11V5z"/><path d="m8 12 3 3 5-6"/></symbol><symbol id="ic-evade" viewBox="0 0 24 24"><path d="m4 17 6-6-4-4h8l5-5M3 21l6-2m5-5 6-2"/></symbol><symbol id="ic-signature" viewBox="0 0 24 24"><path d="m13 2-9 12h7l-1 8 10-13h-7z"/></symbol><symbol id="ic-flag" viewBox="0 0 24 24"><path d="M4 21V3m0 1c6-3 9 3 15 0v10c-6 3-9-3-15 0"/></symbol><symbol id="ic-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol></svg>
@@ -49,10 +49,23 @@
 <div id="toast"></div>
 <div id="nameCard"><span class="pilot"></span><b class="gear"></b><q class="line"></q></div>
 <div id="skip">Tap to skip</div>
+<div id="launchPrompt" hidden>
+  <div class="launch-title">LAUNCH TIMING &amp; ENTRY LINE</div>
+  <div class="launch-lanes" id="launchLanes">
+    <button type="button" data-lane="left">Left (+15°)</button>
+    <button type="button" data-lane="center" aria-pressed="true">Center</button>
+    <button type="button" data-lane="right">Right (−15°)</button>
+  </div>
+  <div class="launch-meter"><i class="sweet"></i><b id="launchNeedle"></b></div>
+  <div class="launch-foot"><span id="launchHint">A / D lane · Space / tap Launch</span><button type="button" id="launchLockBtn" class="big">Launch</button></div>
+</div>
 
 <div id="battleDeck" hidden>
   <div class="command-main"><div class="command-readout"><span class="led"></span><b id="commandStance">Attack stance</b><span id="commandAction"></span></div>
   <div id="commands" role="group" aria-label="Tactical commands"><button data-command="attack" aria-keyshortcuts="1"><svg class="ui-icon" aria-hidden="true"><use href="#ic-attack"/></svg><span>Attack</span><kbd>1</kbd></button><button data-command="counter" aria-keyshortcuts="2"><svg class="ui-icon" aria-hidden="true"><use href="#ic-counter"/></svg><span>Counter</span><kbd>2</kbd></button><button data-command="evade" aria-keyshortcuts="3"><svg class="ui-icon" aria-hidden="true"><use href="#ic-evade"/></svg><span>Evade</span><kbd>3</kbd></button><button data-command="signature" aria-keyshortcuts="4"><svg class="ui-icon" aria-hidden="true"><use href="#ic-signature"/></svg><span>Signature <small id="signatureLevel"></small></span><kbd>4</kbd></button></div></div></div>
+<div id="battleDeckP2" hidden>
+  <div class="command-main"><div class="command-readout"><span class="led p2"></span><b id="commandStanceP2">P2 Counter</b><span id="commandActionP2"></span></div>
+  <div class="commands-p2" role="group" aria-label="P2 tactical commands"><button data-p2="attack" aria-keyshortcuts="j"><svg class="ui-icon" aria-hidden="true"><use href="#ic-attack"/></svg><span>Attack</span><kbd>J</kbd></button><button data-p2="counter" aria-keyshortcuts="k"><svg class="ui-icon" aria-hidden="true"><use href="#ic-counter"/></svg><span>Counter</span><kbd>K</kbd></button><button data-p2="evade" aria-keyshortcuts="l"><svg class="ui-icon" aria-hidden="true"><use href="#ic-evade"/></svg><span>Evade</span><kbd>L</kbd></button><button data-p2="signature" aria-keyshortcuts="i"><svg class="ui-icon" aria-hidden="true"><use href="#ic-signature"/></svg><span>Sig <small id="signatureLevelP2"></small></span><kbd>I</kbd></button></div></div></div>
 <div id="lensControls" hidden><svg class="ui-icon" aria-hidden="true"><use href="#ic-camera"/></svg><select id="battleLens" aria-label="Battle camera"></select>
 <button id="hideHud" aria-label="Toggle battle display" title="Toggle battle display"><svg class="ui-icon" aria-hidden="true"><use href="#ic-eye"/></svg></button></div>
 <!-- ===== screens ===== -->
@@ -69,6 +82,7 @@
     <div class="event-kicker"><i></i>CHAMPIONSHIP ARCADE</div>
     <h1 class="cover-title" id="gameName"><span>CRUSH</span><span>GEAR</span><em>TURBO</em></h1>
     <p class="cover-intro">Call the shots in the Tokyo Dome Circuit.</p>
+    <div id="rivalBannerTitle" class="rival-banner" hidden><span id="rivalBannerTitleText"></span><div class="rb-actions"><button type="button" id="acceptRivalTitle" class="accept">Fight Rival</button><button type="button" id="clearRivalTitle">Clear</button></div></div>
     <div class="entry-actions">
       <button id="enterBattle" class="race-action"><svg class="ui-icon" aria-hidden="true"><use href="#ic-play"/></svg>Enter battle <svg class="ui-icon" aria-hidden="true"><use href="#ic-arrow"/></svg></button>
       <button id="watchBattle" class="watch-action"><svg class="ui-icon" aria-hidden="true"><use href="#ic-camera"/></svg>Spectate</button>
@@ -82,7 +96,10 @@
   <div class="selWrap">
     <div class="selHead"><button class="back" data-go="title" aria-label="Back">Back</button><h2 id="entryHeading">Choose your machine</h2></div>
     <div class="entry-scroll">
+      <div id="rivalBannerSelect" class="rival-banner" hidden><span id="rivalBannerSelectText"></span><div class="rb-actions"><button type="button" id="clearRivalSelect">Clear</button></div></div>
+      <div class="seg" id="modeSeg" role="radiogroup" aria-label="Match mode"><button type="button" data-mode="1p" aria-pressed="true">1P vs AI</button><button type="button" data-mode="2p" aria-pressed="false">2P Local</button></div>
       <div class="machineTabs" id="machineTabs" aria-label="Machines"></div>
+      <div class="p2-row" id="p2Row" hidden><label>Player 2 Machine (Keys J/K/L/I)</label><div class="machineTabs" id="p2Tabs" aria-label="Player 2 Machines"></div></div>
       <div class="selName"><b id="selGear"></b><span id="selPilot"></span></div>
       <details class="tech-sheet">
         <summary>Technical profile</summary>
@@ -94,7 +111,7 @@
       <div class="seg" id="diffSeg" role="radiogroup" aria-label="Rival difficulty"></div>
       <p class="dim small" id="diffDesc"></p>
       <div class="session-row"><label for="arenaSession">Tokyo Dome Circuit</label><select id="arenaSession"><option value="night">Night session</option><option value="day">Day session</option></select></div>
-      <div class="buildRow"><div class="seg" id="buildSeg" aria-label="Saved build"></div><button id="garageBtn" class="ghost">Garage</button></div>
+      <div class="buildRow"><div class="seg" id="buildSeg" aria-label="Saved build"></div><button id="garageBtn" class="ghost">Garage</button><button id="shareRivalBtn" class="ghost">Share rival</button></div>
       <p class="dim small" id="buildSummary"></p>
       <label hidden class="broadcast-loop" id="autoplayRow"><input type="checkbox" id="broadcastLoop">Continuous broadcast</label>
     </div>
@@ -114,7 +131,7 @@
     <div class="partList" id="partList"></div>
     <h3 class="garH">Compared with the factory setup</h3>
     <div class="stats cmpStats" id="garStats"></div>
-    <button class="fight" id="garDone">Done</button>
+    <div class="row"><button class="ghost" id="garShareBtn">Share rival</button><button class="fight" id="garDone">Done</button></div>
   </div>
 </section>
 
@@ -139,6 +156,7 @@
       <label for="settingsLens">Camera</label><select id="settingsLens"></select>
       <label>Screen shake</label><div class="seg" data-set="shake"><button data-v="full">Full</button><button data-v="reduced">Reduced</button><button data-v="off">Off</button></div>
       <label>Graphics</label><div class="seg" data-set="quality"><button data-v="auto">Auto</button><button data-v="high">High</button><button data-v="low">Low</button></div>
+      <label>Haptics</label><div class="seg" data-set="haptics"><button data-v="on">On</button><button data-v="off">Off</button></div>
       <label for="vMaster">Master volume</label><input type="range" id="vMaster" min="0" max="1" step="0.05" data-vol="master">
       <label for="vMusic">Music</label><input type="range" id="vMusic" min="0" max="1" step="0.05" data-vol="music">
       <label for="vSfx">Effects</label><input type="range" id="vSfx" min="0" max="1" step="0.05" data-vol="sfx">
@@ -173,7 +191,7 @@
     </div>
     <div id="nextBroadcast" class="broadcast-countdown" hidden><span id="broadcastCountdown" role="status"></span><button id="stopAutoplay">Stop autoplay</button></div>
     <div class="menu row">
-      <button class="big" id="rematchBtn">Rematch</button><button id="watchHighlight" hidden>Replay finish</button>
+      <button class="big" id="rematchBtn">Rematch</button><button id="watchHighlight" hidden>Replay finish</button><button id="saveClipBtn" hidden>Save KO clip</button>
       <button data-go="select">Change machine</button>
       <button id="toTitleBtn">Title</button>
     </div>
