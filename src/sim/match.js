@@ -103,6 +103,8 @@
           t.Phys.separateBodies(e.b, h.b);
           t.Phys.projectWall(e.b);
           t.Phys.projectWall(h.b);
+          t.Phys.projectPillars?.(e.b);
+          t.Phys.projectPillars?.(h.b);
         }
       }
       e.edges(this);

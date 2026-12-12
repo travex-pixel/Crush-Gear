@@ -83,6 +83,7 @@
     <div id="rivalBannerTitle" class="rival-banner" hidden><span id="rivalBannerTitleText"></span><div class="rb-actions"><button type="button" id="acceptRivalTitle" class="accept">Fight Rival</button><button type="button" id="clearRivalTitle">Clear</button></div></div>
     <div class="entry-actions">
       <button id="enterBattle" class="race-action"><svg class="ui-icon" aria-hidden="true"><use href="#ic-play"/></svg>Enter battle <svg class="ui-icon" aria-hidden="true"><use href="#ic-arrow"/></svg></button>
+      <button id="cupBtn" class="watch-action"><svg class="ui-icon" aria-hidden="true"><use href="#ic-flag"/></svg>Gear Masters Cup</button>
       <button id="watchBattle" class="watch-action"><svg class="ui-icon" aria-hidden="true"><use href="#ic-camera"/></svg>Spectate</button>
     </div>
   </div>
@@ -108,7 +109,8 @@
       <p class="rival" id="selRival"></p>
       <div class="seg" id="diffSeg" role="radiogroup" aria-label="Rival difficulty"></div>
       <p class="dim small" id="diffDesc"></p>
-      <div class="session-row"><label for="arenaSession">Tokyo Dome Circuit</label><select id="arenaSession"><option value="night">Night session</option><option value="day">Day session</option></select></div>
+      <div class="session-row"><label for="arenaSelect">Arena</label><select id="arenaSelect"><option value="tokyo">Tokyo Dome Circuit</option><option value="caldera">Caldera Bowl</option><option value="foundry">Foundry Gauntlet</option></select></div>
+      <div class="session-row"><label for="arenaSession">Lighting session</label><select id="arenaSession"><option value="night">Night session</option><option value="day">Day session</option></select></div>
       <div class="buildRow"><div class="seg" id="buildSeg" aria-label="Saved build"></div><button id="garageBtn" class="ghost">Garage</button><button id="shareRivalBtn" class="ghost">Share rival</button></div>
       <p class="dim small" id="buildSummary"></p>
       <label hidden class="broadcast-loop" id="autoplayRow"><input type="checkbox" id="broadcastLoop">Continuous broadcast</label>
@@ -130,6 +132,21 @@
     <h3 class="garH">Compared with the factory setup</h3>
     <div class="stats cmpStats" id="garStats"></div>
     <div class="row"><button class="ghost" id="garShareBtn">Share rival</button><button class="fight" id="garDone">Done</button></div>
+  </div>
+</section>
+
+<section id="cup" class="screen">
+  <div class="panel cupPanel">
+    <div class="cup-head-row">
+      <div class="selHead"><button class="back" id="cupBackBtn" aria-label="Back">Back</button><h2>Gear Masters Cup</h2></div>
+      <span class="dim small">3-Round Circuit · Escalating Rivals</span>
+    </div>
+    <div class="machineTabs" id="cupMachines" aria-label="Cup Machine"></div>
+    <div class="cup-ladder" id="cupLadder"></div>
+    <div id="cupTrophy" class="cup-trophy" hidden></div>
+    <div class="menu row">
+      <button class="fight" id="cupFightBtn">Enter Bout</button>
+    </div>
   </div>
 </section>
 
@@ -189,7 +206,7 @@
     </div>
     <div id="nextBroadcast" class="broadcast-countdown" hidden><span id="broadcastCountdown" role="status"></span><button id="stopAutoplay">Stop autoplay</button></div>
     <div class="menu row">
-      <button class="big" id="rematchBtn">Rematch</button><button id="watchHighlight" hidden>Replay finish</button><button id="saveClipBtn" hidden>Save KO clip</button>
+      <button class="big" id="rematchBtn">Rematch</button><button class="big" id="cupNextBtn" hidden>Return to Bracket</button><button id="watchHighlight" hidden>Replay finish</button><button id="saveClipBtn" hidden>Save KO clip</button>
       <button data-go="select">Change machine</button>
       <button id="toTitleBtn">Title</button>
     </div>

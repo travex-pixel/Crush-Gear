@@ -19,6 +19,9 @@
       "winsChampion",
       "winsMeteor",
       "winsOx",
+      "winsMirage",
+      "winsVortex",
+      "cupsWon",
     ],
     i = (s, e) =>
       "number" == typeof s && isFinite(s) ? Math.max(0, Math.min(1, s)) : e,
@@ -37,7 +40,7 @@
         sfx: 0.9,
       },
       record: { wins: 0, losses: 0, streak: 0, best: 0, by: {} },
-      last: { machine: "meteor", diff: "pro" },
+      last: { machine: "meteor", diff: "pro", arena: "tokyo" },
       coach: {},
       career: {
         matches: 0,
@@ -50,6 +53,9 @@
         winsChampion: 0,
         winsMeteor: 0,
         winsOx: 0,
+        winsMirage: 0,
+        winsVortex: 0,
+        cupsWon: 0,
       },
       builds: {},
     };
@@ -71,6 +77,7 @@
     if (
       (s.MACHINES[l.machine] && (r.last.machine = l.machine),
       s.DIFFICULTY[l.diff] && (r.last.diff = l.diff),
+      s.ARENAS?.[l.arena] && (r.last.arena = l.arena),
       e.coach && "object" == typeof e.coach)
     )
       for (const s in e.coach) !0 === e.coach[s] && (r.coach[s] = !0);

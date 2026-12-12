@@ -11,6 +11,14 @@
         [-0.55, 0.45, -1.22],
         [0.55, 0.45, -1.22],
       ],
+      mirage: [
+        [-0.36, 0.46, -1.08],
+        [0.36, 0.46, -1.08],
+      ],
+      vortex: [
+        [-0.46, 0.94, -1.16],
+        [0.46, 0.94, -1.16],
+      ],
     },
     a = [
       [-0.7, 1.22, 1.66],
@@ -34,6 +42,8 @@
       now: 0,
       sel: "meteor",
       sel2: "ox",
+      arena: "tokyo",
+      cupMode: false,
       twoPlayer: false,
       challengedRival: null,
       launchBonus: null,
@@ -197,7 +207,9 @@
         this.signatureCard = new t.SignatureCard();
         const s = t.Save.load(),
           a = s.settings;
-        ((this.sel = s.last.machine), (this.diff = s.last.diff));
+        ((this.sel = s.last.machine),
+          (this.diff = s.last.diff),
+          (this.arena = s.last.arena || "tokyo"));
         this.sel2 = t.MACHINE_ORDER.find((id) => id !== this.sel) || "ox";
         const h =
           matchMedia("(pointer:coarse)").matches ||
@@ -297,6 +309,35 @@
                 t.UI.renderSelect(this.sel, this.diff));
             }),
           ),
+          e("arenaSelect") &&
+            (e("arenaSelect").onchange = () => {
+              ((this.arena = e("arenaSelect").value),
+                (t.Save.data.last.arena = this.arena),
+                t.Save.write(),
+                this.stage?.setArena?.(this.arena),
+                t.Audio.click());
+            }),
+          e("cupBtn") &&
+            (e("cupBtn").onclick = () => {
+              (t.Audio.click(),
+                t.Cup?.setup(this.sel),
+                this.go("cup"));
+            }),
+          e("cupBackBtn") &&
+            (e("cupBackBtn").onclick = () => {
+              (t.Audio.click(), this.go("title"));
+            }),
+          e("cupFightBtn") &&
+            (e("cupFightBtn").onclick = () => {
+              (t.Audio.click(),
+                t.Cup?.won || t.Cup?.lost
+                  ? t.Cup?.setup(t.Cup.playerId)
+                  : this.startCupBout());
+            }),
+          e("cupNextBtn") &&
+            (e("cupNextBtn").onclick = () => {
+              (t.Audio.click(), this.endBattleUI(), this.go("cup"));
+            }),
           e("shareRivalBtn") &&
             (e("shareRivalBtn").onclick = () => {
               (t.Audio.click(), this.shareCurrentBuild());
@@ -340,7 +381,7 @@
             }),
           (e("resumeBtn").onclick = () => this.resume()),
           (e("restartBtn").onclick = () => {
-            this.startMatch();
+            this.cupMode ? this.startCupBout() : this.startMatch();
           }),
           (e("quitBtn").onclick = () => {
             (this.endBattleUI(), this.startAttract(), this.go("title"));
@@ -372,11 +413,18 @@
       },
       go(e) {
         return "select" === e
-          ? ((this.state = "select"),
+          ? ((this.cupMode = false),
+            (this.state = "select"),
+            document.getElementById("arenaSelect") &&
+              (document.getElementById("arenaSelect").value = this.arena || "tokyo"),
             t.UI.show("select"),
             this.pickMachine(this.sel),
             this.pickDiff(this.diff),
             void this.cam.cut())
+          : "cup" === e
+            ? ((this.state = "cup"),
+              t.Cup?.render(),
+              void t.UI.show("cup"))
           : "garage" === e
             ? ((this.state = "garage"),
               t.UI.show("garage"),
@@ -485,7 +533,10 @@
       },
       startAttract() {
         document.body.classList.remove("two-player");
+        this.cupMode = false;
         this.tactician2 = null;
+        t.Phys.Arena.setArena?.("tokyo");
+        this.stage?.setArena?.("tokyo");
         ((this.match = new t.Match(t.MACHINES.meteor, t.MACHINES.ox)),
           this.match.startRound(),
           (this.brains = [
@@ -545,22 +596,40 @@
           (s.place(this.stage.stations[e]), s.rest(), s.setVisible(!0));
         });
       },
-      startMatch() {
+      startCupBout() {
+        const bout = t.Cup?.currentBout();
+        if (!bout) return;
+        this.sel = t.Cup.playerId;
+        this.spectator = false;
+        this.twoPlayer = false;
+        this.diff = bout.diff;
+        this.startMatch(bout);
+      },
+      startMatch(cupBout = null) {
         this.signatureCard.close();
         (t.Audio.init(), t.UI.clearMoments(), t.UI.show(null));
-        const twoP = Boolean(this.twoPlayer && !this.spectator);
-        const rival = !twoP && !this.spectator ? this.challengedRival : null;
+        this.cupMode = Boolean(cupBout);
+        const arenaId = cupBout ? cupBout.arenaId : this.arena || "tokyo";
+        t.Phys.Arena.setArena?.(arenaId);
+        this.stage?.setArena?.(arenaId);
+        const twoP = Boolean(this.twoPlayer && !this.spectator && !cupBout);
+        const rival =
+          !twoP && !this.spectator && !cupBout ? this.challengedRival : null;
         const e = t.defFor(this.sel);
-        const p2Id = twoP
-          ? this.sel2
-          : rival
-            ? rival.machineId
-            : t.MACHINE_ORDER.find((id) => id !== this.sel);
-        const s = rival
-          ? t.applyBuild(t.MACHINES[p2Id], rival.loadout)
+        const p2Id = cupBout
+          ? cupBout.rivalId
           : twoP
-            ? t.applyBuild(t.MACHINES[p2Id], t.Save.build(p2Id))
-            : t.applyBuild(t.MACHINES[p2Id], t.stockBuild());
+            ? this.sel2
+            : rival
+              ? rival.machineId
+              : t.MACHINE_ORDER.find((id) => id !== this.sel);
+        const s = cupBout
+          ? t.applyBuild(t.MACHINES[p2Id], cupBout.loadout)
+          : rival
+            ? t.applyBuild(t.MACHINES[p2Id], rival.loadout)
+            : twoP
+              ? t.applyBuild(t.MACHINES[p2Id], t.Save.build(p2Id))
+              : t.applyBuild(t.MACHINES[p2Id], t.stockBuild());
         this.match = new t.Match(e, s);
         this.stage.setSession(this.session);
         this.attract = !1;
@@ -569,14 +638,15 @@
         this.ev.applyVis(
           e.id === s.id
             ? { ...s.vis, glow: 0xff5a36 }
-            : rival || twoP
+            : cupBout || rival || twoP
               ? s.vis
               : {},
         );
+        const aiDiff = cupBout ? cupBout.diff : this.diff;
         this.tactician = new t.Tactician(
           this.match.f[0],
           this.match.f[1],
-          this.spectator ? this.diff : "pro",
+          this.spectator ? aiDiff : "pro",
           { auto: this.spectator },
         );
         this.tactician2 = twoP
@@ -587,7 +657,7 @@
         this.brain = new t.Tactician(
           this.match.f[1],
           this.match.f[0],
-          this.diff,
+          aiDiff,
           { auto: true },
         );
         document.body.classList.toggle("two-player", twoP);
@@ -602,11 +672,13 @@
           t.UI.rounds(this.match),
           this.stage.setScreen(
             `${e.name}`,
-            twoP
-              ? `vs ${s.name}  \xb7  2P LOCAL`
-              : rival
-                ? `vs ${rival.name}  \xb7  CHALLENGE`
-                : `vs ${s.name}  \xb7  ${t.DIFFICULTY[this.diff].label}`,
+            cupBout
+              ? `${cupBout.stageName}  \xb7  vs ${s.name}`
+              : twoP
+                ? `vs ${s.name}  \xb7  2P LOCAL`
+                : rival
+                  ? `vs ${rival.name}  \xb7  CHALLENGE`
+                  : `vs ${s.name}  \xb7  ${t.DIFFICULTY[this.diff].label}`,
             e.palette.ui,
             s.palette.ui,
           ),
@@ -1347,6 +1419,8 @@
             a &&
               ("meteor" === o && n.winsMeteor++,
               "ox" === o && n.winsOx++,
+              "mirage" === o && (n.winsMirage = (n.winsMirage || 0) + 1),
+              "vortex" === o && (n.winsVortex = (n.winsVortex || 0) + 1),
               "rookie" !== this.diff && n.winsPro++,
               "champion" === this.diff && n.winsChampion++));
           for (const t of i.history)
@@ -1356,12 +1430,28 @@
                 : "crush" === t.reason
                   ? n.crushRounds++
                   : "flip" === t.reason && n.flipRounds++);
+          if (this.cupMode) {
+            t.Cup?.recordResult(a);
+            if (t.Cup?.won) n.cupsWon = (n.cupsWon || 0) + 1;
+          }
           ((this.newParts = t
             .unlockedBy(t.Save.career())
             .filter((t) => !s.has(t))
             .map((e) => t.PARTS[e])),
             t.Save.write());
         }
+        const nextBtn = e("cupNextBtn"),
+          rematchBtn = e("rematchBtn");
+        if (nextBtn) {
+          nextBtn.hidden = !this.cupMode;
+          if (this.cupMode) {
+            nextBtn.textContent =
+              t.Cup?.won || t.Cup?.lost
+                ? "View Cup Standing"
+                : `Next Bout (${(t.Cup?.index || 0) + 1}/3)`;
+          }
+        }
+        if (rematchBtn) rematchBtn.hidden = Boolean(this.cupMode);
         ((this.state = "results"),
           (this.resultFocus = i.f[null === i.matchWinner ? 0 : i.matchWinner]),
           (e("hud").hidden = !0),

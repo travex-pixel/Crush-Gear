@@ -1919,3 +1919,106 @@ select {font:600 15px var(--ui);color:var(--ink);background:var(--panel2);border
     bottom: auto;
   }
 }
+
+/* === Milestone 3: 4-Machine 2x2 Grid, Badges, Signature Cards & Gear Masters Cup === */
+.machineTabs {
+  display: grid !important;
+  grid-template-columns: repeat(2, 1fr) !important;
+  gap: 6px !important;
+}
+.machineTabs button[data-id="mirage"]::before {
+  background: linear-gradient(135deg, #1de9b6, #0d7c74) !important;
+  clip-path: polygon(10% 80%, 50% 15%, 90% 80%, 55% 62%);
+}
+.machineTabs button[data-id="vortex"]::before {
+  background: radial-gradient(circle, #ffa83b 35%, #c22b3d 75%) !important;
+  border-radius: 50%;
+}
+.signature-card[data-gear="mirage"] {
+  --spot: #0d7c74;
+}
+.signature-card[data-gear="vortex"] {
+  --spot: #8c1e2f;
+}
+
+/* Cup Bracket Screen */
+#cup .cupPanel {
+  max-width: 680px;
+  width: calc(100vw - 28px);
+}
+.cup-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.cup-ladder {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 14px 0;
+}
+.cup-bout {
+  padding: 12px;
+  background: rgba(16, 24, 42, 0.85);
+  border: 1px solid var(--line);
+  border-top: 3px solid #3a4a6e;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.cup-bout.active {
+  border-top-color: var(--hazard);
+  background: rgba(255, 201, 60, 0.08);
+}
+.cup-bout.won {
+  border-top-color: #5fd38a;
+  background: rgba(95, 211, 138, 0.08);
+}
+.cup-bout.lost {
+  border-top-color: var(--danger);
+}
+.cup-bout small {
+  font: 700 10px/1 "IBM Plex Mono", monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.cup-bout b {
+  font: 800 16px/1.1 "Barlow Condensed", sans-serif;
+  text-transform: uppercase;
+}
+.cup-bout span {
+  font-size: 12px;
+  color: var(--dim);
+}
+.cup-bout em {
+  margin-top: 4px;
+  font-style: normal;
+  font: 700 11px/1 "IBM Plex Mono", monospace;
+  text-transform: uppercase;
+}
+.cup-bout.won em {
+  color: #5fd38a;
+}
+.cup-bout.active em {
+  color: var(--hazard);
+}
+.cup-bout.lost em {
+  color: var(--danger);
+}
+.cup-trophy {
+  padding: 12px 14px;
+  margin: 8px 0 12px;
+  border: 1px solid var(--hazard);
+  background: rgba(255, 201, 60, 0.14);
+  font: 700 15px/1.3 var(--ui);
+  color: #fff6dc;
+}
+@media (max-width: 680px) {
+  .cup-ladder {
+    grid-template-columns: 1fr;
+  }
+}

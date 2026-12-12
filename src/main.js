@@ -28,6 +28,7 @@ import "./ui/input.js";
 import "./ui/hud.js";
 import "./ui/garage.js";
 import "./ui/signatureCard.js";
+import "./app/cup.js";
 import "./app/app.js";
 import "./sim/replay.js";
 import "./render/cinema.js";

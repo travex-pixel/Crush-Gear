@@ -5,9 +5,29 @@
     i = (t, n, s) => (t < n ? n : t > s ? s : t),
     h = t.CONST,
     o = {
+      id: "tokyo",
+      theme: "tokyo",
       R: h.ARENA_R,
       half: h.GAP_HALF,
       gaps: h.GAPS_DEG.map((t) => (t * Math.PI) / 180),
+      slopeK: 0,
+      pillars: [],
+      setArena(id) {
+        const cfg = (t.ARENAS && t.ARENAS[id]) || t.ARENAS?.tokyo;
+        if (!cfg) return this;
+        this.id = cfg.id;
+        this.theme = cfg.theme || cfg.id;
+        this.R = cfg.R;
+        this.half = cfg.gapHalf;
+        this.gaps = cfg.gapsDeg.map((deg) => (deg * Math.PI) / 180);
+        this.mouths = this.gaps.map((ang) => [
+          Math.cos(ang) * this.R,
+          Math.sin(ang) * this.R,
+        ]);
+        this.slopeK = cfg.slopeK || 0;
+        this.pillars = (cfg.pillars || []).map((p) => ({ ...p }));
+        return this;
+      },
       gapAt(t, n, i) {
         const h = Math.atan2(n, t);
         for (const t of this.gaps)
@@ -39,9 +59,23 @@
       Body: class {
         constructor(t) {
           const n = t.body;
-          this.weaponReach =
-            (t.model === "ox" ? 1.57 : 1.66) * (t.vis?.frontScale || 1);
-          this.weaponWidth = t.model === "ox" ? 0.38 : 0.19;
+          const reachBase =
+            t.model === "ox"
+              ? 1.57
+              : t.model === "mirage"
+                ? 1.62
+                : t.model === "vortex"
+                  ? 1.54
+                  : 1.66;
+          this.weaponReach = reachBase * (t.vis?.frontScale || 1);
+          this.weaponWidth =
+            t.model === "ox"
+              ? 0.38
+              : t.model === "mirage"
+                ? 0.42
+                : t.model === "vortex"
+                  ? 0.46
+                  : 0.19;
           // Reuse collision proxies; each physics step only updates world coordinates.
           this.proxyOffsets = [n.circleOff, -n.circleOff, this.weaponReach];
           this.proxies = [
@@ -238,6 +272,71 @@
           body.x -= (p[0] / distance) * excess;
           body.z -= (p[1] / distance) * excess;
         }
+      },
+      projectPillars(body) {
+        if (!o.pillars || !o.pillars.length) return;
+        for (const pl of o.pillars) {
+          for (let idx = 0; idx < body.proxies.length; idx++) {
+            const c = body.circles()[idx];
+            const dx = c[0] - pl.x,
+              dz = c[1] - pl.z;
+            const dist = Math.hypot(dx, dz);
+            const minD = pl.r + c[2];
+            if (dist < minD) {
+              const nx = dist > 1e-5 ? dx / dist : 1;
+              const nz = dist > 1e-5 ? dz / dist : 0;
+              const pen = minD - dist;
+              body.x += nx * pen;
+              body.z += nz * pen;
+            }
+          }
+        }
+      },
+      pillarContact(body, invM, rest, fric) {
+        if (!o.pillars || !o.pillars.length) return null;
+        let best = null;
+        const invI = (invM * body.m) / body.I;
+        for (const pl of o.pillars) {
+          for (let idx = 0; idx < body.proxies.length; idx++) {
+            const c = body.circles()[idx];
+            const dx = c[0] - pl.x,
+              dz = c[1] - pl.z;
+            const dist = Math.hypot(dx, dz);
+            const minD = pl.r + c[2];
+            if (dist >= minD || dist < 1e-6) continue;
+            const nx = dx / dist,
+              nz = dz / dist;
+            const px = pl.x + nx * pl.r,
+              pz = pl.z + nz * pl.r;
+            const rx = px - body.x,
+              rz = pz - body.z;
+            const pen = minD - dist;
+            body.x += nx * pen;
+            body.z += nz * pen;
+            const pv = body.pointVel(rx, rz);
+            const vn = pv[0] * nx + pv[1] * nz;
+            if (vn >= 0) {
+              if (!best) best = { vn: 0, px, pz, nx, nz };
+              continue;
+            }
+            const cr = rz * nx - rx * nz;
+            const jn = (-(1 + rest) * vn) / (invM + cr * cr * invI);
+            body.impulse(rx, rz, nx * jn, nz * jn, invM, invI);
+            const tx = -nz,
+              tz = nx;
+            const pvt = body.pointVel(rx, rz);
+            const vt = pvt[0] * tx + pvt[1] * tz;
+            const crt = rz * tx - rx * tz;
+            const jt = i(
+              -vt / (invM + crt * crt * invI),
+              -fric * jn,
+              fric * jn,
+            );
+            body.impulse(rx, rz, tx * jt, tz * jt, invM, invI);
+            if (!best || -vn > best.vn) best = { vn: -vn, px, pz, nx, nz, j: jn };
+          }
+        }
+        return best;
       },
       wallContact: function (t, n, s, h) {
         let e = null;

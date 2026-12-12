@@ -1026,6 +1026,241 @@
     };
   }
 
+  function mirage(def) {
+    const m = materials(def.palette),
+      root = new T.Group(),
+      cover = new T.Group(),
+      weapon = new T.Group(),
+      wheels = new T.Group();
+    const moving = [],
+      axle = 0.72,
+      halfWidth = 0.8;
+    root.add(weapon, cover, wheels);
+    chassis(root, m, 0.57, 1.06);
+    for (const z of [-axle, axle]) {
+      shaft(root, m.relief, [-0.82, 0.295, z], [0.82, 0.295, z], 0.082);
+      for (const s of [-1, 1])
+        moving.push(roller(wheels, m, s * halfWidth, z, 0.295, 0.31, true));
+    }
+    // Sleek hydro-wedge canopy + low-profile shell
+    loft(cover, m.ink, [
+      [-1.08, 0, 0.34, 0.2, 0.38],
+      [-0.45, 0, 0.56, 0.19, 0.54],
+      [0.32, 0, 0.5, 0.18, 0.5],
+      [1.04, 0, 0.26, 0.17, 0.31],
+    ]);
+    loft(cover, m.enamel, [
+      [-0.98, 0, 0.28, 0.32, 0.52],
+      [-0.36, 0, 0.54, 0.32, 0.72, 0.5],
+      [0.24, 0, 0.48, 0.3, 0.68, 0.48],
+      [0.78, 0, 0.36, 0.25, 0.46],
+      [1.08, 0, 0.22, 0.19, 0.29],
+    ]);
+    loft(cover, m.enamelLight, [
+      [-0.68, 0, 0.12, 0.54, 0.62],
+      [-0.18, 0, 0.24, 0.69, 0.81],
+      [0.32, 0, 0.21, 0.65, 0.75],
+      [0.64, 0, 0.1, 0.46, 0.52],
+    ]);
+    // Gullwing hydro pods + swept dorsal stabilizer fin
+    bilateral(cover, m.ivory, [
+      [-0.78, 0.42, 0.11, 0.34, 0.46],
+      [-0.1, 0.48, 0.15, 0.31, 0.48],
+      [0.52, 0.4, 0.11, 0.27, 0.39],
+      [0.92, 0.28, 0.06, 0.21, 0.29],
+    ]);
+    bilateral(cover, m.jewel, [
+      [-0.2, 0.49, 0.03, 0.46, 0.5],
+      [0.38, 0.42, 0.03, 0.39, 0.44],
+    ]);
+    loft(cover, m.enamelLight, [
+      [-1.06, 0, 0.035, 0.52, 0.94],
+      [-0.72, 0, 0.045, 0.56, 0.86],
+      [-0.35, 0, 0.025, 0.66, 0.74],
+    ]);
+    gem(cover, m.jewel, 0, 0.78, 0.14, 0.14, 0.075, 0.24);
+    for (const s of [-1, 1])
+      gem(cover, m.jewel, s * 0.38, 0.47, 0.62, 0.08, 0.04, 0.16);
+
+    // Articulated Twin Hydro-Flipper Scoop weapon
+    loft(weapon, m.gun, [
+      [0.72, 0, 0.36, 0.17, 0.27],
+      [1.06, 0, 0.42, 0.14, 0.23],
+    ]);
+    box(weapon, m.steel, 0, 0.19, 1.02, 0.86, 0.055, 0.12);
+    for (const s of [-1, 1]) {
+      bilateral(weapon, m.steel, [
+        [0.92, 0.32, 0.09, 0.16, 0.24],
+        [1.26, 0.3, 0.08, 0.13, 0.21],
+        [1.56, 0.24, 0.05, 0.11, 0.16],
+      ]);
+      box(weapon, m.jewel, s * 0.31, 0.21, 1.24, 0.03, 0.03, 0.42);
+    }
+
+    const spinner = new T.Group();
+    spinner.position.set(0, 0.54, -0.78);
+    cover.add(spinner);
+    shaft(spinner, m.steel, [0, 0, 0], [0, 0.04, 0], 0.15, 0.14);
+    for (let i = 0; i < 6; i++) {
+      const a = (i * PI) / 3;
+      const fin = box(
+        spinner,
+        m.jewel,
+        0.08 * Math.sin(a),
+        0.045,
+        0.08 * Math.cos(a),
+        0.03,
+        0.02,
+        0.1,
+      );
+      fin.rotation.y = a + 0.3;
+    }
+    fuse(spinner);
+    [root, cover, weapon, wheels].forEach(fuse);
+    for (const s of [-1, 1])
+      insignia(
+        cover,
+        s * 0.62,
+        -0.36,
+        0.38,
+        0.09,
+        s * -1.35,
+        "MF-03",
+        "#2ce6c5",
+      );
+    return {
+      root,
+      parts: { weapon, cover, wheels },
+      wheels: moving,
+      spinner,
+      thrusters: [],
+      glowMats: [m.jewel],
+      accentMats: [],
+      paint: { cover: m.enamel, wheels: m.ivory },
+      smokePts: [
+        [-0.36, 0.46, -1.08],
+        [0.36, 0.46, -1.08],
+      ],
+      halfW: halfWidth,
+    };
+  }
+
+  function vortex(def) {
+    const m = materials(def.palette),
+      root = new T.Group(),
+      cover = new T.Group(),
+      weapon = new T.Group(),
+      wheels = new T.Group();
+    const moving = [],
+      axle = 0.74,
+      halfWidth = 0.87;
+    root.add(weapon, cover, wheels);
+    chassis(root, m, 0.68, 1.09);
+    for (const z of [-axle, axle]) {
+      shaft(root, m.relief, [-0.88, 0.31, z], [0.88, 0.31, z], 0.092);
+      for (const s of [-1, 1])
+        moving.push(roller(wheels, m, s * halfWidth, z, 0.31, 0.35, false));
+    }
+    // Wide muscular crimson/obsidian shredder armor shell
+    loft(cover, m.ink, [
+      [-1.12, 0, 0.46, 0.26, 0.5],
+      [-0.4, 0, 0.72, 0.25, 0.66],
+      [0.45, 0, 0.68, 0.24, 0.62],
+      [1.06, 0, 0.44, 0.22, 0.42],
+    ]);
+    loft(cover, m.enamel, [
+      [-1.02, 0, 0.38, 0.42, 0.68],
+      [-0.35, 0, 0.62, 0.44, 0.84, 0.56],
+      [0.32, 0, 0.56, 0.41, 0.76, 0.56],
+      [0.86, 0, 0.38, 0.32, 0.52],
+    ]);
+    loft(cover, m.enamelLight, [
+      [-0.75, 0, 0.22, 0.66, 0.78],
+      [-0.1, 0, 0.32, 0.72, 0.88],
+      [0.44, 0, 0.25, 0.66, 0.78],
+    ]);
+    bilateral(cover, m.ink, [
+      [-0.85, 0.66, 0.14, 0.38, 0.62],
+      [0.0, 0.7, 0.16, 0.38, 0.64],
+      [0.72, 0.64, 0.12, 0.34, 0.56],
+    ]);
+    bilateral(cover, m.gold, [
+      [-0.55, 0.68, 0.05, 0.56, 0.63],
+      [0.45, 0.66, 0.05, 0.52, 0.59],
+    ]);
+    for (const s of [-1, 1]) {
+      shaft(
+        cover,
+        m.gun,
+        [s * 0.38, 0.66, -0.82],
+        [s * 0.46, 0.96, -1.16],
+        0.095,
+        0.125,
+      );
+      gem(cover, m.jewel, s * 0.36, 0.68, 0.62, 0.085, 0.045, 0.14);
+    }
+    gem(cover, m.jewel, 0, 0.88, -0.15, 0.15, 0.06, 0.2);
+
+    // Armored front ram wedge weapon
+    loft(weapon, m.steel, [
+      [0.86, 0, 0.52, 0.18, 0.34],
+      [1.22, 0, 0.58, 0.15, 0.28],
+      [1.46, 0, 0.44, 0.13, 0.2],
+    ]);
+    for (const s of [-1, 0, 1])
+      box(weapon, m.chrome, s * 0.28, 0.21, 1.44, 0.09, 0.06, 0.2);
+
+    // Top/front high-RPM notched rotary buzzsaw disc
+    const spinner = new T.Group();
+    spinner.position.set(0, 0.58, 0.52);
+    cover.add(spinner);
+    shaft(spinner, m.chrome, [0, 0, 0], [0, 0.055, 0], 0.54, 0.52, 24);
+    shaft(spinner, m.jewel, [0, 0.056, 0], [0, 0.088, 0], 0.34, 0.32, 20);
+    shaft(spinner, m.ink, [0, 0.089, 0], [0, 0.12, 0], 0.18, 0.15, 14);
+    for (let i = 0; i < 12; i++) {
+      const ang = (i * PI * 2) / 12;
+      const tooth = box(
+        spinner,
+        m.steel,
+        Math.sin(ang) * 0.56,
+        0.032,
+        Math.cos(ang) * 0.56,
+        0.08,
+        0.036,
+        0.19,
+      );
+      tooth.rotation.y = ang + 0.52;
+    }
+    fuse(spinner);
+    [root, cover, weapon, wheels].forEach(fuse);
+    for (const s of [-1, 1])
+      insignia(
+        cover,
+        s * 0.72,
+        -0.12,
+        0.44,
+        0.096,
+        s * -1.45,
+        "VR-04",
+        "#ffa83b",
+      );
+    return {
+      root,
+      parts: { weapon, cover, wheels },
+      wheels: moving,
+      spinner,
+      thrusters: [],
+      glowMats: [m.jewel],
+      accentMats: [],
+      paint: { cover: m.enamel, wheels: m.ivory },
+      smokePts: [
+        [-0.46, 0.94, -1.16],
+        [0.46, 0.94, -1.16],
+      ],
+      halfW: halfWidth,
+    };
+  }
+
   // All rollers on a side use the same casting. Instance the fixed layers;
   // a small transform group per axle still drives modular studs and wheel RPM.
   function instanceRollers(wheels, carrier) {
@@ -1074,7 +1309,7 @@
   const t = GC,
     e = T,
     a = linear,
-    g = { meteor: eagle, ox },
+    g = { meteor: eagle, ox, mirage, vortex },
     y = eagle,
     v = linear(0x292f36);
   ((t.GearView = class {
@@ -1447,8 +1682,9 @@
         fighter.state === "strike_wind" || fighter.sp?.phase === "wind";
       const strike =
         fighter.state === "strike" ||
-        ["dive", "charge"].includes(fighter.sp?.phase);
+        ["dive", "charge", "dash", "shred"].includes(fighter.sp?.phase);
       const heavy = this.def.model === "ox";
+      const flipper = this.def.model === "mirage";
       const braced = fighter.state === "guard";
       const impact = Math.min(0.115, Math.max(0, -acceleration * 0.00042));
       const target =
@@ -1462,11 +1698,17 @@
             : strike
               ? -0.14
               : 0
-          : preload
-            ? -0.08
-            : strike
-              ? 0.05
-              : 0;
+          : flipper
+            ? preload
+              ? 0.14
+              : strike
+                ? -0.44
+                : 0
+            : preload
+              ? -0.08
+              : strike
+                ? 0.05
+                : 0;
         weapon.rotation.x += (angle - weapon.rotation.x) * damp;
       }
       const shell = this.parts.cover;
@@ -1499,7 +1741,11 @@
       (this._gyro && (this._gyro.rotation.y += (8 + Math.abs(n.w)) * t),
         this.spinner &&
           (this.spinner.rotation.y +=
-            (5 + 28 * Math.abs(o.throttle || 0) + 0.6 * Math.abs(n.w)) * t));
+            (i.model === "vortex"
+              ? o.sp?.kind === "cycloneSaw"
+                ? 56
+                : 16 + 34 * Math.abs(o.throttle || 0)
+              : 5 + 28 * Math.abs(o.throttle || 0) + 0.6 * Math.abs(n.w)) * t));
       const d = t > 0 ? (l - this.prevVf) / t : 0,
         p = t > 0 ? (c - this.prevVr) / t : 0;
       this.animateMechanism(t, o, d, p, a);
@@ -1561,7 +1807,9 @@
           ("wind" === o.sp.phase ||
             "charge" === o.sp.phase ||
             "rise" === o.sp.phase ||
-            "aim" === o.sp.phase),
+            "aim" === o.sp.phase ||
+            "dash" === o.sp.phase ||
+            "shred" === o.sp.phase),
         k = o.special >= 100 && o.alive,
         P = S ? 0.24 : 0;
       ((this.aura.material.opacity +=

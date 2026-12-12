@@ -109,9 +109,36 @@
       return false;
     }
     steer(dx, dz, throttle) {
-      const length = Math.hypot(dx, dz) || 1;
-      this.input.mx = dx / length;
-      this.input.mz = dz / length;
+      let lx = dx,
+        lz = dz;
+      const len = Math.hypot(lx, lz) || 1;
+      lx /= len;
+      lz /= len;
+      if (arena.pillars && arena.pillars.length && throttle > 0.05) {
+        const b = this.fighter.b;
+        for (const p of arena.pillars) {
+          const rx = p.x - b.x,
+            rz = p.z - b.z;
+          const dist = Math.hypot(rx, rz);
+          const safe = p.r + 2.35;
+          if (dist < safe && dist > 1e-4) {
+            const dot = (rx / dist) * lx + (rz / dist) * lz;
+            if (dot > -0.1) {
+              const tx = -rz / dist,
+                tz = rx / dist;
+              const side = tx * lx + tz * lz >= 0 ? 1 : -1;
+              const w = ((safe - dist) / safe) * 1.85;
+              lx += (tx * side * 0.9 - (rx / dist) * 0.55) * w;
+              lz += (tz * side * 0.9 - (rz / dist) * 0.55) * w;
+            }
+          }
+        }
+        const nlen = Math.hypot(lx, lz) || 1;
+        lx /= nlen;
+        lz /= nlen;
+      }
+      this.input.mx = lx;
+      this.input.mz = lz;
       this.input.mag = clamp(throttle, 0, 1);
     }
     escape(dx, dz) {

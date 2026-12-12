@@ -193,7 +193,9 @@
         h.has(this.state) ||
         (this.sp &&
           (("oxRampage" === this.sp.kind && "charge" === this.sp.phase) ||
-            ("meteorDrop" === this.sp.kind && "dive" === this.sp.phase)))
+            ("meteorDrop" === this.sp.kind && "dive" === this.sp.phase) ||
+            ("skywardScoop" === this.sp.kind && "dash" === this.sp.phase) ||
+            ("cycloneSaw" === this.sp.kind && "shred" === this.sp.phase)))
       );
     }
     get integrity() {
@@ -528,8 +530,9 @@
           : r.angDamp > 0 && (n.w *= Math.exp(-r.angDamp * a));
       ("strike" === this.state && (p = 1),
         this.sp &&
-          "oxRampage" === this.sp.kind &&
-          "charge" === this.sp.phase &&
+          (("oxRampage" === this.sp.kind && "charge" === this.sp.phase) ||
+            ("skywardScoop" === this.sp.kind && "dash" === this.sp.phase) ||
+            ("cycloneSaw" === this.sp.kind && "shred" === this.sp.phase)) &&
           (p = 1),
         (this.throttle = p));
       const o = n.fx,
@@ -593,10 +596,11 @@
     specialStep(s, e, i, a, r, h) {
       const n = this.sp,
         p = this.b,
-        o = this.def;
-      if (((n.t += i), (r.regen = !1), "meteorDrop" !== n.kind))
-        "oxRampage" === n.kind &&
-          ("wind" === n.phase
+        o = this.def,
+        partMap = { front: "weapon", side: "wheels", rear: "cover" };
+      if (((n.t += i), (r.regen = !1), "meteorDrop" !== n.kind)) {
+        if ("oxRampage" === n.kind) {
+          "wind" === n.phase
             ? ((this.superArmor = !0),
               (r.steer = 0.6),
               (r.faceFoe = !0),
@@ -617,8 +621,213 @@
               : ((this.superArmor = !1),
                 (r.grip = 0.7),
                 (r.angDamp = 3),
-                n.t >= 0.6 && (this.endSpecial(), this.go("drive"))));
-      else {
+                n.t >= 0.6 && (this.endSpecial(), this.go("drive")));
+        } else if ("skywardScoop" === n.kind) {
+          if ("wind" === n.phase) {
+            this.superArmor = !0;
+            r.steer = 0.8;
+            r.faceFoe = !0;
+            r.thr = 0.1;
+            r.grip = 1;
+            if (n.t >= 0.38) {
+              n.phase = "dash";
+              n.t = 0;
+              this.emit(a, "charge");
+            }
+          } else if ("dash" === n.phase) {
+            this.superArmor = !0;
+            r.steer = 0.48;
+            r.faceFoe = !0;
+            r.thr = 1;
+            r.cap = 15.8 / o.maxSpeed;
+            r.extraAccel = 2.8;
+            r.grip = 1.1;
+            const dx = e.b.x - p.x,
+              dz = e.b.z - p.z,
+              dist = Math.hypot(dx, dz) || 1;
+            if (e.alive && !e.b.air && dist < 2.35) {
+              const nx = dx / dist,
+                nz = dz / dist;
+              const hx = e.b.x - nx * e.b.r,
+                hz = e.b.z - nz * e.b.r;
+              const zone = e.b.zoneOf(hx, hz);
+              const guarded =
+                "guard" === e.state && Math.abs(e.b.localAngle(hx, hz)) < 1.2;
+              if (guarded && e.guardT <= 1.35 * e.def.guard.parryWindow) {
+                e.special = Math.min(100, e.special + 28);
+                e.stats.parries++;
+                p.vx = -6 * nx;
+                p.vz = -6 * nz;
+                this.endSpecial();
+                this.stagger(1.3, a, !0);
+                return void this.emit(a, "parry", {
+                  x: hx,
+                  z: hz,
+                  by: e.side,
+                  finisher: !0,
+                });
+              }
+              const dmg =
+                ((24 * o.attack.front) / e.def.armor[zone]) *
+                e.vulnMul() *
+                (guarded ? 0.42 : 1);
+              const mouth = t.Phys.Arena.nearestMouth(e.b.x, e.b.z);
+              const mx = mouth[0] - e.b.x,
+                mz = mouth[1] - e.b.z,
+                ml = Math.hypot(mx, mz) || 1;
+              const kx = guarded ? nx : mx / ml * 0.65 + nx * 0.35;
+              const kz = guarded ? nz : mz / ml * 0.65 + nz * 0.35;
+              const klen = Math.hypot(kx, kz) || 1;
+              const imp = (17.5 * o.mass * (guarded ? 0.52 : 1)) / e.b.m;
+              e.b.vx += (kx / klen) * imp;
+              e.b.vz += (kz / klen) * imp;
+              e.b.vy = guarded ? 1.5 : 4.6;
+              e.b.w += 15 * (Math.random() - 0.5);
+              e.damagePart(partMap[zone], dmg, a);
+              this.special = 0;
+              e.special = Math.min(100, e.special + 0.5 * dmg);
+              this.stats.landed++;
+              this.stats.finishers++;
+              this.stats.dealt += dmg;
+              this.stats.topImpact = Math.max(this.stats.topImpact, 16.5);
+              p.vx *= 0.3;
+              p.vz *= 0.3;
+              if (e.alive) {
+                if ("down" === e.state) e.flip(a);
+                else {
+                  e.stability -= guarded ? 24 : 72;
+                  e.stability <= 0
+                    ? e.knockDown(a, Math.sign(nx * e.b.fz - nz * e.b.fx) || 1)
+                    : e.stagger(0.95, a);
+                }
+              }
+              this.emit(a, "impact", {
+                x: hx,
+                z: hz,
+                strength: 28,
+                dmg,
+                zone,
+                finisher: !0,
+                attacker: this.side,
+                guarded,
+              });
+              n.phase = "end";
+              n.t = 0;
+              this.superArmor = !1;
+              return;
+            }
+            if (n.t >= 0.85) {
+              n.phase = "end";
+              n.t = 0;
+              this.superArmor = !1;
+            }
+          } else {
+            this.superArmor = !1;
+            r.grip = 0.75;
+            r.angDamp = 3;
+            n.t >= 0.45 && (this.endSpecial(), this.go("drive"));
+          }
+        } else if ("cycloneSaw" === n.kind) {
+          if ("wind" === n.phase) {
+            this.superArmor = !0;
+            r.grip = 0.8;
+            r.angDamp = 0;
+            p.w += (26 * this.spinDir - p.w) * Math.min(1, 7 * i);
+            if (n.t >= 0.4) {
+              n.phase = "shred";
+              n.t = 0;
+              n.tick = 0;
+              n.nextTick = 0.05;
+              this.emit(a, "spin_start");
+            }
+          } else if ("shred" === n.phase) {
+            this.superArmor = !0;
+            p.w = 34 * this.spinDir;
+            r.steer = 0.45;
+            r.faceFoe = !0;
+            r.thr = 0.88;
+            r.cap = 1.15;
+            r.extraAccel = 1.9;
+            r.grip = 0.9;
+            const dx = e.b.x - p.x,
+              dz = e.b.z - p.z,
+              dist = Math.hypot(dx, dz) || 1;
+            if (e.alive && !e.b.air) {
+              if (dist < 3.9 && dist > 1.75) {
+                e.b.vx -= (dx / dist) * 4.5 * i;
+                e.b.vz -= (dz / dist) * 4.5 * i;
+              }
+              if (dist < 2.65 && n.t >= (n.nextTick || 0)) {
+                n.tick = (n.tick || 0) + 1;
+                n.nextTick = n.t + 0.21;
+                const nx = dx / dist,
+                  nz = dz / dist;
+                const hx = e.b.x - nx * e.b.r,
+                  hz = e.b.z - nz * e.b.r;
+                const zone = e.b.zoneOf(hx, hz);
+                const guarded =
+                  "guard" === e.state && Math.abs(e.b.localAngle(hx, hz)) < 1.2;
+                if (1 === n.tick && guarded && e.guardT <= 1.2 * e.def.guard.parryWindow) {
+                  e.special = Math.min(100, e.special + 26);
+                  e.stats.parries++;
+                  p.vx = -5.5 * nx;
+                  p.vz = -5.5 * nz;
+                  this.endSpecial();
+                  this.stagger(1.2, a, !0);
+                  return void this.emit(a, "parry", {
+                    x: hx,
+                    z: hz,
+                    by: e.side,
+                    finisher: !0,
+                  });
+                }
+                const lastBurst = n.tick >= 4;
+                const dmg =
+                  ((6.8 * o.attack.front) / e.def.armor[zone]) *
+                  e.vulnMul() *
+                  (guarded ? 0.5 : 1);
+                e.damagePart(partMap[zone], dmg, a);
+                e.stability -= guarded ? 7 : 18;
+                e.b.w += 10 * this.spinDir;
+                if (lastBurst) {
+                  const imp = (12.5 * o.mass) / e.b.m;
+                  e.b.vx += nx * imp;
+                  e.b.vz += nz * imp;
+                }
+                e.special = Math.min(100, e.special + 0.45 * dmg);
+                this.stats.landed++;
+                if (1 === n.tick) this.stats.finishers++;
+                this.stats.dealt += dmg;
+                this.stats.topImpact = Math.max(this.stats.topImpact, 12.5);
+                if (e.alive && e.stability <= 0) {
+                  e.knockDown(a, this.spinDir);
+                }
+                this.emit(a, "impact", {
+                  x: hx,
+                  z: hz,
+                  strength: lastBurst ? 24 : 14,
+                  dmg,
+                  zone,
+                  finisher: !0,
+                  glancing: !lastBurst,
+                  attacker: this.side,
+                  guarded,
+                });
+              }
+            }
+            if (n.t >= 1.35) {
+              n.phase = "end";
+              n.t = 0;
+              this.superArmor = !1;
+            }
+          } else {
+            this.superArmor = !1;
+            r.grip = 0.7;
+            r.angDamp = 3;
+            n.t >= 0.5 && (this.endSpecial(), this.go("drive"));
+          }
+        }
+      } else {
         const o = t.Phys.Arena;
         if ("wind" === n.phase) {
           if (
@@ -811,17 +1020,26 @@
           this.stagger(1.1, s, !0),
           this.emit(s, "whiff", { x: e.x, z: e.z }));
     }
-    integrate(t) {
+    integrate(dt) {
       const s = this.b;
       if ("out" === this.state)
         return (
-          (s.vy -= 25 * t),
-          (s.y += s.vy * t),
-          (s.x += s.vx * t),
-          (s.z += s.vz * t),
-          void (s.a += s.w * t)
+          (s.vy -= 25 * dt),
+          (s.y += s.vy * dt),
+          (s.x += s.vx * dt),
+          (s.z += s.vz * dt),
+          void (s.a += s.w * dt)
         );
-      s.air || ((s.x += s.vx * t), (s.z += s.vz * t), (s.a = e(s.a + s.w * t)));
+      if (!s.air && t.Phys.Arena.slopeK > 0) {
+        const r = Math.hypot(s.x, s.z);
+        if (r > 0.35) {
+          const pull = ((t.Phys.Arena.slopeK * r) / t.Phys.Arena.R) * dt;
+          s.vx -= (s.x / r) * pull;
+          s.vz -= (s.z / r) * pull;
+        }
+      }
+      s.air ||
+        ((s.x += s.vx * dt), (s.z += s.vz * dt), (s.a = e(s.a + s.w * dt)));
     }
     edges(s) {
       const e = this.b;
@@ -836,8 +1054,12 @@
     walls(s) {
       const e = this.b;
       if ("out" === this.state || e.air) return;
-      const i = 1 / e.m,
-        r = t.Phys.wallContact(e, i, 0.45, 0.35);
+      const i = 1 / e.m;
+      const pHit = t.Phys.pillarContact?.(e, i, 0.55, 0.25);
+      if (pHit && pHit.vn > 1.5) {
+        this.emit(s, "wall", { x: pHit.px, z: pHit.pz, strength: pHit.vn });
+      }
+      const r = t.Phys.wallContact(e, i, 0.45, 0.35);
       if (!r) return;
       this.wallT = 0;
       const h = r.vn;

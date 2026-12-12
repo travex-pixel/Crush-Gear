@@ -7,6 +7,7 @@
         "title",
         "select",
         "garage",
+        "cup",
         "howto",
         "settings",
         "pause",
@@ -389,10 +390,11 @@
             : " Progress could not be saved in this browser.");
       },
       recordLine() {
-        const s = e.Save.data.record;
+        const s = e.Save.data.record,
+          cups = e.Save.data.career?.cupsWon || 0;
         t("recordLine").textContent =
-          s.wins + s.losses
-            ? `Record: ${s.wins} ${1 === s.wins ? "win" : "wins"}, ${s.losses} ${1 === s.losses ? "loss" : "losses"}. Best streak ${s.best}.`
+          s.wins + s.losses || cups
+            ? `Record: ${s.wins} ${1 === s.wins ? "win" : "wins"}, ${s.losses} ${1 === s.losses ? "loss" : "losses"}. Best streak ${s.best}.${cups ? ` Cups won: ${cups}.` : ""}`
             : "";
       },
       error(e) {
@@ -404,6 +406,10 @@
         "Spins up, leaps into an arc, then dives at the rival’s projected path. A direct hit sends the rival flying; a near miss still clips it. A clean miss leaves you crashed and open.",
       oxRampage:
         "Plants, then charges in unstoppable armour and scoops the rival onto its horns. It steers slowly: a sidestep beats it, a parry breaks it, and a barrier stops it cold.",
+      skywardScoop:
+        "Drops into a low hydro-dash and vaults the rival toward the nearest ring-out gate with massive scoop force.",
+      cycloneSaw:
+        "Spins the roof buzzsaw to redline, drawing nearby rivals into a high-RPM shred vortex before blasting them clear.",
     },
     o = {
       rookie:

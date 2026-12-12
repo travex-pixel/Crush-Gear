@@ -266,6 +266,30 @@
         Math.random() < n.mistake * t * 0.8 &&
           (this.hesitateUntil = this.time + 0.45);
       }
+      if (e.pillars && e.pillars.length && v > 0.05) {
+        let lx = b,
+          lz = w;
+        for (const p of e.pillars) {
+          const rx = p.x - a.x,
+            rz = p.z - a.z;
+          const dist = Math.hypot(rx, rz);
+          const safe = p.r + 2.35;
+          if (dist < safe && dist > 1e-4) {
+            const dot = (rx / dist) * lx + (rz / dist) * lz;
+            if (dot > -0.1) {
+              const tx = -rz / dist,
+                tz = rx / dist;
+              const side = tx * lx + tz * lz >= 0 ? 1 : -1;
+              const wt = ((safe - dist) / safe) * 1.85;
+              lx += (tx * side * 0.9 - (rx / dist) * 0.55) * wt;
+              lz += (tz * side * 0.9 - (rz / dist) * 0.55) * wt;
+            }
+          }
+        }
+        const nl = Math.hypot(lx, lz) || 1;
+        b = lx / nl;
+        w = lz / nl;
+      }
       return (
         this.dodgeStep > 0 &&
           ((F = 2 === this.dodgeStep),

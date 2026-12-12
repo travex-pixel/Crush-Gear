@@ -58,12 +58,20 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
     }
     ctx.restore();
   }
-  function deckPrint() {
+  function deckPrint(arena = GC.Phys.Arena) {
+    const aR = arena.R || R,
+      aEdge = aR + 0.18,
+      aGaps = arena.gaps || gaps,
+      aHalf = arena.half ?? half,
+      theme = arena.theme || arena.id || "tokyo",
+      pillars = arena.pillars || [];
     return paint(1536, 1536, (ctx, w) => {
-      const unit = w / (2 * edge),
+      const unit = w / (2 * aEdge),
         mid = w / 2,
-        rand = random(2395);
-      ctx.fillStyle = "#b8b6a7";
+        rand = random(theme === "caldera" ? 7411 : theme === "foundry" ? 9127 : 2395);
+      const baseBg =
+        theme === "caldera" ? "#3a292d" : theme === "foundry" ? "#4e5864" : "#b8b6a7";
+      ctx.fillStyle = baseBg;
       ctx.fillRect(0, 0, w, w);
       const light = ctx.createRadialGradient(
         mid * 0.85,
@@ -73,9 +81,19 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
         mid,
         mid * 1.3,
       );
-      light.addColorStop(0, "#e5dfcd");
-      light.addColorStop(0.7, "#cfcab9");
-      light.addColorStop(1, "#a7aa9f");
+      if (theme === "caldera") {
+        light.addColorStop(0, "#684343");
+        light.addColorStop(0.65, "#473035");
+        light.addColorStop(1, "#2a1e24");
+      } else if (theme === "foundry") {
+        light.addColorStop(0, "#758291");
+        light.addColorStop(0.7, "#596573");
+        light.addColorStop(1, "#39424d");
+      } else {
+        light.addColorStop(0, "#e5dfcd");
+        light.addColorStop(0.7, "#cfcab9");
+        light.addColorStop(1, "#a7aa9f");
+      }
       ctx.fillStyle = light;
       ctx.fillRect(0, 0, w, w);
       ctx.translate(mid, mid);
@@ -91,21 +109,36 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
           y = (rand() * 2 - 1) * mid,
           n = rand();
         ctx.fillStyle =
-          n > 0.55 ? "rgba(255,255,248,.12)" : "rgba(26,34,34,.08)";
+          n > 0.55 ? "rgba(255,255,248,.10)" : "rgba(18,22,28,.09)";
         ctx.fillRect(x, y, 1 + 6 * n, 1 + rand());
       }
-      // Expansion seams, bolt pairs, and the fine concentric calibration rule.
+      if (theme === "foundry") {
+        ctx.strokeStyle = "rgba(255,255,255,0.09)";
+        ctx.lineWidth = 2;
+        for (let g = -10; g <= 10; g += 2.5) {
+          ctx.beginPath();
+          ctx.moveTo(g * unit, -mid);
+          ctx.lineTo(g * unit, mid);
+          ctx.moveTo(-mid, g * unit);
+          ctx.lineTo(mid, g * unit);
+          ctx.stroke();
+        }
+      }
+      const seamA =
+        theme === "caldera" ? "#ff7730" : theme === "foundry" ? "#e8a832" : "#989a8b";
+      const seamB =
+        theme === "caldera" ? "#ffd29b" : theme === "foundry" ? "#cad4df" : "#e9e7d6";
       for (const radius of [3.9, 7.25, 9.65]) {
-        circle(radius, "#989a8b", 2);
-        circle(radius + 0.03, "#e9e7d6", 2);
+        circle(radius, seamA, theme === "caldera" ? 3 : 2);
+        circle(radius + 0.03, seamB, 1.5);
       }
       for (let i = 0; i < 24; i++) {
         ctx.save();
         ctx.rotate((i * TAU) / 24);
-        ctx.fillStyle = "#929588";
+        ctx.fillStyle = theme === "caldera" ? "#754646" : "#929588";
         ctx.fillRect(7.25 * unit, -1, 3.8 * unit, 2);
         for (const r of [7.48, 9.42, 10.67]) {
-          ctx.fillStyle = "#777e76";
+          ctx.fillStyle = theme === "caldera" ? "#ffb067" : "#777e76";
           ctx.beginPath();
           ctx.arc(r * unit, 5, 2.8, 0, TAU);
           ctx.fill();
@@ -115,39 +148,38 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
       for (let i = 0; i < 180; i++) {
         ctx.save();
         ctx.rotate((i * TAU) / 180);
-        ctx.fillStyle = ink;
+        ctx.fillStyle = theme === "tokyo" ? ink : "#e7edf5";
         ctx.fillRect(
-          10.45 * unit,
+          (aR - 0.55) * unit,
           0,
           (i % 5 ? 0.1 : 0.2) * unit,
           i % 5 ? 1.8 : 3.4,
         );
         ctx.restore();
       }
-      circle(10.83, ink, 8);
-      circle(10.28, "#818b82", 1.8);
-      circle(6.55, "#677b78", 5);
+      circle(aR - 0.17, theme === "caldera" ? "#ff7d38" : ink, 8);
+      circle(aR - 0.72, theme === "foundry" ? "#f0ba42" : "#818b82", 2.2);
+      circle(6.55, theme === "caldera" ? "#c25838" : "#677b78", 5);
       circle(6.62, "#f0ead9", 2);
-      circle(2.48, "#67746e", 2);
-      // Visible warning sectors are aligned with real openings in the rail.
-      gaps.forEach((angle, id) => {
+      circle(2.48, theme === "caldera" ? "#ff8b42" : "#67746e", 2);
+      aGaps.forEach((angle) => {
         ctx.save();
         ctx.rotate(angle);
         ctx.beginPath();
-        ctx.arc(0, 0, mid, -half, half);
-        ctx.arc(0, 0, unit * 9.2, half, -half, true);
+        ctx.arc(0, 0, mid, -aHalf, aHalf);
+        ctx.arc(0, 0, unit * (aR - 1.8), aHalf, -aHalf, true);
         ctx.closePath();
         ctx.clip();
-        ctx.fillStyle = "#e8a62d";
+        ctx.fillStyle = theme === "caldera" ? "#ff5b26" : "#e8a62d";
         ctx.fillRect(0, -mid, mid, 2 * mid);
         ctx.fillStyle = ink;
         for (let i = -10; i < 11; i++) {
           const y = i * 31;
           ctx.beginPath();
-          ctx.moveTo(unit * 9, y);
+          ctx.moveTo(unit * (aR - 2), y);
           ctx.lineTo(mid + 8, y + 70);
           ctx.lineTo(mid + 8, y + 85);
-          ctx.lineTo(unit * 9, y + 15);
+          ctx.lineTo(unit * (aR - 2), y + 15);
           ctx.fill();
         }
         ctx.restore();
@@ -156,14 +188,28 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
         ctx.fillStyle = red;
         for (let i = -1; i <= 1; i++) {
           ctx.beginPath();
-          ctx.moveTo(8.57 * unit, i * 35 - 13);
-          ctx.lineTo(8.83 * unit, i * 35);
-          ctx.lineTo(8.57 * unit, i * 35 + 13);
-          ctx.lineTo(8.64 * unit, i * 35);
+          ctx.moveTo((aR - 2.4) * unit, i * 35 - 13);
+          ctx.lineTo((aR - 2.1) * unit, i * 35);
+          ctx.lineTo((aR - 2.4) * unit, i * 35 + 13);
+          ctx.lineTo((aR - 2.3) * unit, i * 35);
           ctx.fill();
         }
         ctx.restore();
       });
+      for (const pl of pillars) {
+        ctx.save();
+        ctx.translate(pl.x * unit, pl.z * unit);
+        ctx.strokeStyle = "#ffc038";
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(0, 0, (pl.r + 0.32) * unit, 0, TAU);
+        ctx.stroke();
+        ctx.fillStyle = "#1c2430";
+        ctx.beginPath();
+        ctx.arc(0, 0, (pl.r + 0.08) * unit, 0, TAU);
+        ctx.fill();
+        ctx.restore();
+      }
       for (const [sign, color] of [
         [-1, blue],
         [1, red],
@@ -181,24 +227,29 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
       ctx.rotate(-0.08);
       ctx.transform(1, 0, -0.14, 1, 0, 0);
       ctx.scale(1.46, 1.46);
-      bars(ctx, -95, -6, 1.05, red);
-      ctx.fillStyle = ink;
+      bars(ctx, -95, -6, 1.05, theme === "caldera" ? "#ff8f3a" : red);
+      ctx.fillStyle = theme === "tokyo" ? ink : "#eef4fa";
       label(ctx, "GMC", 29, -5, 76);
-      ctx.fillStyle = "#495952";
+      ctx.fillStyle = theme === "tokyo" ? "#495952" : "#bfc8d4";
       label(ctx, "GEAR MASTERS CUP", 0, 40, 17);
       ctx.restore();
+      const titleLabel =
+        theme === "caldera"
+          ? "CALDERA  BOWL"
+          : theme === "foundry"
+            ? "FOUNDRY  GAUNTLET"
+            : "TOKYO  CIRCUIT";
       for (const sign of [-1, 1]) {
         ctx.save();
         ctx.rotate(sign > 0 ? 0 : Math.PI);
-        ctx.translate(0, 8.3 * unit);
-        ctx.fillStyle = ink;
-        label(ctx, "TOKYO  CIRCUIT", 0, 0, 29);
-        ctx.fillStyle = red;
-        ctx.fillRect(-137, -9, 21, 4);
-        ctx.fillRect(116, -9, 21, 4);
+        ctx.translate(0, 8.1 * unit);
+        ctx.fillStyle = theme === "tokyo" ? ink : "#eef4fa";
+        label(ctx, titleLabel, 0, 0, 27);
+        ctx.fillStyle = theme === "caldera" ? "#ff7730" : red;
+        ctx.fillRect(-147, -9, 21, 4);
+        ctx.fillRect(126, -9, 21, 4);
         ctx.restore();
       }
-      // Curved rubber deposits remain sparse enough to read at a low angle.
       for (let i = 0; i < 180; i++) {
         const x = (rand() * 2 - 1) * mid * 0.78,
           y = (rand() * 2 - 1) * mid * 0.78,
@@ -354,6 +405,9 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
       this.scene = new T.Scene();
       this.camera = new T.PerspectiveCamera(53, 1, 0.12, 145);
       this.scene.fog = new T.Fog(0x263442, 29, 86);
+      this.arenaId = "tokyo";
+      this.arenaGroup = new T.Group();
+      this.scene.add(this.arenaGroup);
       this.postfx = new GC.PostFX(this.renderer, this.scene, this.camera, {
         enabled: this.hi,
       });
@@ -426,44 +480,126 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
     setSession(session) {
       this.session = session === "day" ? "day" : "night";
       const day = this.session === "day",
-        sky = day ? 0x8b9dae : 0x0f1928;
+        arena = GC.ARENAS?.[this.arenaId] || { theme: "tokyo" },
+        theme = arena.theme || "tokyo";
+      const sky =
+        theme === "caldera"
+          ? day
+            ? 0x6b4744
+            : 0x1c0f14
+          : theme === "foundry"
+            ? day
+              ? 0x5c6b7c
+              : 0x101622
+            : day
+              ? 0x8b9dae
+              : 0x0f1928;
       this.scene.background = new T.Color(sky);
       this.scene.fog.color.copy(this.scene.background);
-      this.key.color.setHex(day ? 0xffe5bb : 0xffe9d6);
+      this.key.color.setHex(
+        theme === "caldera" ? 0xffcaa3 : day ? 0xffe5bb : 0xffe9d6,
+      );
       this.scene.fog.near = day ? 30 : 16;
       this.scene.fog.far = day ? 90 : 66;
-      this.key.intensity = day ? 1.95 : 0.86;
+      this.key.intensity = day ? 1.95 : 0.92;
       this.ringSpot.intensity = day ? 0.14 : 2.1;
-      this.deckMat.color.setHex(day ? 0xc0bcab : 0x9b998c);
+      if (this.deckMat) {
+        const deckTint =
+          theme === "caldera" || theme === "foundry"
+            ? day
+              ? 0xffffff
+              : 0xdadce2
+            : day
+              ? 0xc0bcab
+              : 0x9b998c;
+        this.deckMat.color.setHex(deckTint);
+      }
       for (const row of this.spectatorRows)
         row.material.color.setHex(day ? 0xcbd1d1 : 0x828b95);
-      this.fill.intensity = day ? 0.96 : 0.32;
-      this.rim.color.setHex(day ? 0xb8d7ff : 0x78acff);
-      this.rim.intensity = day ? 0.64 : 1.24;
+      this.fill.intensity = day ? 0.96 : 0.34;
+      this.rim.color.setHex(
+        theme === "caldera"
+          ? 0xff8b4d
+          : theme === "foundry"
+            ? 0xffb347
+            : day
+              ? 0xb8d7ff
+              : 0x78acff,
+      );
+      this.rim.intensity = day ? 0.68 : 1.28;
       this.renderer.toneMappingExposure = day ? 1.04 : 1.0;
     }
-    buildFloor() {
-      const scene = this.scene;
-      const map = deckPrint();
-      this.deckMat = steel(0xbab5a5, 0.15, 0.77);
+    setArena(arenaId) {
+      GC.Phys.Arena.setArena?.(arenaId);
+      const id = GC.Phys.Arena.id || "tokyo";
+      if (this.arenaId === id && this.arenaGroup.children.length) return;
+      this.arenaId = id;
+      this.buildArenaDeck();
+      this.setSession(this.session);
+      if (this.screenNames) {
+        this.boardKey = "";
+        this.drawBoard("CHAMPIONSHIP", this.screenNames[0], this.screenNames[1]);
+      }
+    }
+    clearArenaDeck() {
+      const geos = new Set();
+      const mats = new Set();
+      const texs = new Set();
+      while (this.arenaGroup.children.length) {
+        const child = this.arenaGroup.children.pop();
+        this.arenaGroup.remove(child);
+        child.traverse((obj) => {
+          if (obj.isInstancedMesh) obj.dispose?.();
+          if (obj.geometry) geos.add(obj.geometry);
+          if (obj.material) {
+            const list = Array.isArray(obj.material)
+              ? obj.material
+              : [obj.material];
+            for (const m of list) {
+              if (!m) continue;
+              if (m.map && m !== this.deckMat) texs.add(m.map);
+              mats.add(m);
+            }
+          }
+        });
+      }
+      if (this.deckMat?.map) {
+        texs.add(this.deckMat.map);
+        this.deckMat.map = null;
+      }
+      for (const g of geos) g.dispose();
+      for (const m of mats) if (m !== this.deckMat) m.dispose();
+      for (const tx of texs) tx.dispose();
+    }
+    buildArenaDeck() {
+      this.clearArenaDeck();
+      const scene = this.arenaGroup;
+      const arena = GC.Phys.Arena;
+      const aR = arena.R || R,
+        aEdge = aR + 0.18,
+        aGaps = arena.gaps || gaps,
+        aHalf = arena.half ?? half,
+        theme = arena.theme || arena.id || "tokyo",
+        pillars = arena.pillars || [];
+      const map = deckPrint(arena);
+      if (!this.deckMat) this.deckMat = steel(0xbab5a5, 0.15, 0.77);
       this.deckMat.map = map;
-      const surface = new T.Mesh(new T.CircleGeometry(edge, 96), this.deckMat);
+      this.deckMat.needsUpdate = true;
+      const surface = new T.Mesh(new T.CircleGeometry(aEdge, 96), this.deckMat);
       surface.rotation.x = -Math.PI / 2;
       surface.receiveShadow = true;
       scene.add(surface);
       const metal = steel(0x35424b, 0.54, 0.45),
         black = steel(0x182632, 0.3, 0.58);
-      cylinder(scene, edge, edge - 0.14, 0.72, -0.37, black);
-      band(scene, edge + 0.012, -0.14, 0.13, flat(0xb9b8a5));
-      cylinder(scene, edge - 0.18, edge - 1.15, 1.8, -1.6, metal);
-      cylinder(scene, 6.2, 7.1, 4.2, -4.5, black);
-      const floor = new T.Mesh(
-        new T.CircleGeometry(40, 80),
-        steel(0x343e44, 0.15, 0.8),
+      cylinder(scene, aEdge, aEdge - 0.14, 0.72, -0.37, black);
+      band(
+        scene,
+        aEdge + 0.012,
+        -0.14,
+        0.13,
+        flat(theme === "caldera" ? 0xff6b24 : 0xb9b8a5),
       );
-      floor.rotation.x = -Math.PI / 2;
-      floor.position.y = -4.8;
-      scene.add(floor);
+      cylinder(scene, aEdge - 0.18, aEdge - 1.15, 1.8, -1.6, metal);
       const plate = [],
         post = [],
         top = [],
@@ -474,35 +610,92 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
           z = Math.sin(a),
           yaw = Math.PI / 2 - a;
         if (
-          gaps.some(
+          aGaps.some(
             (g) =>
               Math.abs(Math.atan2(Math.sin(a - g), Math.cos(a - g))) <
-              half + 0.025,
+              aHalf + 0.025,
           )
         )
           continue;
-        const unit = (TAU * R) / 80;
-        plate.push([x * R, 0.24, z * R, unit * 0.98, 0.47, 0.18, yaw]);
-        top.push([x * R, 0.5, z * R, unit, 0.09, 0.24, yaw]);
-        if (i % 2 === 0) post.push([x * R, 0.3, z * R, 0.11, 0.64, 0.34, yaw]);
+        const unit = (TAU * aR) / 80;
+        plate.push([x * aR, 0.24, z * aR, unit * 0.98, 0.47, 0.18, yaw]);
+        top.push([x * aR, 0.5, z * aR, unit, 0.09, 0.24, yaw]);
+        if (i % 2 === 0) post.push([x * aR, 0.3, z * aR, 0.11, 0.64, 0.34, yaw]);
       }
-      for (const a of gaps)
+      for (const a of aGaps)
         for (const side of [-1, 1]) {
-          const n = a + side * (half + 0.03);
+          const n = a + side * (aHalf + 0.03);
           cap.push([
-            Math.cos(n) * R,
+            Math.cos(n) * aR,
             0.37,
-            Math.sin(n) * R,
+            Math.sin(n) * aR,
             0.23,
             0.74,
             0.34,
             Math.PI / 2 - n,
           ]);
         }
-      boxBatch(scene, steel(0x515d65, 0.5, 0.35), plate);
+      boxBatch(
+        scene,
+        steel(theme === "caldera" ? 0x4b2a29 : 0x515d65, 0.5, 0.35),
+        plate,
+      );
       boxBatch(scene, steel(0xabb4ad, 0.6, 0.26), top);
       boxBatch(scene, black, post);
-      boxBatch(scene, flat(0xe79e35), cap);
+      boxBatch(scene, flat(theme === "caldera" ? 0xff6224 : 0xe79e35), cap);
+
+      if (pillars.length) {
+        const bodyMat = steel(0x3a4654, 0.72, 0.32);
+        const capMat = steel(0x7c8a99, 0.8, 0.26);
+        const glowMat = new T.MeshStandardMaterial({
+          color: new T.Color(0xff7d29),
+          emissive: new T.Color(0xff5e14),
+          emissiveIntensity: 1.9,
+          metalness: 0.3,
+          roughness: 0.25,
+        });
+        for (const p of pillars) {
+          const g = new T.Group();
+          g.position.set(p.x, 0, p.z);
+          const col = new T.Mesh(
+            new T.CylinderGeometry(p.r * 0.94, p.r * 1.02, 1.5, 16),
+            bodyMat,
+          );
+          col.position.y = 0.75;
+          col.castShadow = col.receiveShadow = this.hi;
+          const collar = new T.Mesh(
+            new T.CylinderGeometry(p.r * 1.06, p.r * 1.08, 0.16, 16),
+            capMat,
+          );
+          collar.position.y = 0.08;
+          const topCap = new T.Mesh(
+            new T.CylinderGeometry(p.r * 0.82, p.r * 0.98, 0.2, 16),
+            capMat,
+          );
+          topCap.position.y = 1.55;
+          const emberBand = new T.Mesh(
+            new T.CylinderGeometry(p.r * 0.99, p.r * 0.99, 0.14, 16),
+            glowMat,
+          );
+          emberBand.position.y = 0.85;
+          g.add(col, collar, topCap, emberBand);
+          scene.add(g);
+        }
+      }
+    }
+    buildFloor() {
+      const scene = this.scene;
+      this.deckMat = steel(0xbab5a5, 0.15, 0.77);
+      this.buildArenaDeck();
+      const black = steel(0x182632, 0.3, 0.58);
+      cylinder(scene, 6.2, 7.1, 4.2, -4.5, black);
+      const floor = new T.Mesh(
+        new T.CircleGeometry(40, 80),
+        steel(0x343e44, 0.15, 0.8),
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -4.8;
+      scene.add(floor);
       this.stations = [];
       const stands = [],
         markings = [];
@@ -751,7 +944,8 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
       ctx.fillStyle = "#f3e4c9";
       label(ctx, stamp, 104, 63, 32, "left", 700);
       ctx.fillStyle = "#b7c3c8";
-      label(ctx, "GMC   /   TOKYO", 980, 63, 27, "right");
+      const arenaShort = (GC.ARENAS?.[this.arenaId]?.short || "TOKYO").toUpperCase();
+      label(ctx, "GMC   /   " + arenaShort, 980, 63, 27, "right");
       ctx.fillStyle = "#e4ddce";
       label(ctx, String(left).toUpperCase(), 42, 150, 49, "left");
       label(ctx, String(right).toUpperCase(), 980, 150, 49, "right");
