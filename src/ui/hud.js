@@ -264,7 +264,6 @@ import { asset, BADGES } from "../render/assetManifest.ts";
         const r = t("call" + e);
         ((r.innerHTML = `<small>${s}</small>${n}`),
           r.classList.remove("on"),
-          reason === "ringout" && r.prepend(asset(BADGES.ringOut)),
           r.offsetWidth,
           r.classList.add("on"),
           clearTimeout(this["_c" + e]),
