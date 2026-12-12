@@ -237,8 +237,9 @@ export class GearModel {
       this.ringRoll = Math.atan2(Math.sin(this.ringRoll), Math.cos(this.ringRoll)) * Math.exp(-9 * d);
     }
     this.fallTime = f.ko === 'ring-out' ? Math.min(1.18, this.fallTime + d) : 0;
-    const fall = this.fallTime;
-    this.root.position.set(f.x + f.vx * fall, f.y + f.vy * fall - 5.8 * fall * fall, f.z + f.vz * fall);
+    // Session integrates the KO flight and records it for replays. Only the
+    // tumble is cosmetic. Extrapolating the fall again loses the subject.
+    this.root.position.set(f.x, f.y, f.z);
     this.root.rotation.y = yaw;
     this.carrier.rotation.set(
       this.slope + this.ringPitch,

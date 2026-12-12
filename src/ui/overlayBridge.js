@@ -106,6 +106,10 @@
     if (!byId("battleDeck").hidden) drawTactics();
   }
 
+  // Show commands in the same frame as GO, even when the regular
+  // throttled HUD refresh just ran during the countdown.
+  GC.UI.syncDeck = paintControls;
+
   const plates = Array.from(document.querySelectorAll("#hud .plate"));
   const balanceFills = plates.map((plate) =>
     plate.querySelector(".balance-strip b"),

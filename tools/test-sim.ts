@@ -1,3 +1,4 @@
+import './test-career.ts';
 import { runContactTests } from './contact-test.ts';
 // Uses only Node built-ins and the same simulation modules as the game.
 import assert from 'node:assert/strict';

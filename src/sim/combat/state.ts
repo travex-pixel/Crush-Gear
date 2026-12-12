@@ -42,7 +42,10 @@ export interface MotorState {
   nextReaction: number;
   style: number;
   lastClash: number;
+  lastImpact: number;
   braceUntil: number;
+  slipReady: number;
+  exposedUntil: number;
 }
 const states = new WeakMap<GearState, MotorState>();
 export function mechanics(f: GearState): MotorState {
@@ -93,7 +96,10 @@ export function resetMechanics(w: World, f: GearState) {
     nextReaction: 0,
     style: w.random(),
     lastClash: -99,
+    lastImpact: 0,
     braceUntil: 0,
+    slipReady: 0,
+    exposedUntil: 0,
   };
   states.set(f, state);
   return state;

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { ZenithRig } from "../vfx/zenith.ts";
 import {
   BloomEffect,
   ChromaticAberrationEffect,
@@ -20,6 +21,7 @@ import {
       this.reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
       this.pulseStrength = 0;
       this.baseBloom = 0.68;
+      this.zenith = new ZenithRig(scene);
 
       if (!this.enabled) {
         this.composer = null;
@@ -75,11 +77,9 @@ import {
         this.pulseStrength *= Math.exp(-12 * dt);
         const shift = this.pulseStrength * 0.0038;
         this.chromatic.offset.set(shift, shift * 0.55);
-        this.bloom.intensity = this.baseBloom + this.pulseStrength * 0.55;
       } else if (this.pulseStrength !== 0) {
         this.pulseStrength = 0;
         this.chromatic.offset.set(0, 0);
-        this.bloom.intensity = this.baseBloom;
       }
     }
 
@@ -89,10 +89,16 @@ import {
     }
 
     render(scene, camera) {
+      const flare = this.zenith.update(
+        camera,
+        GC.Cinema?.zenith,
+        !this.reducedMotion && GC.App?.state === "roundEnd",
+      );
       if (!this.enabled || !this.composer) {
         this.renderer.render(scene, camera);
         return;
       }
+      this.bloom.intensity = this.baseBloom + this.pulseStrength * 0.55 + flare * 0.35;
       this.renderPass.mainScene = scene;
       this.renderPass.mainCamera = camera;
       this.bloomPass.mainCamera = camera;
@@ -101,6 +107,7 @@ import {
     }
 
     dispose() {
+      this.zenith.dispose();
       this.composer?.dispose();
     }
   }

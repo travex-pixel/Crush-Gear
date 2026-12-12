@@ -80,6 +80,7 @@ export class Effects {
   private noteHead = 0;
   private time = 0;
   private flash = 0;
+  private burst = { x: 0, y: 0, z: 0, strength: 0, life: 0, cool: false };
   private goTime = 0;
   private tunnel = 0;
   private callout = 0;
@@ -99,7 +100,7 @@ export class Effects {
     for (const n of this.notes) n.life = 0;
     this.tracks.clear();
     this.world = null;
-    this.shiftTime = 0;
+    this.shiftTime = this.burst.life = 0;
     this.goTime = this.flash = this.tunnel = this.callout = this.arcHold = 0;
     this.time = 0;
     this.generation++;
@@ -165,19 +166,34 @@ export class Effects {
       case 'perfect':
         this.spray(e, false, 28, 1.2);
         this.tunnel = 0.6;
-        this.note(e.x, y + 1.3, e.z, 'PERFECT LAUNCH', '#ffe7a0', 0.85, 'badge-perfect-launch');
+        // The launch prompt owns the badge and callout while the deck is live.
         break;
       case 'impact':
       case 'grind': {
         const force = clamp(e.value * 0.06, 0.38, 1.65);
-        this.spray(e, false, e.type === 'grind' ? 4 : Math.min(36, Math.round(9 + force * 13)), force);
-        if (e.value > 12) this.flash = Math.max(this.flash, 0.075);
+        const parry = e.text === 'DEFLECTION' || e.text === 'COUNTER RAM';
+        this.spray(
+          e,
+          parry,
+          e.type === 'grind' ? (parry ? 12 : 4) : Math.min(36, Math.round(9 + force * 13)),
+          force,
+        );
+        if (e.value > 12) this.flash = Math.max(this.flash, 0.06);
+        if (e.value >= 8 || parry) {
+          const burst = this.burst;
+          burst.x = e.x;
+          burst.y = y + 0.44;
+          burst.z = e.z;
+          burst.life = 0.17;
+          burst.strength = force;
+          burst.cool = parry;
+        }
         if (e.target >= 0 && e.type === 'impact' && e.value >= 3)
           this.note(
             e.x,
             y + 0.95,
             e.z,
-            ['DIRECT HIT', 'COUNTER RAM', 'SIDE SHRED'].includes(e.text) ? e.text : 'STRIKE',
+            ['DIRECT HIT', 'COUNTER RAM', 'SIDE SHRED', 'PUNISH'].includes(e.text) ? e.text : 'STRIKE',
             '#ffe5ae',
             0.58,
           );
@@ -196,6 +212,7 @@ export class Effects {
       case 'flip':
         if (e.target >= 0) this.note(e.x, y + 1.95, e.z, 'SCOOP!', '#ffc46b', 0.7);
         break;
+      case 'evade':
       case 'counter':
       case 'save':
       case 'recover':
@@ -206,6 +223,7 @@ export class Effects {
           y + 1.16,
           e.z,
           {
+            evade: 'EVADE!',
             counter: 'COUNTER',
             save: 'RIM SAVE',
             recover: 'SELF RIGHT',
@@ -216,6 +234,7 @@ export class Effects {
         break;
       case 'phase':
         if (e.text === 'CALLOUT') {
+          this.goTime = 0;
           this.callout = 0.55;
           this.callActor = e.actor;
         }
@@ -225,6 +244,7 @@ export class Effects {
         }
         break;
       case 'ko':
+        this.callout = this.goTime = 0;
         this.spray(e, false, 38, 1.45);
         this.flash = Math.max(this.flash, 0.1);
         this.note(
@@ -416,17 +436,51 @@ export class Effects {
     c.fillText(label, ink.sx, ink.sy);
     c.restore();
   }
+  /** Contact ink is anchored to the physical hit point, not screen center.
+   * A short white core separates the first frame from the longer spark spray. */
+  private impactInk(dt: number) {
+    const burst = this.burst;
+    if (burst.life <= 0) return;
+    const ink = this.ink,
+      c = ink.ctx,
+      fade = burst.life / 0.17;
+    burst.life -= dt;
+    if (this.reducedMotion || !ink.project(burst.x, burst.y, burst.z)) return;
+    const size = Math.min(ink.h, ink.w) * (0.045 + 0.06 * burst.strength) * (1.38 - 0.58 * fade);
+    c.save();
+    c.translate(ink.sx, ink.sy);
+    c.rotate(-0.23);
+    c.globalAlpha = fade * 0.86;
+    c.fillStyle = burst.cool ? '#70ddff' : '#ffb244';
+    c.strokeStyle = burst.cool ? '#c6fcff' : '#fff1a3';
+    c.lineWidth = 1.8 * fade;
+    c.beginPath();
+    c.ellipse(0, 0, size * 1.14, size * 0.47, 0, 0, TAU);
+    c.stroke();
+    for (let layer = 0; layer < 2; layer++) {
+      c.beginPath();
+      for (let i = 0; i < 24; i++) {
+        const r = size * (i % 2 ? 0.16 : i % 6 ? 0.72 : 1.35);
+        c.lineTo(Math.cos((TAU * i) / 24) * r, Math.sin((TAU * i) / 24) * r * 0.8);
+      }
+      c.closePath();
+      c.fill();
+      c.fillStyle = '#fffefd';
+      c.scale(0.83, 0.75);
+    }
+    c.restore();
+  }
   private call(f: GearState) {
     const ink = this.ink,
       c = ink.ctx,
       w = ink.w,
       h = ink.h;
     const u = clamp((0.55 - this.callout) / 0.55, 0, 1),
-      inOut = Math.min(1, u * 11, (1 - u) * 10);
+      inOut = this.reducedMotion ? 1 : Math.min(1, u * 8, (1 - u) * 8);
     const width = Math.min(w * 0.92, 680),
-      height = clamp(h * 0.17, 74, 124);
+      height = Math.min(width * 0.22, clamp(h * 0.16, 63, 124));
     const x = (w - width) / 2 + (1 - inOut) * w * (u < 0.5 ? -1 : 1),
-      y = h * (w < h ? 0.19 : 0.21);
+      y = h * (w < h ? 0.19 : 0.23);
     const color = '#' + f.gear.accent.toString(16).padStart(6, '0');
     c.save();
     c.translate(x, y);
@@ -437,27 +491,40 @@ export class Effects {
     c.lineTo(0, height);
     c.closePath();
     c.clip();
-    c.fillStyle = '#0a1825';
+    c.fillStyle = '#081626';
     c.fillRect(0, 0, width, height);
-    c.fillStyle = color;
-    c.fillRect(0, 0, width, 3);
-    c.fillRect(0, height - 4, width, 4);
+    const left = Math.min(width * 0.39, height * 2.12);
     c.fillStyle = color;
     c.globalAlpha = 0.16;
-    c.beginPath();
-    c.moveTo(35, 0);
-    c.lineTo(width * 0.39, 0);
-    c.lineTo(width * 0.26, height);
-    c.lineTo(0, height);
-    c.fill();
+    for (let i = 0; i < 13; i++) {
+      const offset = (i * 71 + u * 120) % (width * 0.45);
+      c.fillRect(width * 0.46 + offset, (height * i) / 13, width * 0.21, i % 3 === 0 ? 3 : 1);
+    }
     c.globalAlpha = 1;
     const art = asset(f.gear.spirit);
-    c.drawImage(art, 12, -height * 0.14, height * 1.26, height * 1.26);
-    c.textBaseline = 'middle';
+    c.save();
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(left + 6, 0);
+    c.lineTo(left - 20, height);
+    c.lineTo(0, height);
+    c.closePath();
+    c.clip();
+    const artHeight = Math.max(height, left / 2) * (this.reducedMotion ? 1 : 1.1 - 0.1 * u);
+    c.drawImage(art, left / 2 - artHeight + 4, (height - artHeight) / 2, artHeight * 2, artHeight);
+    c.restore();
     c.fillStyle = color;
-    c.font = '700 ' + clamp(height * 0.13, 10, 16) + 'px "IBM Plex Mono", monospace';
-    const left = height * 1.22;
-    c.fillText(f.gear.fighter.toUpperCase(), left, height * 0.27, width - left - 27);
+    c.fillRect(0, 0, width, 2);
+    c.fillRect(0, height - 3, width, 3);
+    c.beginPath();
+    c.moveTo(left + 8, 0);
+    c.lineTo(left + 12, 0);
+    c.lineTo(left - 22, height);
+    c.lineTo(left - 28, height);
+    c.fill();
+    c.textBaseline = 'middle';
+    c.font = '700 ' + clamp(height * 0.14, 10, 16) + 'px "IBM Plex Mono", monospace';
+    c.fillText(f.gear.fighter.toUpperCase(), left + 10, height * 0.26, width - left - 35);
     c.font = 'italic 900 ' + clamp(height * 0.4, 24, 49) + 'px "Barlow Condensed", sans-serif';
     c.fillStyle = '#fff7e1';
     c.fillText(
@@ -549,6 +616,7 @@ export class Effects {
       }
     }
     c.save();
+    this.impactInk(dt);
     for (const p of this.particles)
       if (p.life > 0) {
         p.life -= dt;
@@ -584,12 +652,24 @@ export class Effects {
       if (n.life > 0) {
         n.life -= dt;
         const height = n.y + (1 - n.life / n.max) * 0.95;
-        if (n.badge && ink.project(n.x, height, n.z)) {
+        // Once the machine clears the rail its original contact mark can fall
+        // outside the lens. Keep the result on the lower broadcast safe line.
+        if (n.badge === 'badge-ring-out') {
           c.save();
           c.globalAlpha = clamp(n.life * 4, 0, 1);
-          const size = clamp(ink.h * 0.075, 34, 62);
-          c.drawImage(asset(n.badge), ink.sx - size / 2, ink.sy - size - 17, size, size);
+          const size = clamp(Math.min(ink.h, ink.w) * 0.17, 48, 90);
+          c.translate(ink.w * 0.5, ink.h * 0.77);
+          c.rotate(-0.055);
+          c.drawImage(asset(n.badge), -size * 1.64, -size * 0.5, size, size);
+          c.font = 'italic 900 ' + size * 0.47 + 'px "Barlow Condensed", sans-serif';
+          c.fillStyle = '#fff8dd';
+          c.strokeStyle = '#29111d';
+          c.lineWidth = 6;
+          c.textBaseline = 'middle';
+          c.strokeText('RING OUT!', -size * 0.84, 0, size * 2.4);
+          c.fillText('RING OUT!', -size * 0.84, 0, size * 2.4);
           c.restore();
+          continue;
         }
         this.pop(n.x, height, n.z, n.text, n.color, clamp(n.life * 4, 0, 1));
       }

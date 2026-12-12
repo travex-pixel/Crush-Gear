@@ -80,8 +80,14 @@ export class VenueBatch {
     h: number,
     yaw: number,
     color: THREE.ColorRepresentation = 0xffffff,
+    column = 0,
+    columns = 1,
   ) {
+    const start = this.uv.length;
     this.add(unitPanel, color, x, y, z, w, h, 1, yaw);
+    if (columns > 1) {
+      for (let i = start; i < this.uv.length; i += 2) this.uv[i] = (column + this.uv[i]) / columns;
+    }
   }
   beam(
     ax: number,

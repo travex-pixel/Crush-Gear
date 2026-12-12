@@ -1,3 +1,7 @@
+import { fixture } from './qa.ts';
+import { Showroom } from './render/showroom.ts';
+import { preloadBroadcast } from './render/assetManifest.ts';
+import { ZenithRig } from './vfx/zenith.ts';
 import * as THREE from 'three';
 import { Session } from './sim/game/session.ts';
 import { validBuild, defaults } from './sim/game/tournament.ts';
@@ -20,6 +24,11 @@ const renderer = new THREE.WebGLRenderer({
 });
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(46, 1, 0.075, 150);
+const zenith = new ZenithRig(scene);
+const showroom = new Showroom();
+const scenario = new URLSearchParams(location.search).get('qa') || '';
+let demo: Session | undefined;
+let demoTime = 0;
 const director = new CameraDirector(camera);
 const audio = new CrushAudio();
 const fx = new Effects(overlay, camera);
@@ -38,6 +47,7 @@ function restoreBuild(s: Settings) {
   return session.configure(s);
 }
 function persist() {
+  if (scenario) return;
   try {
     localStorage.setItem(
       storage,
@@ -45,6 +55,8 @@ function persist() {
         settings: session.settings,
         points: session.ladder.points,
         muted: actions.muted,
+        book: session.career.book,
+        haptic: actions.haptic,
         director: director.mode,
       }),
     );
@@ -55,21 +67,70 @@ function unpause() {
   audio.pause(false);
 }
 const actions: Actions = {
-  start(mode) {
+  haptic: false,
+  vibrate() {
+    this.haptic = !this.haptic;
+    audio.haptics(this.haptic);
+    persist();
+  },
+  cue(kind) {
+    audio.select(kind);
+  },
+  demo() {
+    audio.select('preview');
+    demo = new Session(30);
+    demo.configure({
+      ...session.settings,
+      gear: ui.hero,
+      move: ui.hero === session.settings.gear ? session.settings.move : 0,
+      rival: ui.hero === 8 ? 0 : 8,
+      launch: 'center',
+    });
+    demo.start('singles');
+    for (let i = 0; i < 6; i++) demo.advance(0.5);
+    const [f, r] = demo.world.fighters;
+    f.spirit = 100;
+    r.ai = false;
+    f.x = -3;
+    r.x = 3;
+    f.z = r.z = 0;
+    f.yaw = Math.PI / 2;
+    r.yaw = -Math.PI / 2;
+    f.vx = r.vx = f.vz = r.vz = 0;
+    sync(demo.world);
+    demo.input('signature', true);
+    demoTime = 0;
+  },
+  stopDemo() {
+    demo = undefined;
+    ui.preview = false;
+    audio.stop();
+  },
+  start(mode, quick = false, skip = false) {
+    this.stopDemo();
+    audio.spectator(mode === 'spectator');
+    audio.select('confirm');
+    if (!skip) audio.versus();
     unpause();
-    session.start(mode);
+    // The last rendered world may belong to a preview or highlight.
+    // Carry this launch across the cut without replaying stale event tails.
+    launchCursor = session.world.events.count;
+    session.start(mode, quick);
+    ui.startIntro(skip);
     persist();
   },
   configure(patch) {
     if (session.configure(patch)) persist();
   },
   garage(open) {
+    audio.spectator(false);
     unpause();
     audio.stop();
     if (open) session.garage();
     else session.home();
   },
   home() {
+    audio.spectator(false);
     unpause();
     audio.stop();
     session.home();
@@ -123,8 +184,11 @@ const actions: Actions = {
   },
 };
 try {
-  const saved = JSON.parse(localStorage.getItem(storage) || '{}');
+  const saved = scenario ? {} : JSON.parse(localStorage.getItem(storage) || '{}');
   session.ladder.restore(saved.points);
+  session.career.restore(saved.book);
+  actions.haptic = saved.haptic === true;
+  audio.haptics(actions.haptic);
   if (saved.settings) restoreBuild(saved.settings);
   if (saved.muted === true) {
     actions.muted = true;
@@ -135,24 +199,23 @@ try {
 const ui = new ArcadeUI(session, actions);
 const models: GearModel[] = [];
 let previous: World | undefined, stadium: Stadium;
-let angle = -0.72,
-  elevation = 0.47,
-  dragX = 0,
-  dragY = 0,
-  lastDrag = 0;
+let launchCursor: number | undefined;
+let dragX = 0,
+  dragY = 0;
+canvas.addEventListener('dblclick', () => {
+  if (ui.rotate) showroom.inspect();
+});
 canvas.addEventListener('pointerdown', (e) => {
-  if (session.screen !== 'garage') return;
+  if (!ui.rotate) return;
   canvas.setPointerCapture(e.pointerId);
   dragX = e.clientX;
   dragY = e.clientY;
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (session.screen !== 'garage' || !canvas.hasPointerCapture(e.pointerId)) return;
-  angle -= (e.clientX - dragX) * 0.012;
-  elevation = THREE.MathUtils.clamp(elevation + (e.clientY - dragY) * 0.007, 0.09, 1.53);
+  if (!ui.rotate || !canvas.hasPointerCapture(e.pointerId)) return;
+  showroom.turn(e.clientX - dragX, e.clientY - dragY);
   dragX = e.clientX;
   dragY = e.clientY;
-  lastDrag = performance.now();
 });
 function sync(w: World) {
   if (previous === w) return;
@@ -171,9 +234,19 @@ function sync(w: World) {
   fx.reset();
   director.reset();
   if (previous && w.events !== previous.events) consumed = w.events.count;
+  if (w === session.world && launchCursor !== undefined) {
+    consumed = launchCursor;
+    launchCursor = undefined;
+  }
   previous = w;
 }
-let quality = 1;
+// Software rasterizers are exceptionally sensitive to fill rate. Keep
+// typography and HUD at CSS resolution regardless of the 3D budget.
+const gl = renderer.getContext();
+const driver = gl.getExtension('WEBGL_debug_renderer_info');
+const software =
+  driver && /SwiftShader|llvmpipe/i.test(gl.getParameter(driver.UNMASKED_RENDERER_WEBGL));
+let quality = software ? 0.75 : 1;
 let slowFrames = 0,
   fastFrames = 0;
 function resize() {
@@ -194,33 +267,14 @@ function unlock() {
 window.addEventListener('pointerdown', unlock, true);
 window.addEventListener('keydown', unlock, true);
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) session.replay.stop();
+  if (document.hidden) {
+    session.replay.stop();
+    if (demo) actions.stopDemo();
+  }
   if (document.hidden && !session.paused) actions.pause();
   if (document.hidden) audio.pause(true);
   else audio.pause(session.paused);
 });
-function preview(w: World, dt: number) {
-  const portrait = innerWidth <= 700 && innerWidth < innerHeight;
-  const f = w.fighters[0];
-  if (performance.now() - lastDrag > 2000 && !reduced.matches) angle += dt * 0.225;
-  const distance = portrait ? 9.9 : Math.max(4.65, 7.7 / camera.aspect);
-  const h = distance * Math.cos(elevation);
-  camera.position.set(
-    f.x + Math.sin(angle) * h,
-    0.56 + distance * Math.sin(elevation),
-    f.z + Math.cos(angle) * h,
-  );
-  camera.lookAt(f.x, 0.55, f.z);
-  camera.fov = 44;
-  camera.setViewOffset(
-    innerWidth,
-    innerHeight,
-    portrait ? 0 : -innerWidth * 0.194,
-    innerHeight * (portrait ? 0.32 : 0.065),
-    innerWidth,
-    innerHeight,
-  );
-}
 let consumed = 0;
 function events(w: World) {
   const bus = w.events;
@@ -232,43 +286,96 @@ function events(w: World) {
     if (session.screen === 'title') continue;
     fx.event(e);
     audio.event(e);
-    if (session.replay.playing) continue;
+    if (demo || session.replay.playing) continue;
     ui.event(e);
     if (e.type === 'win') persist();
   }
 }
+let frozen = false,
+  freezeAge = 0;
 let last = performance.now();
+let zenithActive = false;
+function resumeFixture() {
+  frozen = false;
+  last = performance.now();
+}
 function frame(now: number) {
   const wall = session.paused ? 0 : Math.max(0, (now - last) * 0.001);
-  const dt = Math.min(1 / 30, wall);
+  const dt = frozen ? Math.min(1 / 30, Math.max(0, 0.24 - freezeAge)) : Math.min(1 / 30, wall);
+  if (frozen) freezeAge += dt;
   last = now;
   // Sustained GPU pressure lowers raster cost without altering fixed steps.
-  if (wall > 0) {
+  if (wall > 0 && !frozen) {
     slowFrames = wall > 0.028 ? slowFrames + 1 : 0;
     fastFrames = wall < 0.019 ? fastFrames + 1 : 0;
     if (slowFrames >= 24 && quality > 0.61) {
-      quality -= 0.2;
+      quality = Math.max(0.6, quality - 0.2);
       slowFrames = 0;
       resize();
     } else if (fastFrames >= 300 && quality < 0.99) {
-      quality += 0.2;
+      quality = Math.min(1, quality + 0.2);
       fastFrames = 0;
       resize();
     }
   }
-  session.advance(wall);
-  const w = session.replay.playing ? session.replay.view : session.world;
+  const finishing = session.screen === 'finish';
+  if (demo) {
+    demo.advance(wall);
+    demoTime += dt;
+    if (demoTime > 2.95) actions.stopDemo();
+  } else if (ui.intro > 0) ui.intro = Math.max(0, ui.intro - Math.min(0.1, wall));
+  else if (!frozen) session.advance(wall);
+  // Run the recorded finish once on a live, decisive KO. Entering the
+  // results screen directly or closing a replay never starts it again.
+  if (
+    finishing &&
+    session.screen === 'results' &&
+    session.winner >= 0 &&
+    session.reason !== 'Time decision' &&
+    director.mode === 'FULL' &&
+    !reduced.matches
+  )
+    session.watch();
+  const view = ui.exhibit;
+  if (view && !ui.viewingRing) {
+    ui.update(dt);
+    if (session.paused) return;
+    zenith.update(camera, null, false);
+    zenithActive = false;
+    overlay.hidden = true;
+    if (view !== 'versus') {
+      consumed = session.world.events.count;
+      launchCursor = undefined;
+    }
+    showroom.update(view, ui.hero, session.settings.rival, session.settings, dt, reduced.matches);
+    renderer.render(showroom.scene, showroom.camera);
+    return;
+  }
+  const w = demo?.world ?? (session.replay.playing ? session.replay.view : session.world);
   sync(w);
   events(w);
   ui.update(dt);
   if (session.paused) return;
-  const garage = session.screen === 'garage',
+  const garage = !demo && session.screen === 'garage',
     title = session.screen === 'title';
   stadium.update(w, dt);
   for (const f of w.fighters) models[f.id].update(f, dt * w.scale);
   shadows.update(w);
-  if (garage) preview(w, dt);
-  else {
+  if (garage) {
+    const tall = innerHeight > innerWidth * 1.1;
+    const scale = Math.max(1, (tall ? 1.28 : 1.65) / camera.aspect);
+    camera.position.set(6 * scale, 15 * scale, 17 * scale);
+    camera.lookAt(0, 0, 0);
+    camera.fov = 54;
+    camera.setViewOffset(
+      innerWidth,
+      innerHeight,
+      tall ? 0 : -innerWidth * 0.18,
+      innerHeight * (tall ? 0.21 : 0.03),
+      innerWidth,
+      innerHeight,
+    );
+  } else {
     director.update(w, dt);
     if (
       session.replay.playing &&
@@ -299,12 +406,17 @@ function frame(now: number) {
         innerWidth,
         innerHeight,
         wide ? -innerWidth * 0.205 : 0,
-        wide ? 0 : innerHeight * 0.17,
+        wide ? 0 : innerHeight * 0.06,
         innerWidth,
         innerHeight,
       );
     }
   }
+  const ending = session.screen === 'finish' || session.replay.playing;
+  const light = ending && director.shot === 'ZENITH_FLOODLIGHT_KO';
+  if (light && !zenithActive) audio.zenith();
+  zenithActive = light;
+  zenith.update(camera, director.zenith, ending);
   renderer.render(scene, camera);
   overlay.hidden = garage || title;
   if (!overlay.hidden) {
@@ -312,7 +424,30 @@ function frame(now: number) {
     audio.update(w, dt);
   }
 }
+function inspectFixture(name: string) {
+  freezeAge = 0;
+  resumeFixture();
+  if (scenario) frozen = fixture(name, session, actions, sync);
+}
+if (scenario) inspectFixture(scenario);
 renderer.setAnimationLoop(frame);
+requestAnimationFrame(() => setTimeout(() => preloadBroadcast(), 100));
 if (qa) {
-  Object.assign(window, { turbo: { session, actions, renderer, director, audio, frame } });
+  Object.assign(window, {
+    turbo: {
+      session,
+      actions,
+      renderer,
+      director,
+      audio,
+      frame,
+      ui,
+      zenith,
+      inspectFixture,
+      resumeFixture,
+      get stadium() {
+        return stadium;
+      },
+    },
+  });
 }

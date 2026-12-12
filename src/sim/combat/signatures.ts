@@ -1,3 +1,4 @@
+import { takeHit } from './wear.ts';
 import type { World, GearState } from '../types.ts';
 import { emit, mechanics, slow, target, defeat } from './state.ts';
 import { clamp } from '../physics/math.ts';
@@ -41,30 +42,29 @@ const profile: Record<string, Pattern> = {
   'Misty Strike': 'mist',
   'Heaven Upper': 'upper',
 };
+export function signatureCost(f: GearState): number {
+  const pattern = profile[f.gear.moves[f.moveIndex] || f.gear.moves[0]];
+  return pattern === 'inferno' || pattern === 'quake'
+    ? 28
+    : pattern === 'flash' || pattern === 'pit'
+      ? 18
+      : 22;
+}
 export function beginSignature(w: World, f: GearState) {
   if (f.ko || f.spirit < 100 || f.phase || f.clash > 0 || f.inverted > 0 || f.rim > 0) return false;
   const name = f.gear.moves[f.moveIndex] || f.gear.moves[0];
   const pattern = profile[name] || 'dive';
-  const cost =
-    pattern === 'inferno' || pattern === 'quake'
-      ? 28
-      : pattern === 'flash' || pattern === 'pit'
-        ? 18
-        : 22;
+  const cost = signatureCost(f);
   if (f.battery < cost || f.damage >= 99) return false;
   const enemy = target(w, f);
   if (!enemy) return false;
   const m = mechanics(f);
   f.spirit = 0;
   f.battery = Math.max(0, f.battery - cost);
-  f.damage = Math.min(
-    100,
-    f.damage +
-      (pattern === 'quake' || pattern === 'plow'
-        ? 22
-        : pattern === 'pit' || pattern === 'mist'
-          ? 15
-          : 18),
+  takeHit(
+    f,
+    pattern === 'quake' || pattern === 'plow' ? 22 : pattern === 'pit' || pattern === 'mist' ? 15 : 18,
+    1,
   );
   f.signature = name;
   f.phase = 'WINDUP';
@@ -102,10 +102,11 @@ export function startClash(w: World, a: GearState, b: GearState, superClash = fa
   ] as const) {
     const m = mechanics(f);
     f.clash = superClash ? 1.6 : 0.78;
-    m.lastClash = w.time;
+    m.lastClash = m.lastImpact = w.time;
     m.clashTime = f.clash;
     m.clashEnemy = o.id;
     m.clashScore = 0;
+    if (!superClash) f.spirit = Math.min(100, f.spirit + 10);
     m.superClash = superClash;
     m.tapLock = 0;
     f.phase = superClash ? 'APEX' : '';
@@ -149,7 +150,7 @@ export function updateClash(w: World, f: GearState, dt: number) {
     const gear = i ? enemy : f;
     const own = mechanics(gear);
     gear.clash = Math.max(0, gear.clash - realDt);
-    own.clashScore += realDt * (0.45 * gear.gear.mass + gear.rpm / 40000 + (gear.surgeHeld ? 2.6 : 0));
+    own.clashScore += realDt * (0.45 * gear.gear.mass + gear.rpm / 40000 + (gear.surgeHeld ? 4.5 : 0));
     gear.vx = gear.vz = 0;
   }
   if (f.clash > 0) return;
@@ -182,7 +183,8 @@ export function updateClash(w: World, f: GearState, dt: number) {
   loser.vz = (dz / len) * (superClash ? 22 : 8);
   loser.stun = 0.52;
   mechanics(loser).breachRisk = 0.45;
-  loser.damage = Math.min(100, loser.damage + (superClash ? 24 : 5));
+  takeHit(loser, superClash ? 24 : 7, 1);
+  winner.weaponDamage = Math.min(100, winner.weaponDamage + 2);
   winner.spirit = clamp(winner.spirit + (superClash ? 0 : 8), 0, 100);
   emit(w, 'clash-win', winner, loser, superClash ? 2 : 1, superClash ? 'SUPER CLASH' : 'BREAKTHROUGH');
   if (superClash) {
@@ -269,10 +271,10 @@ function strike(w: World, f: GearState, o: GearState) {
   o.vx += (nx * forward - nz * side) / o.gear.mass;
   o.vz += (nz * forward + nx * side) / o.gear.mass;
   o.stun = Math.max(o.stun, sweeping ? 0.16 : 0.42);
-  o.damage = clamp(o.damage + dmg, 0, 100);
+  takeHit(o, dmg, -nx * Math.sin(o.yaw) - nz * Math.cos(o.yaw));
   o.spirit = clamp(o.spirit + dmg * 0.28, 0, 100);
   if (!braced) mechanics(o).breachRisk = 0.65;
-  o.lastHit = w.time;
+  o.lastHit = m.lastImpact = mechanics(o).lastImpact = w.time;
   f.lastHit = w.time;
   emit(w, 'impact', f, o, dmg, f.signature);
   if (o.damage >= 100) defeat(w, o, 'destruction');
@@ -313,7 +315,9 @@ export function updateSignature(w: World, f: GearState, dt: number) {
       }
       break;
     case 'APEX':
-      if (p !== 'crescent') locate(f, o);
+      // Commit to the last quarter second of a charge. A well-timed
+      // sidestep can now move clear before the weapon is released.
+      if (p !== 'crescent' && f.phaseTime > 0.26) locate(f, o);
       m.desiredYaw = m.heading;
       m.drive = 0.52;
       if (p === 'tornado' || p === 'gale') {
@@ -367,6 +371,7 @@ export function updateSignature(w: World, f: GearState, dt: number) {
           slow(w, 0.08, 0.2);
         } else {
           phase(w, f, 'HITSTOP', 0);
+          m.exposedUntil = w.time + 0.85;
           emit(w, 'whiff', f, o, 0, f.signature);
         }
       }

@@ -388,6 +388,7 @@
         slopeK: 0,
         pillars: [],
         theme: "tokyo",
+        mural: "tobita",
       },
       caldera: {
         id: "caldera",
@@ -399,6 +400,7 @@
         slopeK: 3.4,
         pillars: [],
         theme: "caldera",
+        mural: "manganji",
       },
       foundry: {
         id: "foundry",
@@ -414,6 +416,7 @@
           { x: 4.33, z: -2.5, r: 0.72 },
         ],
         theme: "foundry",
+        mural: "illusion",
       },
     }),
     (e.ARENA_ORDER = ["tokyo", "caldera", "foundry"]));

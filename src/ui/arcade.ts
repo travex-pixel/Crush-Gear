@@ -1,769 +1,568 @@
-import { stages } from '../sim/game/tournament.ts';
-import { mechanics } from '../sim/combat/state.ts';
-import { asset } from '../render/assetManifest.ts';
 import { gears } from '../sim/data/gears.ts';
 import { arenas } from '../sim/data/arenas.ts';
-import { surgeLabel } from '../sim/combatResolver.ts';
+import { stages } from '../sim/game/tournament.ts';
+import { medals, tuning } from '../sim/game/career.ts';
 import type { Session } from '../sim/game/session.ts';
 import type { SimEvent } from '../sim/events.ts';
-import type { Command, GearState, Launch, Settings, World } from '../sim/types.ts';
+import type { Mode, Settings } from '../sim/types.ts';
 import type { Actions } from './actions.ts';
+import { asset } from '../render/assetManifest.ts';
+import type { Exhibit } from '../render/showroom.ts';
+import { FightDeck } from './fightDeck.ts';
 
-const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
-const setText = (element: HTMLElement, text: string) => {
-  if (element.textContent !== text) element.textContent = text;
+const $ = (id: string) => document.getElementById(id)!;
+const icon = (path: string) =>
+  `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${path}"/></svg>`;
+const icons = {
+  back: icon('M21 12H3l8-8M3 12l8 8'),
+  options: icon('M2 6h5m4 0h11M2 18h11m4 0h5M9 3v6m6 6v6'),
+  garage: icon('M13 4a6 6 0 0 0-2 7L3 19l2 2 8-8a6 6 0 0 0 7-7l-4 4-3-3 3-4z'),
+  tour: icon('M6 3h12v6a6 6 0 0 1-12 0zM6 5H2q0 6 5 6m11-6h4q0 6-5 6m-5 4v5m-5 1h10'),
+  spectate: icon('M1 12Q12 -3 23 12Q12 27 1 12z M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0'),
+  prev: icon('m15 4-8 8 8 8'),
+  next: icon('m9 4 8 8-8 8'),
+  records: icon('m12 1 3 7 7 1-5 5 2 8-7-4-7 4 2-8-5-5 7-1z'),
 };
-const escape = (value: unknown) =>
-  String(value).replace(
-    /[&<>"']/g,
-    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
-  );
-const readable = (value: string) =>
-  value
-    .toLowerCase()
-    .replaceAll('_', ' ')
-    .replace(/(^|\s)\S/g, (c) => c.toUpperCase());
-const wheels = {
-  NORMAL_BALANCED: 'Normal · Balanced',
-  HIGH_SPEED_SPIKE: 'High-speed spike',
-  WIDE_GRIP: 'Wide grip',
+const roles: Record<string, string[]> = {
+  striker: ['All-rounder', 'Cut in with Surge, then Dash through the opening.'],
+  heavy: ['Heavy hitter', 'Take the centre. Your weight wins close shoves.'],
+  spinner: ['Blade specialist', 'Spin across the rival’s flank to carve through armour.'],
+  flanker: ['Flank attack', 'Circle wide, then strike across the wheels.'],
+  ambush: ['Counterweight', 'Hold the centre and scoop a charging rival.'],
+  draft: ['Speed', 'Draft behind your rival and send them sideways.'],
+  stealth: ['Stealth', 'Vanish on approach. Watch for wind attacks.'],
+  vault: ['Aerial', 'Vault an incoming ram and strike on landing.'],
+  adaptive: ['Tactician', 'Read their approach and switch between Spin and Dash.'],
 };
-const biases = {
-  FRONT_DASH: 'Front dash',
-  REAR_SPIN: 'Rear spin',
-  BALANCED: 'Balanced',
-};
-const modes = {
-  singles: 'Singles',
-  team: 'Team battle',
+const modes: Record<Mode, string> = {
+  singles: 'Best of three',
   royale: 'Battle royale',
-  spectator: 'Spectator',
   coach: 'Coach',
-  tournament: 'Tournament',
+  team: 'Club team',
+  spectator: 'Spectator',
+  tournament: 'Championship',
 };
-const launchNames: Record<Launch, string> = {
-  center: 'Center Charge',
-  bank: 'Bank Slingshot',
-  tornado: 'Tornado Release',
-};
-const commands: Command[] = ['dash', 'spin', 'surge', 'signature'];
-const keys: Record<string, Command> = {
-  KeyQ: 'dash',
-  Digit1: 'dash',
-  KeyW: 'spin',
-  Digit2: 'spin',
-  KeyE: 'surge',
-  Digit3: 'surge',
-  Space: 'surge',
-  KeyR: 'signature',
-  Digit4: 'signature',
-};
-const glyphs = {
-  dash: '<path d="M3 6h8l7 6-7 6H3l7-6z"/><path d="m15 5 7 7-7 7"/>',
-  spin: '<path d="M20 12a8 8 0 1 1-3-6m-1-4 2 5-5 2"/><path d="M15.5 12a3.5 3.5 0 1 1-3-3.5"/>',
-  surge: '<path d="m14 2-10 12h7l-1 8L21 9h-8z"/>',
-  signature: '<path d="m12 2 2.5 6.5 6 3.5-6 3-2.5 7-2.5-7-6-3 6-3.5z"/><path d="m18 4 1 3 3 1"/>',
-  center: '<path d="M12 21V4m-6 6 6-6 6 6"/>',
-  bank: '<path d="m4 20 14-8-9-7m6 1L8 4l2 7"/>',
-  tornado: '<path d="M3 7c0-5 18-5 18 0 0 4-16 4-16 7 0 2 10 2 10 4l-4 4"/>',
-};
-const icon = (name: keyof typeof glyphs) =>
-  `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${glyphs[name]}</svg>`;
-const navArrow =
-  '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19 18 6M6 6h12v12"/></svg>';
-const backArrow =
-  '<svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>';
-const actionButton = (verb: string, label: string, primary = false) =>
-  `<button class="${primary ? 'action' : 'compact'}" data-do="${verb}">${label}</button>`;
-const labels = <T extends string>(values: Record<T, string>) => Object.entries(values) as [T, string][];
-const ids = (names: string[]) => names.map((name, index) => [String(index), name] as [string, string]);
-function selectField(
-  name: keyof Settings,
-  label: string,
-  choices: [string, string][],
-  selected: unknown,
-  wide = false,
-) {
-  return `<label class="field${wide ? ' wide' : ''}"><span>${label}</span><select name="${name}" aria-label="${label}">${choices.map(([value, text]) => `<option value="${escape(value)}"${String(selected) === value ? ' selected' : ''}>${escape(text)}</option>`).join('')}</select></label>`;
-}
-const hex = (n: number) => '#' + n.toString(16).padStart(6, '0');
-const clamp = (n: number, low: number, high: number) => Math.min(high, Math.max(low, n));
-
-class Plate {
-  root: HTMLElement;
-  name: HTMLElement;
-  code: HTMLElement;
-  damage: HTMLElement;
-  rpm: HTMLElement;
-  vt: HTMLElement;
-  spirit: HTMLElement;
-  battery: HTMLElement;
-  constructor(root: HTMLElement) {
-    this.root = root;
-    root.innerHTML =
-      '<div class="gear-id"><b></b><small></small></div><div class="dmg-meter"><span>DMG</span><i></i><strong></strong></div><div class="spirit-meter"><span>SP</span><i></i><em></em></div><div class="power-line"><span class="battery" title="Battery remaining"></span><b class="rpm"></b><span class="vt-state"></span></div>';
-    this.name = root.querySelector('.gear-id b')!;
-    this.code = root.querySelector('.gear-id small')!;
-    this.damage = root.querySelector('.dmg-meter strong')!;
-    this.rpm = root.querySelector('.rpm')!;
-    this.vt = root.querySelector('.vt-state')!;
-    this.spirit = root.querySelector('.spirit-meter em')!;
-    this.battery = root.querySelector('.battery')!;
-  }
-  paint(f: GearState) {
-    const damage = Math.round(clamp(f.damage, 0, 100)),
-      battery = Math.round(clamp(f.battery, 0, 100)),
-      spirit = Math.round(clamp(f.spirit, 0, 100));
-    setText(this.name, f.gear.name);
-    setText(this.code, f.gear.code);
-    setText(this.damage, damage + '%');
-    setText(this.spirit, spirit + '%');
-    setText(
-      this.rpm,
-      battery < 20
-        ? 'LOW ' + battery + '% · ' + Math.round(f.rpm) + ' RPM'
-        : Math.round(f.rpm) + ' RPM',
-    );
-    setText(
-      this.vt,
-      {
-        FRONT_DASH: 'Front dash',
-        REAR_SPIN: 'Rear spin',
-        BALANCED: 'Balanced',
-      }[f.vt],
-    );
-    this.battery.setAttribute('aria-label', 'Battery ' + battery + '%');
-    this.root.classList.toggle('critical', damage >= 85);
-    this.root.classList.toggle('charged', spirit >= 100);
-    this.root.classList.toggle('low-power', battery < 25);
-    const s = this.root.style;
-    s.setProperty('--team', hex(f.gear.accent));
-    s.setProperty('--damage', damage + '%');
-    s.setProperty('--damage-color', damage >= 65 ? '#ff686b' : damage >= 35 ? '#ffbc59' : '#87dbac');
-    s.setProperty('--spirit', spirit + '%');
-    s.setProperty('--battery', battery + '%');
-    s.setProperty('--battery-color', battery < 25 ? '#ff86b1' : '#adcdd7');
-  }
-}
-
-export class ArcadeUI {
-  private s: Session;
-  private a: Actions;
-  private last = '';
-  private overlay: 'ladder' | '' = '';
-  private plates = [new Plate($('leftGear')), new Plate($('rightGear'))];
-  private ticks = 0;
-  private notifyUntil = 0;
-  private eventUntil = 0;
-  private microHintUntil = 0;
-  private seenHint = false;
-  private taught = new Set<Command>();
-  private hintCommand: Command | null = null;
-  private tutorialComplete = false;
-  private activeCommands = new Map<string, Command>();
-  private buttons: HTMLButtonElement[];
-  private previouslyPaused = false;
-  private menuDialog = false;
-  private releaseWorld: World | null = null;
-  constructor(session: Session, actions: Actions) {
-    this.s = session;
-    this.a = actions;
-    $('tactics').innerHTML = commands
-      .map(
-        (key, i) =>
-          `<button class="cmd ${key}" data-command="${key}" aria-label="${readable(key)}" aria-keyshortcuts="${'QWER'[i]} ${i + 1}"><span class="keycap">${'QWER'[i]}</span>${icon(key)}<b>${readable(key)}</b><small></small></button>`,
-      )
-      .join('');
-    this.buttons = Array.from($('tactics').querySelectorAll('button'));
-    for (const [i, stem] of ['badge-vt-dash', 'badge-vt-spin'].entries()) {
-      const badge = asset(stem);
-      badge.setAttribute('aria-hidden', 'true');
-      this.buttons[i].querySelector('svg')?.replaceWith(badge);
-    }
-    this.bindControls();
-    document.addEventListener('click', (ev) => {
-      const button = (ev.target as Element).closest<HTMLElement>('[data-do]');
-      if (button) this.act(button.dataset.do!);
-    });
-    $('configuration').addEventListener('change', (ev) => this.change(ev.target as HTMLSelectElement));
-    $('utility').addEventListener('close', () => {
-      if (this.menuDialog && !this.previouslyPaused && this.s.paused) this.a.pause();
-      this.menuDialog = false;
-    });
-    this.update(0);
-  }
-  private toast(text: string) {
-    setText($('toast'), text);
-    this.notifyUntil = performance.now() + 1600;
-    $('toast').classList.add('on');
-  }
-  private act(verb: string) {
-    const { s, a } = this;
-    if (verb === 'watch') {
-      s.watch();
-      this.update(0);
-      return;
-    }
-    if (verb === 'skip-replay') {
-      s.replay.stop();
-      this.update(0);
-      return;
-    }
-    if (verb === 'quick') {
-      this.overlay = '';
-      a.configure({ arena: 0 });
-      a.start('singles');
-    } else if (verb === 'tour') {
-      this.overlay = 'ladder';
-      this.ladder();
-    } else if (verb === 'enter-tour') {
-      this.overlay = '';
-      a.start('tournament');
-    } else if (verb === 'home') {
-      this.overlay = '';
-      a.home();
-    } else if (verb === 'garage') {
-      this.overlay = '';
-      a.garage(true);
-    } else if (verb === 'enter') a.start(s.settings.mode);
-    else if (verb === 'again') a.start(s.settings.mode);
-    else if (verb === 'guide' || verb === 'options') this.dialog(verb);
-    else if (verb === 'pause' || verb === 'resume') a.pause();
-    else if (verb === 'mute') {
-      a.mute();
-      this.syncTools();
-    } else if (verb === 'camera') {
-      a.camera();
-      this.syncTools();
-    } else if (verb === 'speed' && s.settings.mode === 'spectator') {
-      const rates = [0.5, 1, 2];
-      a.configure({
-        speed: rates[(rates.indexOf(s.settings.speed) + 1) % rates.length],
+const wheels = { NORMAL_BALANCED: 'Balanced', HIGH_SPEED_SPIKE: 'Speed spike', WIDE_GRIP: 'Wide grip' };
+const biases = { BALANCED: 'Balanced', FRONT_DASH: 'Dash', REAR_SPIN: 'Spin' };
+const level = ['Rookie', 'Club', 'Ace', 'Champion'];
+const num = (v: number) => String(v).padStart(2, '0');
+const tone = (v: number) => '#' + v.toString(16).padStart(6, '0');
+const art = (stem: string) =>
+  `<canvas width="160" height="80" data-art="${stem}" aria-hidden="true"></canvas>`;
+function ink(root: HTMLElement) {
+  for (const target of root.querySelectorAll<HTMLCanvasElement>('canvas[data-art]')) {
+    const source = asset(target.dataset.art!);
+    target.height = (target.width * source.height) / source.width;
+    target.getContext('2d')!.drawImage(source, 0, 0, target.width, target.height);
+    if (!source.dataset.watched) {
+      source.dataset.watched = '1';
+      source.addEventListener('assetready', () => {
+        ink($('paddock'));
+        ink($('utilityBody'));
       });
-      this.syncTools();
-    } else if (verb === 'patch' || verb === 'wheel' || verb === 'vt' || verb === 'go') {
-      a.pit(verb);
-      if (s.screen === 'pit') this.pit();
-    } else if (verb === 'export') {
-      const field = $<HTMLInputElement>('buildCode');
-      field.value = a.exportCode();
-      field.select();
-      this.toast('Build code ready to copy');
-    } else if (verb === 'import') {
-      const code = $<HTMLInputElement>('buildCode').value.trim();
-      if (a.importCode(code)) {
-        this.garage();
-        this.toast('Build loaded');
-      } else this.toast('Unrecognised build code');
-    } else if (verb.startsWith('line-')) {
-      a.launch(verb.slice(5) as Launch);
-      this.updateLaunch();
-    }
-    this.update(1);
-  }
-  private dialog(kind: string) {
-    const dlg = $<HTMLDialogElement>('utility');
-    if (dlg.open) return;
-    this.previouslyPaused = this.s.paused;
-    this.menuDialog = true;
-    if (!this.s.paused && ['launch', 'fight', 'pit'].includes(this.s.screen)) this.a.pause();
-    $('utilityBody').innerHTML =
-      kind === 'guide'
-        ? '<small class="kicker">PIT MANUAL</small><h2>Call the fight</h2>' +
-          [
-            [
-              'Launch',
-              'Select a launch line. Hold and release Launch or Space as the gold ring closes.',
-            ],
-            ['Q / Dash', 'Commit to a forward pass. Attack an opening before the rival turns.'],
-            ['W / Spin', 'Swing the rear around. Use spin against a rival diving at your flank.'],
-            [
-              'E / Surge',
-              'React to the bowl. Press or hold to recover, counter or push through contact.',
-            ],
-            [
-              'R / Signature',
-              'Fill spirit to 100%, then unleash the equipped move. High damage and low battery increase wear risk.',
-            ],
-            ['Pit stop', 'Between rounds, swap wheels, change VT bias or spend your patch.'],
-          ]
-            .map(([key, text]) => `<div class="guide-row"><b>${key}</b><span>${text}</span></div>`)
-            .join('')
-        : `<small class="kicker">BROADCAST DESK</small><h2>Settings</h2><div class="dialog-actions">${actionButton('mute', this.a.muted ? 'Unmute audio' : 'Mute audio')}${actionButton('camera', 'Camera · ' + this.a.director)}</div><p class="profile-copy">Press P to pause, M for sound and C to change camera during a match.</p>`;
-    dlg.showModal();
-  }
-  private change(target: HTMLSelectElement) {
-    const name = target.name as keyof Settings;
-    if (!name || target.tagName !== 'SELECT') return;
-    const number = ['gear', 'rival', 'arena', 'tier', 'speed', 'move'].includes(name);
-    this.a.configure({ [name]: number ? Number(target.value) : target.value });
-    if (name === 'gear' || name === 'mode' || name === 'arena') this.garage();
-  }
-  private garage() {
-    const cfg = this.s.settings,
-      gear = gears[cfg.gear];
-    const g = ids(gears.map((x) => x.name)),
-      arena = arenas[cfg.arena];
-    $('configuration').innerHTML = `<div class="form-grid">
-      ${selectField('gear', 'Your machine', g, cfg.gear, true)}
-      ${selectField('mode', 'Match format', labels(modes), cfg.mode)}
-      ${selectField('rival', 'Rival', g, cfg.rival)}
-      ${selectField('arena', 'Venue', ids(arenas.map((x) => x.name)), cfg.arena, true)}
-      ${selectField('wheel', 'Wheel set', labels(wheels), cfg.wheel)}
-      ${selectField('vt', 'VT bias', labels(biases), cfg.vt)}
-      ${selectField('move', 'Signature move', ids(gear.moves), cfg.move, true)}
-      ${selectField(
-        'tier',
-        'Rival tier',
-        [
-          ['1', 'Rookie'],
-          ['2', 'Club'],
-          ['3', 'Ace'],
-          ['4', 'Champion'],
-        ],
-        cfg.tier,
-      )}
-      ${selectField(
-        'speed',
-        'Speed',
-        [
-          ['0.5', 'Half speed'],
-          ['1', 'Real time'],
-          ['2', '2×'],
-        ],
-        cfg.speed,
-      )}
-      </div>
-      <details><summary>Machine specifications</summary><p class="profile-copy">${escape(gear.team)} · ${readable(gear.personality)}<br>${readable(gear.chassis)} · ${readable(gear.weapon)}${gear.rear ? ' / ' + readable(gear.rear) : ''}<br>Speed ${gear.speed} · Mass ${gear.mass} · Power ${gear.power}</p></details>
-      <details><summary>Import or export build</summary><div class="code-row"><input id="buildCode" class="code-input" aria-label="Build code" placeholder="Build code" autocomplete="off" spellcheck="false">${actionButton('export', 'Export')}${actionButton('import', 'Import')}</div></details>`;
-    setText($('gearName'), gear.name);
-    setText($('gearCode'), gear.code + ' / ' + gear.team);
-    setText($('pilotName'), gear.fighter);
-    setText($('garageHeading'), 'Machine garage');
-    $('enterMatch').innerHTML =
-      (cfg.mode === 'spectator' ? 'Start broadcast' : 'To the launch bay') + navArrow;
-    $('dossier').style.borderColor = hex(gear.accent);
-    $('paddock').setAttribute('aria-label', 'Match setup at ' + arena.name);
-  }
-  private ladder() {
-    const { ladder } = this.s;
-    const rival = gears[ladder.rival] || gears[0];
-    $('ladderBody').innerHTML =
-      `<header class="panel-head"><button class="back" data-do="home" aria-label="Return to title">${backArrow}</button><div><small class="kicker">CHAMPIONSHIP</small><h2>Tournament ladder</h2></div></header><div class="scroll"><ol class="bracket">${stages.map(({ name: label }, i) => `<li class="${ladder.champion || i + 1 < ladder.tier ? 'done' : i + 1 === ladder.tier ? 'current' : ''}"><b>0${i + 1}</b><span>${label}</span><em>${ladder.champion || i + 1 < ladder.tier ? 'Cleared' : i + 1 === ladder.tier ? 'Next' : ''}</em></li>`).join('')}</ol><p class="lead">${ladder.champion ? 'Cup champion' : `Next rival · ${escape(rival.name)}`} · ${ladder.points} points</p></div>${actionButton('enter-tour', (ladder.champion ? 'Defend the cup' : 'Enter tournament') + navArrow, true)}`;
-  }
-  private drawLaunch() {
-    const owner = this.s.world.fighters[0];
-    const lines: Launch[] = owner.gear.tornado ? ['center', 'bank', 'tornado'] : ['center', 'bank'];
-    $('launchBay').innerHTML =
-      `<div class="launch-caption"><small class="kicker">LAUNCH BAY</small><b id="setupCall">Gear fighters!</b></div><div class="launch-choices">${lines.map((k) => `<button data-do="line-${k}" aria-pressed="false">${icon(k)}<span>${launchNames[k]}</span></button>`).join('')}</div><button id="releaseGear" aria-label="Release launch"><span class="ring"><i></i></span><span>Launch <small>Release on gold</small></span></button>`;
-    const button = $('releaseGear');
-    button.onpointerdown = (e) => {
-      button.setPointerCapture(e.pointerId);
-      button.classList.add('held');
-    };
-    button.onpointercancel = () => button.classList.remove('held');
-    button.onpointerup = () => {
-      button.classList.remove('held');
-      this.lockLaunch();
-    };
-    button.onclick = (e) => {
-      if (e.detail === 0) this.lockLaunch();
-    };
-    this.updateLaunch();
-  }
-  private lockLaunch() {
-    if (
-      this.releaseWorld === this.s.world ||
-      this.s.paused ||
-      this.s.screen !== 'launch' ||
-      this.s.settings.mode === 'spectator'
-    )
-      return;
-    this.releaseWorld = this.s.world;
-    this.a.perfect();
-    this.updateLaunch();
-  }
-  private updateLaunch() {
-    const f = this.s.world.fighters[0],
-      left = this.s.remaining;
-    const locked = this.releaseWorld === this.s.world;
-    for (const el of $('launchBay').querySelectorAll<HTMLButtonElement>('button[data-do]')) {
-      el.disabled = locked;
-      el.setAttribute('aria-pressed', String(el.getAttribute('data-do') === 'line-' + f.launch));
-    }
-    const button = $<HTMLButtonElement>('releaseGear');
-    button.disabled = locked;
-    setText(button.querySelector('small')!, locked ? 'Line locked' : 'Release on gold');
-    if (this.s.settings.mode === 'spectator') return;
-    $('releaseGear').style.setProperty('--shrink', String(0.42 + clamp(left / 2.8, 0, 1) * 0.58));
-    $('releaseGear').classList.toggle('sweet', left <= 0.3 || f.perfect);
-    setText(
-      $('setupCall'),
-      f.perfect
-        ? 'Perfect launch!'
-        : locked
-          ? 'Launch armed'
-          : left > 1.9
-            ? 'Gear fighters!'
-            : left > 0.85
-              ? 'Set up!'
-              : left > 0.3
-                ? 'Ready!'
-                : 'Release!',
-    );
-  }
-  private pit() {
-    const s = this.s;
-    const observer = s.settings.mode === 'spectator',
-      fresh = s.settings.mode === 'team';
-    const incoming = fresh ? 0 : s.incomingWear;
-    $('intermissionBody').innerHTML =
-      `<small class="kicker">ROUND ${s.world.round} COMPLETE</small><div class="pit-heading"><h2>Pit stop</h2>${actionButton('watch', 'Replay')}<button class="compact" data-do="pause">Pause</button></div><p class="lead">${escape(s.tip)}</p><div class="pit-adjust">
-      <button data-do="wheel" ${observer ? 'disabled' : ''}><small>Swap wheels</small><b>${wheels[s.settings.wheel]}</b></button>
-      <button data-do="vt" ${observer ? 'disabled' : ''}><small>Change VT</small><b>${biases[s.settings.vt]}</b></button>
-      <button data-do="patch" ${s.patched || observer || fresh || incoming <= 0 ? 'disabled' : ''}><small>Incoming wear ${incoming}%</small><b>${fresh ? 'Fresh rider' : s.patched ? 'Patch used' : 'Patch −25'}</b></button>
-      </div><button data-do="go" class="action">Fight now <span id="pitClock"></span></button>`;
-  }
-  private results() {
-    const s = this.s,
-      f = s.world.fighters[s.winner];
-    const spectator = s.settings.mode === 'spectator';
-    const headline = f
-      ? spectator
-        ? f.gear.name + ' wins'
-        : s.winner === 0
-          ? 'Victory'
-          : 'Defeat'
-      : 'Draw';
-    $('intermissionBody').innerHTML =
-      `<small class="kicker">OFFICIAL MATCH RESULT</small><div class="pit-heading"><h2>${escape(headline)}</h2>${actionButton('watch', 'Replay')}</div>
-      <div class="scroll"><p class="result-score">${s.wins.slice(0, s.world.fighters.length).join(' — ')}</p><p class="lead">${f ? escape(f.gear.name) + ' · ' : ''}${escape(readable(s.reason || 'Decision'))}</p>
-      ${s.settings.mode === 'tournament' ? `<p class="profile-copy">${s.ladder.champion ? 'World Cup champion' : 'Tournament standing'} · ${s.ladder.points} points</p>` : ''}
-      <div class="result-list">${s.world.fighters.map((x) => `<div><b>${escape(x.gear.name)}</b><span>${x.ko ? escape(readable(x.ko)) : 'Standing'}</span></div>`).join('')}</div></div>
-      <div class="dialog-actions">${actionButton(s.settings.mode === 'tournament' ? 'tour' : 'again', s.settings.mode === 'tournament' ? 'Tournament ladder' : 'Rematch', true)}${actionButton('garage', 'Garage')}${actionButton('home', 'Title')}</div>`;
-  }
-  private syncTools() {
-    $('speedBtn').hidden = this.s.settings.mode !== 'spectator';
-    setText($('speedBtn'), this.s.settings.speed + '×');
-    setText($('muteBtn'), this.a.muted ? 'Muted' : 'Sound');
-    setText($('cameraBtn'), this.a.director);
-    $('muteBtn').setAttribute('aria-pressed', String(this.a.muted));
-    const open = $<HTMLDialogElement>('utility').open;
-    if (open) {
-      const audio = $('utilityBody').querySelector<HTMLElement>('[data-do=mute]');
-      const camera = $('utilityBody').querySelector<HTMLElement>('[data-do=camera]');
-      if (audio) setText(audio, this.a.muted ? 'Unmute audio' : 'Mute audio');
-      if (camera) setText(camera, 'Camera · ' + this.a.director);
     }
   }
-  private press(id: string, cmd: Command) {
-    if (
-      this.activeCommands.has(id) ||
-      this.s.screen !== 'fight' ||
-      this.s.paused ||
-      this.s.settings.mode === 'spectator' ||
-      (this.s.settings.mode === 'coach' && cmd === 'surge')
-    )
-      return;
-    this.taught.add(cmd);
-    if (this.hintCommand === cmd) {
-      this.microHintUntil = this.eventUntil = 0;
-      this.hintCommand = null;
-    }
-    this.activeCommands.set(id, cmd);
-    this.a.command(cmd, true);
-    const button = this.buttons[commands.indexOf(cmd)];
-    button.classList.add('pressed');
+}
+const btn = (action: string, label: string, cls = 'metal') =>
+  `<button class="${cls}" data-do="${action}">${label}</button>`;
+const primary = (action: string, label: string, id = '') =>
+  `<button ${id ? 'id="' + id + '"' : ''} class="ignite" data-do="${action}">${label}<i class="chevs"></i></button>`;
+const top = (text: string, tag: string, back = 'home') =>
+  `<div class="show-head"><button class="notch" data-do="${back}" aria-label="Back">${icons.back}</button><div><small>${tag}</small><h2>${text}</h2></div></div>`;
+type Tab = 'gear' | 'rival' | 'venue' | 'tune' | 'rules';
+const tabs: Record<Tab, string> = {
+  gear: 'Machine',
+  rival: 'Rival',
+  venue: 'Ring',
+  tune: 'Tune',
+  rules: 'Format',
+};
+const modenames: Mode[] = ['singles', 'team', 'royale', 'coach', 'spectator'];
+const grade = (score: number) => (score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 55 ? 'B' : 'C');
+function choices<T extends string>(type: string, labels: Record<T, string>, chosen: T) {
+  return (Object.keys(labels) as T[])
+    .map((k) => `<button aria-pressed="${k === chosen}" data-do="${type}:${k}">${labels[k]}</button>`)
+    .join('');
+}
+export class ArcadeUI {
+  private a: Actions;
+  private s: Session;
+  private deck: FightDeck;
+  private tab: Tab = 'gear';
+  private pick = false;
+  private ladder = false;
+  private stamp = '';
+  private lastClock = -1;
+  private touch?: { x: number; y: number };
+  private idle = 0;
+  intro = 0;
+  preview = false;
+  get exhibit(): Exhibit | null {
+    if (this.preview || this.s.replay.playing) return null;
+    if (this.intro > 0 && this.s.screen === 'launch') return 'versus';
+    if (this.ladder) return 'ladder';
+    if (this.s.screen === 'garage')
+      return this.pick ? 'choose' : this.tab === 'rival' ? 'opponent' : 'garage';
+    if (this.s.screen === 'title' && this.idle < 23.5) return 'home';
+    if (this.s.screen === 'results') return this.s.winner === 0 ? 'victory' : 'defeat';
+    return null;
   }
-  private release(id: string) {
-    const key = this.activeCommands.get(id);
-    if (!key) return;
-    this.activeCommands.delete(id);
-    if (!Array.from(this.activeCommands.values()).includes(key)) {
-      this.a.command(key, false);
-      this.buttons[commands.indexOf(key)].classList.remove('pressed');
-    }
+  get viewingRing() {
+    return this.s.screen === 'garage' && this.tab === 'venue' && !this.preview;
   }
-  private bindControls() {
-    for (const button of this.buttons) {
-      const cmd = button.dataset.command as Command;
-      button.onpointerdown = (e) => {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        button.setPointerCapture(e.pointerId);
-        this.press('pt' + e.pointerId, cmd);
-      };
-      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'])
-        button.addEventListener(type, (e) => this.release('pt' + (e as PointerEvent).pointerId));
-      button.onclick = (e) => {
-        if (e.detail === 0) {
-          this.press('click', cmd);
-          this.release('click');
-        }
-      };
-    }
+  get hero() {
+    if (this.ladder) return this.s.ladder.rival;
+    if (this.s.screen === 'results')
+      return gears.indexOf(this.s.world.fighters[Math.max(0, this.s.winner)].gear);
+    return this.s.screen === 'garage' && this.tab === 'rival'
+      ? this.s.settings.rival
+      : this.s.settings.gear;
+  }
+  constructor(s: Session, a: Actions) {
+    this.a = a;
+    this.s = s;
+    this.deck = new FightDeck(s, a);
+    for (const key of ['garage', 'tour', 'spectate'] as const)
+      document.querySelector('[data-do="' + key + '"]')!.insertAdjacentHTML('afterbegin', icons[key]);
+    document.querySelector('.cog')!.innerHTML = icons.options;
+    document.addEventListener('click', (e) => {
+      const element = (e.target as Element).closest<HTMLElement>('[data-do]');
+      if (!element || element.closest('#board,#launchBay')) return;
+      this.act(element.dataset.do!);
+    });
     window.addEventListener('keydown', (e) => {
       if (
+        e.defaultPrevented ||
         e.repeat ||
         e.ctrlKey ||
         e.metaKey ||
         e.altKey ||
-        $<HTMLDialogElement>('utility').open ||
-        (e.target as HTMLElement).closest('select,input,textarea')
+        e.target instanceof HTMLInputElement ||
+        ($('utility') as HTMLDialogElement).open
       )
         return;
-      if (this.s.replay.playing) {
-        if (e.code === 'Space' || e.code === 'Escape') {
+      if (s.replay.playing) {
+        if (e.key === 'Escape' || e.code === 'Space') {
           e.preventDefault();
-          this.s.replay.stop();
+          this.act('skip-replay');
         }
         return;
       }
+      if (this.preview || this.intro > 0) {
+        if (['Escape', 'Space', 'Enter'].includes(e.code)) {
+          e.preventDefault();
+          this.act(this.preview ? 'end-preview' : 'skip');
+        }
+        return;
+      }
+      if ((e.code === 'KeyP' || e.key === 'Escape') && (s.paused || s.screen === 'pit')) {
+        e.preventDefault();
+        a.pause();
+        this.update(0);
+        return;
+      }
+      if (s.screen !== 'garage' && s.screen !== 'title') return;
+      if (e.key === 'Escape') this.act('home');
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        this.act(e.key === 'ArrowLeft' ? 'prev' : 'next');
+      }
+      if (e.key === 'Enter' && !(e.target as HTMLElement).closest('button,a')) {
+        e.preventDefault();
+        this.act(this.ladder ? 'enter-tour' : s.screen === 'garage' ? 'enter' : 'quick');
+      }
+    });
+    const canvas = $('view');
+    canvas.addEventListener('pointerdown', (e) => {
+      this.touch = { x: e.clientX, y: e.clientY };
+    });
+    canvas.addEventListener('pointerup', (e) => {
+      if (!this.touch || s.screen !== 'garage' || this.preview) return;
+      const dx = e.clientX - this.touch.x;
       if (
-        e.code === 'Space' &&
-        (e.target as HTMLElement).closest('button:not([hidden])')?.getClientRects().length
+        (this.pick || this.tab === 'rival' || this.tab === 'venue') &&
+        Math.abs(dx) > 42 &&
+        Math.abs(dx) > Math.abs(e.clientY - this.touch.y)
       )
-        return;
-      if (
-        this.s.screen === 'launch' &&
-        !this.s.paused &&
-        this.s.settings.mode !== 'spectator' &&
-        e.code === 'Space'
-      ) {
-        e.preventDefault();
-        $('releaseGear').classList.add('held');
-        return;
-      }
-      if (
-        (e.code === 'KeyP' || e.code === 'Escape') &&
-        ['launch', 'fight', 'pit', 'finish'].includes(this.s.screen)
-      ) {
-        e.preventDefault();
-        this.a.pause();
-        return;
-      }
-      if (this.s.screen !== 'fight') return;
-      if (e.code === 'KeyM') {
-        this.a.mute();
-        this.syncTools();
-        return;
-      }
-      if (e.code === 'KeyC') {
-        this.a.camera();
-        this.syncTools();
-        return;
-      }
-      const cmd = keys[e.code];
-      if (cmd && !this.s.paused) {
-        e.preventDefault();
-        this.press(e.code, cmd);
-      }
+        this.act(dx > 0 ? 'prev' : 'next');
+      this.touch = undefined;
     });
-    window.addEventListener('keyup', (e) => {
-      if (
-        this.s.screen === 'launch' &&
-        this.s.settings.mode !== 'spectator' &&
-        e.code === 'Space' &&
-        !this.s.paused &&
-        $('releaseGear').classList.contains('held')
-      ) {
-        $('releaseGear').classList.remove('held');
-        this.lockLaunch();
-        e.preventDefault();
-      }
-      this.release(e.code);
-    });
-    window.addEventListener('blur', () => this.clearHeld());
+    this.update(0);
   }
-  private clearHeld() {
-    for (const id of Array.from(this.activeCommands.keys())) this.release(id);
-  }
-  private paintFight() {
-    const s = this.s,
-      owner = s.world.fighters[0];
-    const rival = s.world.fighters[owner.target] || s.world.fighters[1];
-    this.plates[0].paint(owner);
-    if (rival) this.plates[1].paint(rival);
-    const centi = Math.max(0, Math.ceil(s.clock * 100));
-    const pad = (n: number) => String(n).padStart(2, '0');
-    setText(
-      $('clock'),
-      pad(Math.floor(centi / 6000)) + ':' + pad(Math.floor(centi / 100) % 60) + '.' + pad(centi % 100),
+  get rotate() {
+    return (
+      this.s.screen === 'garage' &&
+      !this.pick &&
+      this.tab !== 'rival' &&
+      !this.viewingRing &&
+      !this.preview
     );
-    setText($('boutNo'), s.world.round === 4 ? 'Sudden death' : 'Round ' + s.world.round);
-    const scoreCode = s.wins.slice(0, s.world.fighters.length).join('-');
-    const score = $('score');
-    if (score.dataset.score !== scoreCode) {
-      score.dataset.score = scoreCode;
-      score.setAttribute('aria-label', 'Score ' + scoreCode);
-      score.innerHTML = s.wins
-        .slice(0, 2)
+  }
+  startIntro(skip: boolean) {
+    this.ladder = false;
+    this.preview = false;
+    this.intro = skip ? 0 : 1.72;
+    this.stamp = '';
+    this.update(0);
+  }
+  private open(pick: boolean, mode?: Mode) {
+    this.ladder = false;
+    this.tab = 'gear';
+    this.pick = pick;
+    if (mode) this.a.configure({ mode, ...(pick ? { arena: 0 } : {}) });
+    this.a.garage(true);
+  }
+  private act(action: string) {
+    const [verb, value] = action.split(':');
+    const { a, s } = this,
+      c = s.settings;
+    this.idle = 0;
+    if (!['enter', 'again', 'enter-tour', 'preview', 'mute'].includes(verb))
+      a.cue(verb === 'home' ? 'back' : 'move');
+    if (verb === 'home') {
+      this.ladder = false;
+      this.intro = 0;
+      this.preview = false;
+      a.home();
+    } else if (verb === 'quick') this.open(true, 'singles');
+    else if (verb === 'garage') this.open(false, c.mode === 'tournament' ? 'singles' : undefined);
+    else if (verb === 'spectate') this.open(false, 'spectator');
+    else if (verb === 'tour') {
+      a.home();
+      this.ladder = true;
+    } else if (verb === 'tab') {
+      this.tab = value as Tab;
+    } else if (verb === 'tune') {
+      this.pick = false;
+      this.tab = 'tune';
+    } else if (verb === 'use') {
+      a.configure(tuning(Number(value)));
+      this.open(false, 'singles');
+      ($('utility') as HTMLDialogElement).close();
+    } else if (['next', 'prev', 'pick'].includes(verb)) {
+      if (verb === 'pick') ($('utility') as HTMLDialogElement).close();
+      const field = this.tab === 'venue' ? 'arena' : this.tab === 'rival' ? 'rival' : 'gear';
+      const n = field === 'arena' ? arenas.length : gears.length;
+      const index = verb === 'pick' ? Number(value) : (c[field] + (verb === 'next' ? 1 : n - 1)) % n;
+      a.configure({ [field]: index });
+      if (this.pick && index === c.rival) a.configure({ rival: index === 8 ? 2 : 8 });
+    } else if (verb === 'enter') a.start(c.mode, this.pick);
+    else if (verb === 'enter-tour') a.start('tournament');
+    else if (verb === 'skip') this.intro = 0;
+    else if (verb === 'again') a.start(c.mode, s.quick, true);
+    else if (verb === 'challenger') {
+      let next = (c.rival + 1) % gears.length;
+      if (next === c.gear) next = (next + 1) % gears.length;
+      a.configure({
+        rival: next,
+        arena: (c.arena + 1) % arenas.length,
+        tier: Math.min(4, c.tier + (s.winner === 0 ? 1 : 0)),
+      });
+      a.start(c.mode, s.quick);
+    } else if (verb === 'preview') {
+      a.demo();
+      this.preview = true;
+    } else if (verb === 'end-preview') {
+      a.stopDemo();
+      this.preview = false;
+    } else if (verb === 'watch') s.watch();
+    else if (verb === 'skip-replay') s.replay.stop();
+    else if (verb === 'resume' || verb === 'pause') a.pause();
+    else if (['wheel', 'vt', 'patch', 'go'].includes(verb))
+      a.pit(verb as 'wheel' | 'vt' | 'patch' | 'go');
+    else if (verb === 'setwheel') a.configure({ wheel: value as Settings['wheel'] });
+    else if (verb === 'setvt') a.configure({ vt: value as Settings['vt'] });
+    else if (verb === 'move') a.configure({ move: Number(value) });
+    else if (verb === 'mode') a.configure({ mode: value as Mode });
+    else if (verb === 'level') a.configure({ tier: Number(value) });
+    else if (verb === 'speed') a.configure({ speed: Number(value) });
+    else if (verb === 'mute' || verb === 'lens' || verb === 'haptic') {
+      if (verb === 'mute') a.mute();
+      else if (verb === 'lens') a.camera();
+      else a.vibrate();
+      this.dialog('options');
+    } else if (verb === 'export' || verb === 'import') {
+      const field = $('buildCode') as HTMLInputElement;
+      if (verb === 'export') {
+        field.value = a.exportCode();
+        field.select();
+        $('codeMsg').textContent = 'Code ready to copy';
+      } else if (a.importCode(field.value.trim())) ($('utility') as HTMLDialogElement).close();
+      else $('codeMsg').textContent = 'Invalid build code';
+    } else if (['records', 'options', 'guide', 'codes', 'roster'].includes(verb)) this.dialog(verb);
+    this.stamp = '';
+    this.update(0);
+  }
+  private dialog(kind: string) {
+    const dlg = $('utility') as HTMLDialogElement;
+    const { s, a } = this,
+      book = s.career.book;
+    let body = '';
+    if (kind === 'options')
+      body =
+        '<h2>Settings</h2>' +
+        btn('mute', 'Sound · ' + (a.muted ? 'Off' : 'On')) +
+        btn('lens', 'Camera · ' + a.director) +
+        btn('haptic', 'Haptics · ' + (a.haptic ? 'On' : 'Off')) +
+        '<p>Haptics require a supported device. P pauses, M mutes and C switches cameras.</p>';
+    if (kind === 'guide')
+      body =
+        '<h2>How to fight</h2><p>Your gear drives itself. Release Launch or Space when the circles meet.</p>' +
+        [
+          'Q / 1 · Dash into an opening',
+          'W / 2 · Spin just before a charge',
+          'E / 3 / Space · Surge to counter, escape or recover',
+          'R / 4 · Signature at full Spirit',
+        ]
+          .map((x) => '<b>' + x + '</b>')
+          .join('') +
+        '<p>Force a ring-out, break their chassis or keep them flipped for five seconds.</p>';
+    if (kind === 'codes')
+      body =
+        '<h2>Build codes</h2><input id="buildCode" aria-label="Build code" placeholder="Paste a build code"><p id="codeMsg">Share your tuning and match settings.</p>' +
+        btn('export', 'Export') +
+        btn('import', 'Import');
+    if (kind === 'records')
+      body =
+        '<h2>Trophy room</h2><p>' +
+        book.wins +
+        ' wins · ' +
+        book.matches +
+        ' fights · ' +
+        book.bestStreak +
+        ' best streak</p><p>' +
+        (book.bestTime
+          ? 'Fastest win ' + book.bestTime.toFixed(2) + ' s · Best score ' + book.bestRating
+          : 'Win a match to collect a tuned rival machine.') +
+        '</p><div class="medals">' +
+        medals
+          .map(
+            (name) =>
+              '<span class="' + (book.medals.includes(name) ? 'won' : '') + '">' + name + '</span>',
+          )
+          .join('') +
+        '</div><b>Prize machines · ' +
+        book.collection.length +
+        ' / ' +
+        gears.length +
+        '</b>' +
+        book.collection.map((i) => btn('use:' + i, gears[i].name + ' · Equip')).join('');
+    if (kind === 'roster')
+      body =
+        '<h2>Choose ' +
+        (this.tab === 'rival' ? 'rival' : 'machine') +
+        '</h2><div class="roster-grid">' +
+        gears.map((g, i) => btn('pick:' + i, art(g.spirit) + g.name)).join('') +
+        '</div>';
+    $('utilityBody').innerHTML = body;
+    ink($('utilityBody'));
+    if (!dlg.open) dlg.showModal();
+  }
+  private title() {
+    const b = this.s.career.book,
+      g = gears[this.s.settings.gear];
+    $('pilot').innerHTML =
+      icons.records +
+      '<span><b>Trophy room</b><small>' +
+      b.wins +
+      ' WINS&nbsp; / &nbsp;' +
+      b.medals.length +
+      ' MEDALS</small></span>';
+    $('showName').innerHTML =
+      '<small>' +
+      g.code +
+      ' &nbsp; / &nbsp; ' +
+      roles[g.personality][0] +
+      '</small><b>' +
+      g.name +
+      '</b>' +
+      icons.next;
+    $('quickBattle').innerHTML = '<i class="go-arrow"></i>Battle<i class="chevs"></i>';
+  }
+  private setup() {
+    const cfg = this.s.settings;
+    const rival = this.tab === 'rival',
+      venue = this.tab === 'venue',
+      index = this.hero;
+    const gear = gears[index],
+      arena = arenas[cfg.arena],
+      role = roles[gear.personality];
+    const heading = this.pick
+      ? 'Choose your gear'
+      : cfg.mode === 'spectator'
+        ? 'Broadcast booth'
+        : 'Machine garage';
+    const id = venue ? cfg.arena : index,
+      count = venue ? arenas.length : gears.length;
+    const head = top(heading, this.pick ? 'Quick battle / One round' : modes[cfg.mode] + ' / Setup');
+    const lineup = [-2, -1, 0, 1, 2]
+      .map((d) => {
+        const k = (id + count + d) % count;
+        const src = venue ? arenas[k].mural : gears[k].spirit;
+        return `<button data-do="pick:${k}" aria-label="${venue ? arenas[k].name : gears[k].name}" aria-pressed="${!d}" style="--gear:${venue ? '#55c9ff' : tone(gears[k].accent)}">${art(src)}<small>${num(k + 1)}</small></button>`;
+      })
+      .join('');
+    const name = venue ? arena.name : gear.name;
+    const stats = [
+      ['Speed', gear.speed / 14],
+      ['Power', gear.power / 1.55],
+      ['Weight', gear.mass / 1.6],
+    ] as const;
+    const owner = gears[cfg.gear];
+    const profile = venue
+      ? [
+          'A clean oval with room to learn',
+          'Ride the bank under the blazing crest',
+          'Dodge the moving bar and rising bumpers',
+          'Use the pyramid to right a flipped gear',
+          'Corner speed strips and a central ramp',
+        ][id]
+      : role[1];
+    const block = `<div class="idplate"><span>${venue ? 'VENUE ' + num(id + 1) : [gear.code, gear.team].filter(Boolean).join(' &nbsp; / &nbsp; ')}</span><h2>${name}</h2>
+ <b>${venue ? '' : gear.fighter + ' &nbsp; · &nbsp; ' + role[0]}</b></div>
+ <div class="benchStats">${venue ? '' : stats.map(([k, v]) => `<label>${k}<i style="--fill:${v * 100}%"></i></label>`).join('')}</div>
+ <p class="principle">${profile}</p>`;
+    const preview = btn(
+      'preview',
+      art(gear.spirit) +
+        '<span><small>Signature preview</small>' +
+        gear.moves[rival ? 0 : cfg.move] +
+        '</span>' +
+        icons.next,
+      'preview-btn',
+    );
+    const panes = {
+      gear: block + preview,
+      rival: block + preview,
+      venue: block,
+      tune: `<div class="settings-pane"><small>Wheels</small><div>${choices('setwheel', wheels, cfg.wheel)}</div>
+ <p>${{ NORMAL_BALANCED: 'Neutral grip and acceleration', HIGH_SPEED_SPIKE: '+21% top speed · reduced traction', WIDE_GRIP: 'More grip · lower top speed' }[cfg.wheel]}</p>
+ <small>Battery position</small><div>${choices('setvt', biases, cfg.vt)}</div>
+ <small>Finisher</small><div>${owner.moves.map((m, i) => `<button data-do="move:${i}" aria-pressed="${i === cfg.move}">${m}</button>`).join('')}</div>
+ ${btn('codes', 'Import / export build', 'textkey')}</div>`,
+      rules: `<div class="settings-pane"><small>Match format</small><div class="formats">${modenames.map((m) => `<button aria-pressed="${m === cfg.mode}" data-do="mode:${m}">${modes[m]}</button>`).join('')}</div><small>Rival level</small><div>${level.map((l, i) => `<button data-do="level:${i + 1}" aria-pressed="${cfg.tier === i + 1}">${l}</button>`).join('')}</div>${cfg.mode === 'spectator' ? '<small>Playback speed</small><div>' + choices('speed', { '0.5': '½×', '1': '1×', '2': '2×' }, String(cfg.speed)) + '</div>' : ''}</div>`,
+    };
+    $('paddock').innerHTML =
+      head +
+      `<div class="turn-zone">${btn('prev', icons.prev, 'previous')}${btn('next', icons.next, 'following')}<small>${venue ? 'Venue' : this.pick || rival ? 'Swipe' : 'Drag to rotate'} &nbsp; ${num(id + 1)} / ${num(count)}</small></div>
+ <div class="workbench">
+ <div class="benchTabs">${this.pick ? '<span>' + (id === 0 ? 'Recommended · First fight' : 'Quick battle') + '</span>' + btn('tune', 'Tune gear', 'textkey') : choices('tab', tabs, this.tab)}</div>
+ <div class="benchContent">${panes[this.tab]}</div>
+ ${this.tab === 'gear' || rival || venue ? '<div class="lineup">' + lineup + (venue ? '' : btn('roster', 'All', 'all')) + '</div>' : ''}
+ <div class="ready-row"><small>VS &nbsp; ${gears[cfg.rival].name} &nbsp; / &nbsp; ${arena.name}</small>${primary('enter', cfg.mode === 'spectator' ? 'Start broadcast' : 'Fight', 'enterMatch')}</div></div>`;
+    ink($('paddock'));
+  }
+  private ladderPage() {
+    const l = this.s.ladder,
+      g = gears[l.rival];
+    $('ladderBody').innerHTML =
+      top('Championship', l.points + ' cup points') +
+      `<div class="workbench"><div class="idplate"><span>${l.champion ? 'Cup defended' : 'Next challenger'}</span><h2>${g.name}</h2><b>${g.fighter}</b></div><ol class="stages">${stages.map((st, i) => `<li class="${l.champion || l.tier > i + 1 ? 'done' : l.tier === i + 1 ? 'active' : ''}"><small>0${i + 1}</small> ${st.name}</li>`).join('')}</ol>${primary('enter-tour', l.champion ? 'Defend title' : 'Enter cup')}</div>`;
+  }
+  private versus() {
+    const w = this.s.world;
+    $('versus').innerHTML =
+      '<small>' +
+      w.arena.name +
+      '</small><strong>VS</strong><div>' +
+      w.fighters
         .map(
-          (v) =>
-            '<span>' +
-            [0, 1].map((i) => '<i class="' + (i < v ? 'won' : '') + '"></i>').join('') +
-            '</span>',
+          (f, i) =>
+            `<span style="--c:${tone(f.gear.accent)}"><small>${f.gear.fighter}</small><b>${f.gear.name}</b><i>${roles[f.gear.personality][0]}</i></span>`,
         )
-        .join('');
-    }
-    const surge = surgeLabel(owner, s.world);
-    $('tactics').classList.toggle('coach', s.settings.mode === 'coach');
-    const details = [
-      owner.vt === 'FRONT_DASH' ? 'Front VT' : 'Front weapon',
-      owner.vt === 'REAR_SPIN' ? 'Rear VT' : 'Rear weapon',
-      readable(surge),
-      owner.damage > 65 || owner.battery < 25
-        ? 'Wear risk!'
-        : owner.spirit >= 100
-          ? 'Ready'
-          : Math.floor(owner.spirit) + '%',
-    ];
-    this.buttons.forEach((button, i) => {
-      button.hidden = i === 2 && s.settings.mode === 'coach';
-      if (i < 2)
-        button.setAttribute(
-          'aria-pressed',
-          String(i === 0 ? owner.vt === 'FRONT_DASH' : owner.vt === 'REAR_SPIN'),
-        );
-      if (i === 2) setText(button.querySelector('b')!, surge === 'SNAP CUT' ? 'Surge' : surge);
-      setText(button.querySelector('small')!, i === 2 && surge !== 'SNAP CUT' ? 'Surge' : details[i]);
-      button.classList.toggle(
-        'ready',
-        (i === 2 && surge !== 'SNAP CUT') || (i === 3 && owner.spirit >= 100),
-      );
-      button.classList.toggle('risk', i === 3 && (owner.damage > 65 || owner.battery < 25));
-      button.style.setProperty(
-        '--cool',
-        clamp(
-          i === 3
-            ? 1 - owner.spirit / 100
-            : i === 2
-              ? owner.clash || owner.inverted || owner.rim
-                ? 0
-                : mechanics(owner).snapCooldown / 1.8
-              : i === 0
-                ? owner.cooldown / 1.18
-                : 0,
-          0,
-          1,
-        ) *
-          100 +
-          '%',
-      );
-    });
+        .join('') +
+      '</div>' +
+      btn('skip', 'Skip', 'textkey');
   }
-  update(dt: number) {
+  private pit() {
     const s = this.s,
-      screen = s.screen,
-      now = performance.now();
-    if (s.replay.playing) {
-      $('intermission').hidden = true;
-      $('skipReplay').hidden = false;
-      this.last = '';
-      return;
-    }
-    $('skipReplay').hidden = true;
-    const stamp = screen + '|' + s.paused + '|' + this.overlay + '|' + s.world.round;
-    if (this.last !== stamp) {
-      this.last = stamp;
-      this.clearHeld();
-      const title = screen === 'title',
-        fight = screen === 'fight',
-        launch = screen === 'launch',
-        pit = screen === 'pit',
-        results = screen === 'results',
-        finish = screen === 'finish';
-      $('home').hidden = !title || !!this.overlay;
-      $('ladder').hidden = this.overlay !== 'ladder';
-      $('paddock').hidden = screen !== 'garage' || !!this.overlay;
-      $('board').hidden = !(fight || launch || finish) || s.paused;
-      $('tactics').hidden = !fight || s.settings.mode === 'spectator';
-      $('launchBay').hidden = !launch || s.paused || s.settings.mode === 'spectator';
-      $('intermission').hidden = !(s.paused || pit || results) || !!this.overlay;
-      if (s.paused)
-        $('intermissionBody').innerHTML =
-          `<small class="kicker">GEAR FIGHT CIRCUIT</small><h2>Paused</h2><div class="dialog-actions">${actionButton('resume', 'Resume', true)}${actionButton('options', 'Settings')}${actionButton('home', 'Title')}</div>`;
-      else if (this.overlay === 'ladder') this.ladder();
-      else if (screen === 'garage') this.garage();
-      else if (launch && s.settings.mode !== 'spectator') this.drawLaunch();
-      else if (pit) this.pit();
-      else if (results) {
-        this.results();
-        if (s.settings.mode !== 'spectator') this.tutorialComplete = true;
-      } else if (fight && !this.seenHint && s.settings.mode !== 'spectator') {
-        this.seenHint = true;
-        this.microHintUntil = now + 5000;
-        setText(
-          $('eventTicker'),
-          s.settings.mode === 'coach'
-            ? 'Choose Dash or Spin. The coach handles Surge.'
-            : 'Your gear steers itself. Call Dash, Spin or Surge at contact.',
-        );
-      }
-      if (title) setText($('liveArena'), s.world.arena.name);
-      this.syncTools();
-      this.ticks = 1;
-    }
-    this.ticks += dt;
-    if (this.ticks >= 0.07) {
-      this.ticks = 0;
-      if (!s.paused && ['fight', 'launch', 'finish'].includes(screen)) this.paintFight();
-      if (
-        screen === 'fight' &&
-        !s.paused &&
-        !this.tutorialComplete &&
-        s.settings.mode !== 'spectator' &&
-        s.settings.mode !== 'coach' &&
-        !this.taught.has('surge') &&
-        s.world.time > 2.5 &&
-        now > Math.max(this.eventUntil, this.microHintUntil)
-      ) {
-        this.hint('surge', 'Tap Surge to Snap Cut!');
-      }
-      if (screen === 'launch' && !s.paused && s.settings.mode !== 'spectator') this.updateLaunch();
-      if (screen === 'pit' && !s.paused) setText($('pitClock'), Math.ceil(s.remaining) + ' s');
-    }
-    $('eventTicker').classList.toggle('on', Math.max(this.eventUntil, this.microHintUntil) > now);
-    if (now > this.notifyUntil) $('toast').classList.remove('on');
+      c = s.settings;
+    const observer = c.mode === 'spectator',
+      fresh = c.mode === 'team';
+    $('intermissionBody').innerHTML =
+      `<div class="pit-heading"><h2>Round ${s.world.round} · ${s.winner < 0 ? 'Draw' : s.winner === 0 ? 'Win' : 'Loss'}</h2>${btn('watch', 'Replay')}${btn('pause', 'Pause')}</div><p class="lead">${s.tip}</p><div class="pit-adjust">
+ <button data-do="wheel" ${observer ? 'disabled' : ''}><small>Wheels</small><b>${wheels[c.wheel]}</b></button>
+ <button data-do="vt" ${observer ? 'disabled' : ''}><small>VT bias</small><b>${biases[c.vt]}</b></button>
+ <button data-do="patch" ${s.patched || observer || fresh || s.incomingWear <= 0 ? 'disabled' : ''}><small>Wear ${s.incomingWear}%</small><b>${fresh ? 'Fresh gear' : s.patched ? 'Patched' : 'Patch −25'}</b></button>
+ </div>${primary('go', 'Fight now <span id="pitClock"></span>')}`;
+    this.lastClock = -1;
   }
-  private hint(cmd: Command, text: string) {
-    this.taught.add(cmd);
-    this.hintCommand = cmd;
-    this.microHintUntil = performance.now() + 2400;
-    setText($('eventTicker'), text);
+  private results() {
+    const s = this.s,
+      c = s.career,
+      b = c.book,
+      win = s.winner === 0,
+      watch = s.settings.mode === 'spectator',
+      cup = s.settings.mode === 'tournament';
+    const victor = s.world.fighters[s.winner]?.gear;
+    const prize = gears[c.acquired];
+    const title = s.winner < 0 ? 'Draw' : watch ? 'Winner' : win ? 'Victory' : 'Defeat';
+    $('intermissionBody').innerHTML =
+      `<div class="result-copy"><small>${s.reason.replaceAll('-', ' ')} · ${s.wins.slice(0, s.world.fighters.length).join(' – ')}</small><h2>${title}</h2>
+ <h3>${victor?.name || 'Time up'}</h3>
+ ${watch ? '' : `<div class="rating"><b>${grade(c.rating)}</b><span>${c.rating} / 100 &nbsp; · &nbsp; ${b.streak} streak<br>${c.counters} counters &nbsp; · &nbsp; ${c.locks} locks won</span></div>`}
+ <p>${watch ? 'Broadcast complete' : cup ? s.ladder.points + ' cup points' : prize ? prize.name + ' build unlocked' : c.earned.length ? c.earned.join(' · ') : win ? b.wins + ' wins · ' + b.bestStreak + ' best streak' : s.tip}</p></div>
+ ${primary(cup && win ? 'tour' : 'again', cup && win ? 'Next round' : 'Rematch')}
+ <div class="result-keys">${cup ? btn(win ? 'again' : 'tour', win ? 'Fight again' : 'Ladder') : btn('challenger', 'Next rival')}${btn('watch', 'Replay')}${btn('garage', 'Garage')}${btn('home', 'Home')}</div>`;
   }
   event(e: SimEvent) {
-    if (this.s.screen === 'title' || this.s.screen === 'garage') return;
-    if (
-      e.type === 'telegraph' &&
-      e.actor !== 0 &&
-      this.s.screen === 'fight' &&
-      this.s.settings.mode !== 'spectator' &&
-      !this.tutorialComplete &&
-      !this.taught.has('spin')
-    ) {
-      this.hint('spin', 'Enemy dashing — hit Spin!');
-      return;
+    this.deck.event(e);
+  }
+  update(dt: number) {
+    const s = this.s;
+    if (s.screen === 'title' && !this.ladder) this.idle = (this.idle + dt) % 34;
+    if (this.intro > 0 && (s.screen !== 'launch' || s.remaining < 2.799)) this.intro = 0;
+    const scene = s.replay.playing
+      ? 'replay'
+      : this.preview
+        ? 'preview'
+        : s.paused
+          ? 'paused'
+          : this.intro > 0
+            ? 'versus'
+            : this.ladder
+              ? 'ladder'
+              : s.screen;
+    const stamp = scene + '-' + s.world.round;
+    if (this.stamp !== stamp) {
+      this.stamp = stamp;
+      for (const k of ['home', 'paddock', 'ladder', 'versus', 'intermission', 'skipReplay', 'stopDemo'])
+        $(k).hidden = true;
+      $('intermission').classList.toggle('endcard', scene === 'results');
+      document.body.dataset.page = scene;
+      if (scene !== 'launch' && scene !== 'fight' && scene !== 'finish') this.deck.suspend();
+      if (scene === 'title') {
+        this.title();
+        $('home').hidden = false;
+      }
+      if (scene === 'garage') {
+        this.setup();
+        $('paddock').hidden = false;
+      }
+      if (scene === 'versus') {
+        this.versus();
+        $('versus').hidden = false;
+      }
+      if (scene === 'ladder') {
+        this.ladderPage();
+        $('ladder').hidden = false;
+      }
+      if (scene === 'preview') $('stopDemo').hidden = false;
+      if (scene === 'replay') $('skipReplay').hidden = false;
+      if (['pit', 'results', 'paused'].includes(scene)) {
+        $('intermission').hidden = false;
+        if (scene === 'pit') this.pit();
+        if (scene === 'results') this.results();
+        if (scene === 'paused')
+          $('intermissionBody').innerHTML =
+            '<h2>Paused</h2>' +
+            primary('resume', 'Resume') +
+            btn('options', 'Settings') +
+            btn('home', 'Leave match');
+      }
     }
-    if (this.microHintUntil > performance.now() && !['ko', 'perfect', 'signature'].includes(e.type))
-      return;
-    const names: Record<string, string> = {
-      counter: 'Counter',
-      recover: 'Back on wheels',
-      save: 'Rim save',
-      snap: 'Traction snap',
-      signature: 'Signature',
-      clash: 'Weapon lock',
-      'clash-win': 'Clash won',
-      ko: 'Knockout',
-      perfect: 'Perfect launch',
-      vt: 'VT shift',
-      'super-clash': 'Super clash',
-    };
-    const label = names[e.type];
-    if (!label) return;
-    const actor = this.s.world.fighters[e.actor]?.gear.name || '';
-    setText($('eventTicker'), actor + ' · ' + (e.text ? readable(e.text) : label));
-    this.eventUntil = performance.now() + 1600;
+    if (scene === 'pit' && this.lastClock !== Math.ceil(s.remaining))
+      $('pitClock').textContent = (this.lastClock = Math.ceil(s.remaining)) + 's';
+    if (scene === 'fight' || scene === 'launch' || scene === 'finish') this.deck.update(dt);
   }
 }

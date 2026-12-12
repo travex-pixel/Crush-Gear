@@ -42,6 +42,8 @@
   let pendingMoment = null,
     nextCapture = 0;
   let highlights = [];
+  let zenith = null;
+  const floodlight = "ZENITH_FLOODLIGHT_KO";
   try {
     const saved = localStorage.getItem("gearClash.camera.v1");
     if (modes.some((m) => m.id === saved)) mode = saved;
@@ -60,6 +62,7 @@
   function setMode(next) {
     if (!modes.some((m) => m.id === next)) return;
     mode = next;
+    zenith = null;
     try {
       localStorage.setItem("gearClash.camera.v1", next);
     } catch (_) {}
@@ -68,6 +71,7 @@
     notify();
   }
   function resetDirector() {
+    zenith = null;
     elapsed = 0;
     sinceChoice = 0;
     sinceCut = 0;
@@ -319,11 +323,38 @@
       ),
     );
   }
+  function finishShot(rig, dt) {
+    const b = app.koFocus.b;
+    const u = app.endT / 1.05;
+    const radial = Math.hypot(b.x, b.z);
+    // Shoot from inside the rail so an ejected gear stays visible.
+    const angle = (radial > 1 ? Math.atan2(-b.x, -b.z) : b.a) + 0.33;
+    const distance = Math.max(3.3, 1.9 / rig.cam.aspect) + u * 0.5;
+    zenith.x = b.x;
+    zenith.y = Math.max(0, b.y);
+    zenith.z = b.z;
+    zenith.u = u;
+    rig.dp.set(
+      b.x + distance * Math.sin(angle),
+      0.32 + Math.max(0, b.y) * 0.25,
+      b.z + distance * Math.cos(angle),
+    );
+    if (!sensibleCloseup(rig, b.x, b.z)) rig.dp.y = 3.1;
+    rig.dl.set(b.x, zenith.y + 0.58 + 0.44 * Math.sin(u * Math.PI), b.z);
+    applyPose(rig, dt, 58 - u * 7, 12, 0);
+  }
   function film(dt, pair, scale, forced, side) {
     const rig = app.cam;
     elapsed += dt;
     sinceChoice += dt;
     sinceCut += dt;
+    if (zenith) {
+      if (!forced && mode === "director" && app.state === "roundEnd" &&
+          !reduced.matches && app.endT < 1.05)
+        return finishShot(rig, dt);
+      zenith = null;
+      if (shot === floodlight) selectShot("broadcast");
+    }
     if (
       !forced &&
       mode === "director" &&
@@ -513,6 +544,9 @@
   }
   GC.Cinema = {
     modes,
+    get zenith() {
+      return app.state === "roundEnd" && !playback && mode === "director" ? zenith : null;
+    },
     get mode() {
       return mode;
     },
@@ -657,7 +691,15 @@
   const roundOver = app.roundOver;
   app.roundOver = function (result) {
     endTime = this.match.world.time;
-    return roundOver.call(this, result);
+    const value = roundOver.call(this, result);
+    if (mode === "director" && !reduced.matches && this.match.over &&
+        (result.reason === "ringout" ||
+          (result.reason === "crush" && this.match.f[result.winner]?.sp))) {
+      zenith = { x: 0, y: 0, z: 0, u: 0 };
+      this.slowK = 0.25;
+      selectShot(floodlight);
+    }
+    return value;
   };
   const afterRound = app.afterRound;
   app.afterRound = function () {

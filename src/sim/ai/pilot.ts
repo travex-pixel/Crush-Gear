@@ -26,7 +26,12 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
     forwardZ = Math.cos(enemy.yaw);
   const trait = f.gear.personality,
     tier = clamp(f.tier, 1, 4);
-  const enemyWeak = enemy.inverted > 0 || enemy.stun > 0.08 || enemy.rim > 0;
+  const enemyWeak =
+    enemy.inverted > 0 ||
+    enemy.stun > 0.08 ||
+    enemy.rim > 0 ||
+    enemy.phase === 'RECOVERY' ||
+    mechanics(enemy).exposedUntil > w.time;
   const rim = rimDistance(f.x + f.vx * 0.28, f.z + f.vz * 0.28);
   const between = nx * forwardX + nz * forwardZ;
   const lead = tier * 0.045 + (trait === 'striker' ? 0.07 : 0);
@@ -97,6 +102,17 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
     tz = enemy.z;
     throttle = 1;
   }
+  // Stop chasing in circles. After repeated fly-bys the heavier machine
+  // plants itself across the racing line and the faster one cuts inside.
+  if (w.time - m.lastImpact > 2.1 && !enemyWeak && !f.phase && m.evasion <= 0) {
+    const anchor =
+      f.gear.mass > enemy.gear.mass ||
+      (f.gear.mass === enemy.gear.mass && m.style > mechanics(enemy).style);
+    const ahead = anchor ? 0.075 : 0.18;
+    tx = enemy.x + enemy.vx * ahead;
+    tz = enemy.z + enemy.vz * ahead;
+    if (anchor && dist < 6) throttle = 0.36;
+  }
   if (mechanics(enemy).hidden > 0 && dist > 3.5) {
     const arc = w.time * 1.2 + f.id;
     tx = f.x * 0.65 + Math.cos(arc) * 3;
@@ -132,6 +148,16 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
     if ((rim < 1.4 || enemy.phase === 'STRIKE') && reads && m.snapCooldown <= 0)
       dispatch(w, f, 'surge');
     return;
+  }
+  // React once, early in the committed phase. Flankers favour the sidestep,
+  // while heavy pilots would rather gamble on an aerial clash.
+  if (enemy.phase === 'APEX' && dist < 8 && m.nextReaction <= w.time && m.slipReady <= w.time) {
+    m.nextReaction = w.time + 0.65;
+    const agile = trait === 'flanker' || trait === 'stealth' || trait === 'draft';
+    if (reads && w.random() < (agile ? 0.72 : trait === 'heavy' ? 0.13 : 0.36)) {
+      dispatch(w, f, 'spin');
+      return;
+    }
   }
   if (f.spirit >= 100 && f.battery > 26 && dist < 8 && reads && !f.inverted && m.wakeUntil < w.time) {
     // Some pilots hold charge for an opening. Opposing callouts are a reason

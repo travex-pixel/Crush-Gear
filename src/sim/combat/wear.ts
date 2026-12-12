@@ -1,0 +1,27 @@
+import type { GearState } from '../types.ts';
+import { clamp } from '../physics/math.ts';
+
+// Directional wear is tracked independently of the chassis KO budget. A nose
+// strike loads the weapon mount, a side swipe catches wheels, a rear hit
+// transfers through the shell. The pit refits wheels/tools between rounds.
+export function takeHit(f: GearState, damage: number, nose: number) {
+  const tip = Math.max(0, nose);
+  const wheels = 1 - Math.abs(nose);
+  f.damage = clamp(f.damage + damage, 0, 100);
+  f.bodyDamage = clamp(f.bodyDamage + damage * (1 - 0.55 * tip - 0.4 * wheels), 0, 100);
+  f.weaponDamage = clamp(f.weaponDamage + damage * tip, 0, 100);
+  f.wheelDamage = clamp(f.wheelDamage + damage * wheels, 0, 100);
+}
+
+// Two simulated cells. Resting voltage follows charge, terminal voltage sags
+// with motor load (including stall current while pushing in a weapon lock).
+export function updateVoltage(f: GearState, throttle: number) {
+  const load = f.ko
+    ? 0
+    : f.clash
+      ? 1.5
+      : f.phase || f.snap
+        ? 1.25
+        : throttle * (f.vt === 'FRONT_DASH' ? 1.15 : 0.85) + Math.abs(f.spin) * 0.01;
+  f.voltage = f.battery <= 0 ? 0 : 2.1 + 0.011 * f.battery - load * 0.19;
+}

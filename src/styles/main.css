@@ -2022,3 +2022,22 @@ select {font:600 15px var(--ui);color:var(--ink);background:var(--panel2);border
     grid-template-columns: 1fr;
   }
 }
+
+/* Classic launch timing and actual finish calls share the broadcast badges. */
+#commands button { min-height: 64px; min-width: 64px; touch-action: none }
+#launchPrompt canvas { display: none }
+#launchPrompt[hidden].perfect-flash {
+  display: flex !important;
+  align-items: center;
+  pointer-events: none;
+  background: none;
+  border: 0;
+  backdrop-filter: none;
+}
+#launchPrompt.perfect-flash > :not(canvas) { display: none }
+#launchPrompt.perfect-flash canvas, #announce.ko canvas {
+  width: clamp(58px, 13vh, 120px);
+  height: auto;
+  display: block;
+  margin: auto;
+}

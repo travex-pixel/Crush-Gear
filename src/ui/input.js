@@ -22,7 +22,11 @@
           /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)
         )
           return;
-        if (event.code === "Space" && event.target.closest?.("button")) return;
+        if (
+          event.code === "Space" &&
+          event.target.closest?.("button") &&
+          GC.App.state !== "release"
+        ) return;
         onAction("key", event.code);
         if (
           (event.code === "Space" ||

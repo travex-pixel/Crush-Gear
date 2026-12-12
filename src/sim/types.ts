@@ -43,6 +43,10 @@ export interface GearState {
   battery: number;
   rpm: number;
   damage: number;
+  voltage: number;
+  bodyDamage: number;
+  wheelDamage: number;
+  weaponDamage: number;
   spirit: number;
   vt: VT;
   wheel: Wheel;

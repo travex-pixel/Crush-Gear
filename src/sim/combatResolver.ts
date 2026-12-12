@@ -1,3 +1,4 @@
+import { takeHit, updateVoltage } from './combat/wear.ts';
 import type { World, GearState, Command } from './types.ts';
 import { discContact } from './physics/contact.ts';
 import { clamp } from './physics/math.ts';
@@ -21,6 +22,9 @@ export function resetCombat(w: World) {
     f.timer = 0;
     f.airborne = 0;
     f.draft = 0;
+    f.bodyDamage = f.damage;
+    f.weaponDamage = f.wheelDamage = 0;
+    updateVoltage(f, 0);
   }
 }
 function threat(f: GearState, w: World) {
@@ -33,6 +37,36 @@ export function surgeLabel(f: GearState, w: World) {
   if (f.clash > 0) return 'CLASH!';
   if (!f.phase && f.stun <= 0.28 && mechanics(f).snapCooldown <= 0 && threat(f, w)) return 'COUNTER!';
   return 'SNAP CUT';
+}
+// Rear-wheel kick into the safer lane. No invincibility frames: a wide sweep,
+// late input, or an obstructed exit can still result in a physical hit.
+function sidestep(w: World, f: GearState) {
+  const m = mechanics(f);
+  if (w.time < m.slipReady || f.stun || f.airborne) return false;
+  const o = target(w, f);
+  if (!o) return false;
+  const dx = o.x - f.x,
+    dz = o.z - f.z,
+    d = Math.hypot(dx, dz);
+  const committed = o.phase === 'APEX' || (o.phase === 'CALLOUT' && o.phaseTime <= 0.15);
+  if (d < 0.1 || (committed ? d > 8 : !o.telegraph || o.phase || d > 7 || d < 3.4)) return false;
+  const tx = -dz / d,
+    tz = dx / d;
+  const left = rimDistance(f.x + tx * 3, f.z + tz * 3),
+    right = rimDistance(f.x - tx * 3, f.z - tz * 3);
+  if (Math.abs(left - right) > 0.1) m.side = left > right ? 1 : -1;
+  const speed = ((committed ? 10 : 7.8) * m.side) / Math.sqrt(f.gear.mass);
+  f.vx = f.vx * 0.18 + speed * tx - (dx / d) * 2.2;
+  f.vz = f.vz * 0.18 + speed * tz - (dz / d) * 2.2;
+  f.snap = 0;
+  f.spin = Math.max(f.spin, 17);
+  f.battery = clamp(f.battery - 1.25, 0, 100);
+  m.evasion = 0.35;
+  m.slipReady = w.time + 1.5;
+  m.braceUntil = w.time + 0.45;
+  m.brainTick = 0;
+  emit(w, 'evade', f, o, 0.35, 'SIDESTEP');
+  return true;
 }
 export function command(w: World, f: GearState, key: Command): boolean {
   if (f.ko) return false;
@@ -52,6 +86,10 @@ export function command(w: World, f: GearState, key: Command): boolean {
       f.telegraph = 0.32;
       m.ram = 0.32;
       emit(w, 'telegraph', f, target(w, f), 0.32, 'DASH');
+    }
+    if (key === 'spin') {
+      f.telegraph = m.ram = 0;
+      if (sidestep(w, f)) return true;
     }
     if (key === 'spin' && switched) {
       m.braceUntil = w.time + 0.75;
@@ -99,7 +137,7 @@ export function command(w: World, f: GearState, key: Command): boolean {
   }
   if (f.clash > 0) {
     if (m.tapLock > 0) return false;
-    m.clashScore += 1.35;
+    m.clashScore += 0.95;
     m.tapLock = 0.11;
     return true;
   }
@@ -132,7 +170,31 @@ export function command(w: World, f: GearState, key: Command): boolean {
   return true;
 }
 
-const support = (n: number) => 0.74 + 0.48 * Math.abs(n) + 0.17 * Math.max(0, n);
+// Convex front profiles in ring units. Long tips need alignment, saws and
+// horns can make earlier contact off-axis. The rear chassis is shared.
+function support(f: GearState, n: number) {
+  const hull = 0.74 + 0.48 * Math.abs(n);
+  if (n < 0) return hull;
+  switch (f.gear.weapon) {
+    case 'BEAK_SWORD':
+    case 'TORNADO_DRILL':
+      return hull + 0.31 * n * n;
+    case 'BEAK_TRIDENT':
+    case 'SHUANGYAREN':
+      return hull + 0.25 * n;
+    case 'RUMBLE_HORN':
+    case 'QUAKE_HORN':
+    case 'VIBRATION_SHIELD':
+    case 'DRAGON_WEDGE_ROLLERS':
+      return hull + Math.min(1, n * 4) * (0.2 + 0.16 * n * (1 - n));
+    case 'SINGLE_BUZZ_SAW':
+    case 'SPIN_SAW':
+    case 'DOUBLE_UZZ_SAW':
+      return hull + Math.min(1, n * 4) * (0.2 + (f.vt === 'REAR_SPIN' ? 0.14 * (1 - n) : 0));
+    default:
+      return hull + 0.17 * n;
+  }
+}
 const strength = (f: GearState, v: number, n: number) =>
   Math.max(0, v) * f.gear.mass * (0.68 + 0.32 * Math.max(0, n)) * (f.counter > 0 ? 1.45 : 1);
 function collision(w: World, a: GearState, b: GearState) {
@@ -147,7 +209,7 @@ function collision(w: World, a: GearState, b: GearState) {
   // Directional support for the narrow front weapon and broad side wheels.
   const noseA = Math.sin(a.yaw) * nx + Math.cos(a.yaw) * nz;
   const noseB = -(Math.sin(b.yaw) * nx + Math.cos(b.yaw) * nz);
-  const c = discContact(a, b, support(noseA), support(noseB), contactScratch);
+  const c = discContact(a, b, support(a, noseA), support(b, noseB), contactScratch);
   if (!c) return;
   const ma = a.gear.mass,
     mb = b.gear.mass,
@@ -174,12 +236,14 @@ function collision(w: World, a: GearState, b: GearState) {
   // A live signature resolves its own strike. Normal projection still prevents
   // tunnelling while the sequence is active.
   if (a.phase === 'STRIKE' || b.phase === 'STRIKE') return;
+  const frontal =
+    approach > 5.2 && noseA > 0.68 && noseB > 0.68 && a.vt !== 'REAR_SPIN' && b.vt !== 'REAR_SPIN';
+  // Under sustained load even rotating weapons can bind. Require real
+  // contact at both noses, rather than a scripted lock after a timeout.
+  const jammed =
+    am.brake > 0.35 && bm.brake > 0.35 && noseA > 0.55 && noseB > 0.55 && Math.abs(tangent) < 3.5;
   if (
-    approach > 5.2 &&
-    noseA > 0.68 &&
-    noseB > 0.68 &&
-    a.vt !== 'REAR_SPIN' &&
-    b.vt !== 'REAR_SPIN' &&
+    (frontal || jammed) &&
     !a.counter &&
     !b.counter &&
     !a.phase &&
@@ -195,19 +259,25 @@ function collision(w: World, a: GearState, b: GearState) {
   }
   const aStr = strength(a, va, noseA),
     bStr = strength(b, vb, noseB);
-  const attacker = aStr >= bStr ? a : b,
+  // A timed counter can use the other machine's incoming momentum even
+  // when a lightweight defender had little speed of its own.
+  const attacker =
+      a.counter > 0 && !b.counter ? a : b.counter > 0 && !a.counter ? b : aStr >= bStr ? a : b,
     defender = attacker === a ? b : a;
   const sign = attacker === a ? 1 : -1,
     ax = c.nx * sign,
     az = c.nz * sign;
-  const flank = attacker === a ? Math.abs(noseB) : Math.abs(noseA);
+  const nose = attacker === a ? noseB : noseA;
+  const flank = Math.abs(nose);
+  const punish = defender.phase === 'RECOVERY' || w.time < mechanics(defender).exposedUntil;
+  const power = attacker.gear.power * (1 - attacker.weaponDamage * 0.0015) * (punish ? 1.35 : 1);
   const spinning = attacker.vt === 'REAR_SPIN',
     spinDef = defender.vt === 'REAR_SPIN';
   const dash = attacker.vt === 'FRONT_DASH';
   const severity = Math.min(20, approach * (dash ? 1.28 : 1) * (attacker.counter > 0 ? 1.45 : 1));
   const sliding = Math.abs(tangent) > approach * 0.73 || approach < 3.8;
-  const force = (clamp(severity * 0.3, 0, 5.6) * attacker.gear.power) / defender.gear.mass;
-  let damage = clamp(0.4 + severity * 0.4, 0.5, 12) * attacker.gear.power;
+  const force = (clamp(severity * 0.3, 0, 5.6) * power) / defender.gear.mass;
+  let damage = clamp(0.4 + severity * 0.4, 0.5, 12) * power;
   if (spinning && flank < 0.67) damage *= 1.42;
   // A spinning hub catches a forward ram. Redirect the contact impulse
   // tangentially before testing for a scoop, so bracing can actually save a gear.
@@ -223,7 +293,8 @@ function collision(w: World, a: GearState, b: GearState) {
       const catchImpulse = Math.min(force, (j / defender.gear.mass) * (perfectGuard ? 0.5 : 0.19));
       defender.vx -= ax * catchImpulse;
       defender.vz -= az * catchImpulse;
-      attacker.damage = Math.min(100, attacker.damage + damage * (perfectGuard ? 0.7 : 0.35));
+      takeHit(attacker, damage * (perfectGuard ? 1 : 0.35), attacker === a ? noseA : noseB);
+      if (perfectGuard) mechanics(attacker).exposedUntil = w.time + 0.65;
       defender.spirit = Math.min(100, defender.spirit + (perfectGuard ? 7 : 3));
       attacker.stun = Math.max(attacker.stun, 0.14);
       if (attacker.damage >= 100) defeat(w, attacker, 'destruction');
@@ -261,10 +332,12 @@ function collision(w: World, a: GearState, b: GearState) {
     rimDistance(defender.x, defender.z) < 2.0
   )
     mechanics(defender).breachRisk = 0.3;
-  defender.damage = clamp(defender.damage + damage, 0, 100);
-  attacker.spirit = clamp(attacker.spirit + (sliding ? 1.2 : 4) + damage * 0.58, 0, 100);
-  defender.spirit = clamp(defender.spirit + (sliding ? 0.35 : 1.25) + damage * 0.37, 0, 100);
+  takeHit(defender, damage, nose);
+  attacker.weaponDamage = Math.min(100, attacker.weaponDamage + damage * 0.13);
+  attacker.spirit = clamp(attacker.spirit + (sliding ? 1.2 : 5) + damage * 0.72, 0, 100);
+  defender.spirit = clamp(defender.spirit + (sliding ? 0.35 : 2) + damage * 0.5, 0, 100);
   a.lastHit = b.lastHit = w.time;
+  if (!sliding) am.lastImpact = bm.lastImpact = w.time;
   am.hitUntil = bm.hitUntil = w.time + (sliding ? 0.3 : 0.23);
   if (!guarded && severity > 10) defender.stun = Math.max(defender.stun, 0.1 + severity * 0.009);
   w.events.emit(
@@ -278,9 +351,11 @@ function collision(w: World, a: GearState, b: GearState) {
       ? 'GEAR GRIND'
       : attacker.counter > 0
         ? 'COUNTER RAM'
-        : spinning
-          ? 'SIDE SHRED'
-          : 'DIRECT HIT',
+        : punish
+          ? 'PUNISH'
+          : spinning
+            ? 'SIDE SHRED'
+            : 'DIRECT HIT',
   );
   if (severity >= 13) slow(w, 0.16, 0.07);
   if (defender.damage >= 100) defeat(w, defender, 'destruction');
@@ -315,8 +390,8 @@ export function stepCombat(w: World, dt: number) {
     if (m.ram > 0) {
       m.ram -= dt;
       if (m.ram <= 0 && f.vt === 'FRONT_DASH' && !f.inverted && !f.phase && !f.stun) {
-        f.vx += Math.sin(f.yaw) * 2.8;
-        f.vz += Math.cos(f.yaw) * 2.8;
+        f.vx += Math.sin(f.yaw) * 3.7;
+        f.vz += Math.cos(f.yaw) * 3.7;
       }
     }
     updateSignature(w, f, dt);
@@ -326,4 +401,5 @@ export function stepCombat(w: World, dt: number) {
   for (const f of w.fighters) if (f.clash > 0) updateClash(w, f, dt);
   for (let i = 0; i < w.fighters.length; i++)
     for (let j = i + 1; j < w.fighters.length; j++) collision(w, w.fighters[i], w.fighters[j]);
+  for (const f of w.fighters) updateVoltage(f, mechanics(f).drive);
 }

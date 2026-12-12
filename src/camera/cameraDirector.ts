@@ -1,7 +1,9 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import type { GearState, World } from '../sim/types.ts';
 import type { SimEvent } from '../sim/events.ts';
-import { bankHeight, rimDistance } from '../sim/physics/bowlSdf.ts';
+import { rimDistance } from '../sim/physics/bowlSdf.ts';
+import { clearSightline } from './sightline.ts';
+import type { ZenithCue } from '../vfx/zenith.ts';
 import { fitSubjects } from './framing.ts';
 
 export type DirectionMode = 'FULL' | 'LITE' | 'TACTICAL';
@@ -57,6 +59,10 @@ export class CameraDirector {
   private orbit = 0;
   private detailSide = 1;
   private koAngle = 0;
+  private readonly cue: ZenithCue = { x: 0, y: 0, z: 0, u: 0 };
+  private readonly finishUntil = new Float64Array(4);
+  private pendingCut = false;
+  private lensImpulse = 0;
   private round = -1;
   private pair: GearState[] = [];
   private active: GearState[] = [];
@@ -67,8 +73,13 @@ export class CameraDirector {
   constructor(camera: PerspectiveCamera) {
     this.camera = camera;
   }
+  get zenith() {
+    return this.mode === 'FULL' && !this.reducedMotion && this.shot === 'ZENITH_FLOODLIGHT_KO'
+      ? this.cue
+      : null;
+  }
   get timeScale() {
-    return this.mode === 'FULL' && this.shot === 'ZENITH_FLOODLIGHT_KO' ? 0.25 : 1;
+    return this.zenith ? 0.25 : 1;
   }
 
   private take(shot: Shot, hold: number, actor = -1, target = -1, force = false) {
@@ -98,6 +109,9 @@ export class CameraDirector {
     this.clock = 0;
     this.earliestChase = this.macroAfter = 1.5;
     this.cut = true;
+    this.finishUntil.fill(0);
+    this.pendingCut = false;
+    this.lensImpulse = 0;
     this.impulse.set(0, 0, 0);
   }
   event(e: SimEvent) {
@@ -147,27 +161,57 @@ export class CameraDirector {
           this.hold = this.stage === 'RECOVERY' ? 0.38 : 0.95;
         }
         break;
+      case 'impact':
+        // Signature impacts carry the move name and damage. Contact impulses
+        // use standardized tags, even when they reach the same magnitude.
+        if (
+          e.target >= 0 &&
+          e.value >= 18 &&
+          e.text &&
+          e.text !== 'DIRECT HIT' &&
+          e.text !== 'SIDE SHRED'
+        ) {
+          this.finishUntil[e.target] = this.clock + 1.25;
+        }
+        break;
+      case 'clash-win':
+        if (e.text === 'SUPER CLASH') this.finishUntil[e.target] = this.clock + 1.25;
+        break;
       case 'super-clash':
+        this.finishUntil[e.actor] = this.finishUntil[e.target] = this.clock + 2.75;
         this.take('SUPER_CLASH_AERIAL', 1.72, e.actor, e.target);
         break;
       case 'rim':
       case 'save':
         this.take('RIM_CLAW_SAVE_CAM', 1.02, e.actor, e.target);
         break;
-      case 'ko':
-        if (this.mode === 'LITE') this.take('BROADCAST_ESTABLISH', 1.05, e.actor, e.target, true);
-        else this.take('ZENITH_FLOODLIGHT_KO', 1.05, e.actor, e.target, true);
+      case 'ko': {
+        let survivors = 0;
+        if (this.lastWorld)
+          for (const f of this.lastWorld.fighters) if (!f.ko && f.id !== e.actor) survivors++;
+        const decisive =
+          survivors <= 1 &&
+          this.finishUntil[e.actor] > this.clock &&
+          (e.text === 'ring-out' || e.text === 'destruction');
+        if (decisive && this.mode === 'FULL' && !this.reducedMotion)
+          this.take('ZENITH_FLOODLIGHT_KO', 1.05, e.actor, e.target, true);
+        else if (this.mode !== 'TACTICAL')
+          this.take('BROADCAST_ESTABLISH', 1.05, e.actor, e.target, true);
         break;
+      }
       case 'win':
         this.winner = e.actor;
         if (this.shot !== 'ZENITH_FLOODLIGHT_KO')
           this.take('VICTORY_HERO_SKID', 1.6, e.actor, -1, true);
         break;
     }
+    this.pendingCut = this.pendingCut || this.cut;
     if (['impact', 'counter', 'super-clash', 'clash-win', 'ko'].includes(e.type)) {
       // Kick away from the actual contact on the camera plane. A smooth, damped
       // return keeps minor taps readable without turning the lens into noise.
       const amplitude = clamp(e.value * 0.035, e.type === 'impact' ? 0.025 : 0.11, 0.28);
+      // Briefly tighten the lens on a heavy hit, then release with recoil.
+      if (e.value >= 12) this.lensImpulse = Math.min(2.2, e.value * 0.1);
       this.impulse
         .set(this.look.x - e.x, 0.46, this.look.z - e.z)
         .normalize()
@@ -180,10 +224,11 @@ export class CameraDirector {
     this.lastAspect = this.camera.aspect;
     if (!w.fighters.length) return;
     if (this.lastWorld !== w || this.round !== w.round) {
-      if (this.shot !== 'LAUNCH_TUNNEL') this.reset();
+      if (!this.pendingCut) this.reset();
       this.lastWorld = w;
       this.round = w.round;
     }
+    this.pendingCut = false;
     if (this.lastMode !== this.mode) {
       this.take('TACTICAL_FOLLOW', 0.65, 0, -1, true);
       this.lastMode = this.mode;
@@ -219,7 +264,18 @@ export class CameraDirector {
           z = rival.z - owner.z,
           d = Math.hypot(x, z) || 1;
         const closing = ((owner.vx - rival.vx) * x + (owner.vz - rival.vz) * z) / d;
-        if (d > 3.2 && closing > 3 && (d - 1.5) / closing < 1.25) {
+        const eta = (d - 1.5) / Math.max(0.01, closing);
+        const lateral = ((owner.vx - rival.vx) * z - (owner.vz - rival.vz) * x) / d;
+        const aligned = (x * Math.sin(owner.yaw) + z * Math.cos(owner.yaw)) / d;
+        if (
+          d > 3.2 &&
+          closing > 3 &&
+          eta > 0.24 &&
+          eta < 1.25 &&
+          Math.abs(lateral * eta) < 2.1 &&
+          aligned > 0.86 &&
+          !owner.inverted
+        ) {
           this.take('ANT_EYE_CHASE', 0.9, owner.id, rival.id);
           this.earliestChase = this.clock + 5;
         }
@@ -382,25 +438,31 @@ export class CameraDirector {
       }
       case 'ZENITH_FLOODLIGHT_KO': {
         const u = clamp01(this.age / 1.05);
+        const distance = Math.max(4, 3.1 / this.camera.aspect) + u * 0.44;
+        this.cue.x = a.x;
+        this.cue.y = Math.max(0, a.y);
+        this.cue.z = a.z;
+        this.cue.u = u;
         this.position.set(
-          a.x + Math.sin(this.koAngle) * (3.05 + u * 0.7),
-          Math.max(0.19, a.y * 0.29 + 0.13),
-          a.z + Math.cos(this.koAngle) * (3.05 + u * 0.7),
+          a.x + Math.sin(this.koAngle) * distance,
+          Math.max(0.25, a.y * 0.35 + 0.13),
+          a.z + Math.cos(this.koAngle) * distance,
         );
-        this.target.set(a.x, Math.max(0.65, a.y + 0.42) + Math.sin(Math.PI * u) * 1.25, a.z);
+        this.target.set(a.x, Math.max(0.65, a.y + 0.42) + Math.sin(Math.PI * u) * 0.44, a.z);
         lens = 60 - 9 * u;
         spring = 9;
         break;
       }
       case 'VICTORY_HERO_SKID': {
         const yaw = a.yaw + 0.74 - this.age * 0.13;
-        this.position.set(a.x + Math.sin(yaw) * 4.5, a.y + 1.35, a.z + Math.cos(yaw) * 4.5);
+        const distance = Math.max(4.5, 3.75 / this.camera.aspect);
+        this.position.set(a.x + Math.sin(yaw) * distance, a.y + 1.35, a.z + Math.cos(yaw) * distance);
         this.target.set(a.x, a.y + 0.47, a.z);
         lens = 42;
         break;
       }
     }
-    this.position.y = Math.max(this.position.y, bankHeight(this.position.x, this.position.z) + 0.13);
+    if (!wide) clearSightline(this.position, this.target, w);
     if (fit) fitSubjects(this.position, this.target, lens, this.camera.aspect, framed, 1.65);
     const weight = this.cut ? 1 : -Math.expm1(-spring * dt);
     this.cut = false;
@@ -411,12 +473,15 @@ export class CameraDirector {
     // Pull straight back just enough to keep the competitors in frame.
     if (fit) fitSubjects(this.base, this.look, this.lens, this.camera.aspect, framed, 1.12);
     this.camera.position.copy(this.base);
+    if (!wide) clearSightline(this.camera.position, this.look, w);
     if (!this.reducedMotion && this.mode !== 'TACTICAL')
       this.camera.position.addScaledVector(this.impulse, Math.sin(this.clock * 58));
     this.impulse.multiplyScalar(Math.exp(-10 * dt));
     this.camera.lookAt(this.look);
-    if (Math.abs(this.lens - this.camera.fov) > 0.01) {
-      this.camera.fov = this.lens;
+    const fov = this.lens - (this.reducedMotion || this.mode === 'TACTICAL' ? 0 : this.lensImpulse);
+    this.lensImpulse *= Math.exp(-13 * dt);
+    if (Math.abs(fov - this.camera.fov) > 0.01) {
+      this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
     this.camera.updateMatrixWorld();

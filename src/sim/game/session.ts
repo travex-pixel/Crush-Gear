@@ -1,3 +1,4 @@
+import { Career } from './career.ts';
 import { Highlight } from './highlight.ts';
 import { command, resetCombat, stepCombat } from '../combatResolver.ts';
 import { mechanics } from '../combat/state.ts';
@@ -10,6 +11,8 @@ export const DT = 1 / 60;
 type Screen = 'title' | 'garage' | 'launch' | 'fight' | 'pit' | 'results' | 'finish';
 
 export class Session {
+  readonly career = new Career();
+  quick = false;
   readonly replay = new Highlight();
   watch() {
     if ((this.screen === 'results' || this.screen === 'pit') && !this.paused) this.replay.start();
@@ -81,7 +84,9 @@ export class Session {
     f.wheel = s.wheel;
     resetCombat(this.world);
   }
-  start(mode: Mode) {
+  start(mode: Mode, quick = false) {
+    this.quick = quick && mode === 'singles';
+    this.career.reset(this.world);
     const s = this.settings;
     s.mode = mode;
     if (mode === 'tournament') {
@@ -225,6 +230,7 @@ export class Session {
     }
     if (last >= 0) this.wins[last]++;
     this.complete =
+      this.quick ||
       s.mode === 'royale' ||
       w.round === 4 ||
       (s.mode === 'team' ? w.round === 3 : this.wins[0] >= 2 || this.wins[1] >= 2);
@@ -247,6 +253,8 @@ export class Session {
               : !this.signatureCount
                 ? 'Fire Signature at full Spirit before wear builds up.'
                 : 'Watch for the flash. Tap Surge to turn their charge around.';
+    if (s.mode !== 'spectator')
+      this.career.endRound(w, this.winner, this.complete, this.ladder.champion);
     this.screen = 'finish';
     this.remaining = 1.85;
     if (w.scale >= 0.25) {

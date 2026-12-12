@@ -1,3 +1,4 @@
+import { takeHit } from '../combat/wear.ts';
 import type { World, GearState } from '../types.ts';
 import { bankHeight, bankNormal, rimDistance, blockSurface } from './bowlSdf.ts';
 import { approach, clamp, wrapYaw } from './math.ts';
@@ -94,7 +95,9 @@ export function drive(w: World, f: GearState, dt: number) {
   const spinMode = f.vt === 'REAR_SPIN';
   const fwdMode = f.vt === 'FRONT_DASH';
   const wheel = f.wheel === 'HIGH_SPEED_SPIKE' ? 1.21 : f.wheel === 'WIDE_GRIP' ? 0.92 : 1;
-  const grip = f.wheel === 'WIDE_GRIP' ? 1.38 : f.wheel === 'HIGH_SPEED_SPIKE' ? 0.86 : 1;
+  const grip =
+    (f.wheel === 'WIDE_GRIP' ? 1.38 : f.wheel === 'HIGH_SPEED_SPIKE' ? 0.86 : 1) *
+    (1 - f.wheelDamage * 0.0018);
   f.grip = grip;
   let aim = m.desiredYaw;
   if (f.timer < 0.95 && !f.phase && !tipped && f.snap <= 0) {
@@ -214,7 +217,7 @@ function obstacle(
   }
   const m = mechanics(f);
   if (closing < -2 && m.hazardUntil < w.time) {
-    f.damage = Math.min(100, f.damage + -closing * 0.24);
+    takeHit(f, -closing * 0.24, -nx * Math.sin(f.yaw) - nz * Math.cos(f.yaw));
     m.hazardUntil = w.time + 0.38;
     w.events.emit('impact', f.id, -1, x, z, -closing, 'BARRIER');
   }
