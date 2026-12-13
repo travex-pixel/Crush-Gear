@@ -33,6 +33,7 @@ export function installOpening(muted: boolean, restore: boolean) {
   const status = document.getElementById('musicStatus')!;
   const input = document.querySelector<HTMLInputElement>('#musicInput')!;
   const choose = document.querySelector<HTMLButtonElement>('#musicChoose')!;
+  const stop = document.querySelector<HTMLButtonElement>('#musicStop')!;
   const remove = document.querySelector<HTMLButtonElement>('#musicRemove')!;
   const track = panel.querySelector('a')!.pathname;
   let localURL = '';
@@ -43,9 +44,9 @@ export function installOpening(muted: boolean, restore: boolean) {
   audio.volume = 0.46;
 
   function refresh() {
-    const online = !panel.hidden && !audio.hasAttribute('src') && !muted && !document.hidden;
+    const online = active && !audio.hasAttribute('src') && !muted && !document.hidden;
     if (!online) player.replaceChildren();
-    else if (!player.firstChild) {
+    else if (!panel.hidden && !player.firstChild) {
       const frame = document.createElement('iframe');
       frame.title = 'Opening track on Spotify';
       frame.src = 'https://open.spotify.com/embed' + track;
@@ -53,23 +54,29 @@ export function installOpening(muted: boolean, restore: boolean) {
       frame.allow = 'encrypted-media; fullscreen; picture-in-picture';
       player.append(frame);
     }
+    stop.hidden = !player.firstChild;
     audio.hidden = muted || !audio.hasAttribute('src');
     remove.hidden = !localURL;
     if (muted) status.textContent = 'Turn sound on in Settings to hear the opening.';
     else if (!audio.hasAttribute('src'))
       status.textContent =
-        'Press play on Spotify, or choose an audio file to play on opening. It stays on this device.';
+        'Press play for home and lobby music. Choose an audio file to loop it on this device.';
     else if (audio.error) status.textContent = 'This browser could not play the file. Try an MP3.';
     else if (temporary)
       status.textContent = 'Storage unavailable. The song will play for this session only.';
-    else if (retry && audio.paused) status.textContent = 'Tap to start the opening.';
-    else status.textContent = localURL ? 'Your opening • Saved on this device' : 'Opening theme';
+    else if (retry && audio.paused) status.textContent = 'Tap to start menu music.';
+    else status.textContent = localURL ? 'Menu music • Saved on this device' : 'Menu theme';
   }
   function close() {
     panel.hidden = true;
     key.setAttribute('aria-expanded', 'false');
-    player.replaceChildren();
+    // Minimise on navigation. Recreating an iframe loses its playhead.
   }
+  stop.onclick = () => {
+    player.replaceChildren();
+    close();
+    key.focus();
+  };
   function canPlay() {
     return active && !muted && !document.hidden && audio.hasAttribute('src');
   }
@@ -175,6 +182,7 @@ export function installOpening(muted: boolean, restore: boolean) {
   document.addEventListener('visibilitychange', sync);
   window.addEventListener('pagehide', () => {
     close();
+    player.replaceChildren();
     if (!audio.paused) retry = true;
     audio.pause();
   });

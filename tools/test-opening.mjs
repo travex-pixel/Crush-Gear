@@ -54,6 +54,22 @@ try {
   await page.waitForFunction(() => document.querySelector('#musicPlayer iframe'));
   await page.waitForLoadState();
   assert.equal(await page.locator('#musicPlayer iframe').getAttribute('src'), spotify);
+  await page.frameLocator('#musicPlayer iframe').getByText('Spotify player stub').waitFor();
+  const original = page.frame({ url: spotify });
+  assert.ok(original);
+  // Enter selection while the panel is open. The Spotify player must survive
+  // menu changes without a new network request or a reset to the first bar.
+  await page.tap('#quickBattle');
+  await page.waitForFunction(() => document.body.dataset.page === 'garage');
+  assert.ok(await page.isVisible('#musicKey'));
+  assert.ok(await page.isHidden('#musicPanel'));
+  assert.equal(page.frame({ url: spotify }), original);
+  await page.tap('#musicKey');
+  assert.equal(requests, 1);
+  assert.ok(await page.isVisible('#musicStop'));
+  await page.tap('#musicStop');
+  assert.equal(await page.locator('#musicPlayer iframe').count(), 0);
+  await page.tap('#musicKey');
   await page.setInputFiles('#musicInput', { name: 'signal.wav', mimeType: 'audio/wav', buffer: wave });
   await playing();
   await page.waitForFunction(() => !musicRemove.disabled && !musicRemove.hidden);
@@ -73,8 +89,17 @@ try {
   await page.tap('#utility .close');
   console.log('Local reload, first gesture and master mute passed.');
   await page.setViewportSize({ width: 844, height: 390 });
+  const time = await page.evaluate(() => openingTrack.currentTime);
   await page.tap('#quickBattle');
+  await page.waitForFunction(() => document.body.dataset.page === 'garage');
+  assert.ok(
+    await page.evaluate(
+      (start) => !openingTrack.paused && openingTrack.loop && openingTrack.currentTime > start,
+      time,
+    ),
+  );
   await page.tap('[data-do="enter"]');
+  await page.waitForSelector('#musicKey', { state: 'hidden' });
   await page.waitForFunction(() => openingTrack.paused && openingTrack.currentTime === 0);
   console.log('Opening stopped on match entry.');
   await page.reload();

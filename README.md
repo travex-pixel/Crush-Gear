@@ -6,7 +6,7 @@
 
 Extract the ZIP and open **Crush-Gear-Smart-Pilot.html** in a WebGL2 browser. This branch has its own build. The public Pages site has a different version.
 
-**Opening music** · Tap the music note on the title screen for the Spotify player or **Choose audio** to remember a local song for future openings. The browser may need a tap to play it. [Opening music setup](AUDIO.md#opening-music)
+**Menu music** · Tap the music note on Home or in the lobby to play the Spotify track. Minimise the player to keep browsing, or use **Stop Spotify**. **Choose audio** saves a looping song on your device. Music stops at the match intro. [Opening music setup](AUDIO.md#opening-music)
 
 ![Eagle, Phoenix and Gaiki in the workshop](review/smart/trio.jpg)
 

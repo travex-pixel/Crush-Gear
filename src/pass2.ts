@@ -87,6 +87,7 @@ const actions: Actions = {
   assist: true,
   guidance: true,
   practice() {
+    opening.menu(false);
     this.stopDemo();
     this.guidance = true;
     unpause();
@@ -119,6 +120,7 @@ const actions: Actions = {
     audio.select(kind);
   },
   demo() {
+    opening.menu(false);
     audio.select('preview');
     demo = new Session(30);
     demo.configure({
@@ -153,6 +155,7 @@ const actions: Actions = {
     audio.stop();
   },
   start(mode, quick = false, skip = false, showdown = false) {
+    opening.menu(false);
     this.stopDemo();
     audio.spectator(mode === 'spectator');
     audio.select('confirm');

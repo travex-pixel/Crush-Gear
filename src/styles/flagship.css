@@ -1457,7 +1457,41 @@ body.low-flash #launchBay * {
   flex: 1;
 }
 
-/* The opening player belongs to the title scene only. */
+/* Keep one player mounted across the home and pre-match screens. */
+#musicDock {
+  display: none;
+  background: none;
+  z-index: 4;
+}
+body:is([data-page='title'], [data-page='garage'], [data-page='ladder']) #musicDock {
+  display: block;
+}
+#musicDock .tools {
+  position: absolute;
+  right: calc(var(--right) + var(--edge));
+  top: calc(var(--top) + var(--pad));
+}
+body[data-page='title'] #musicDock .tools {
+  /* Leave two 46px buttons and their 8px gaps for Help and Settings. */
+  right: calc(var(--right) + var(--edge) + 108px);
+}
+@media (max-aspect-ratio: 10/11) {
+  #musicDock .tools {
+    top: calc(var(--top) + 12px);
+  }
+  .show-head {
+    right: calc(var(--right) + var(--edge) + 56px);
+  }
+  .show-head div {
+    padding-right: 0;
+  }
+  .show-head h2 {
+    font-size: min(7.3vw, 38px);
+  }
+}
+#musicDock:has(iframe) #musicKey {
+  color: var(--ice);
+}
 #home .front-top {
   z-index: 2;
 }
