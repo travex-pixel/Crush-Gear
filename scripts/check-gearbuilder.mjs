@@ -1,0 +1,73 @@
+// Opt-in integration test. No downloads, network listener or output assets.
+import assert from 'node:assert/strict';
+import { localGearBuilder } from './local-gearbuilder.mjs';
+const plugin = localGearBuilder(process.env.GEARBUILDER_ROOT);
+assert(plugin, 'Set GEARBUILDER_ROOT to your local GearBuilder checkout.');
+let serve;
+plugin.configureServer({
+  config: { server: { host: '127.0.0.1' } },
+  middlewares: {
+    use(path, handler) {
+      assert.equal(path, '/__gearbuilder');
+      serve = handler;
+    },
+  },
+});
+globalThis.fetch = async (url, site = 'same-origin') =>
+  new Promise((resolve) => {
+    const req = {
+      method: 'GET',
+      url: url.replace(/^\/__gearbuilder/, ''),
+      socket: { remoteAddress: '127.0.0.1' },
+      headers: { 'sec-fetch-site': site },
+    };
+    serve(req, {
+      setHeader() {},
+      end(data) {
+        resolve(new Response(data, { status: this.statusCode ?? 200 }));
+      },
+    });
+  });
+assert.equal((await fetch('/__gearbuilder/catalog', 'cross-site')).status, 404);
+assert.equal((await fetch('/__gearbuilder/disc/SLPS_034.53')).status, 404);
+const catalog = await (await fetch('/__gearbuilder/catalog')).json();
+const { loadStock } = await import('../src/render/localBuilder.ts');
+let count = 0;
+for (const [id, kit] of Object.entries(catalog)) {
+  for (const trident of [true, false])
+    for (const tyre of Object.keys(kit.wheels)) {
+      const model = await loadStock(id, tyre, trident);
+      model.root.updateMatrixWorld();
+      assert.equal(model.wheels.nodes.length, 4);
+      for (const wheel of model.wheels.nodes) {
+        wheel.geometry.computeBoundingBox();
+        const radius = wheel.geometry.boundingBox.max.y;
+        assert(Math.abs(wheel.matrixWorld.elements[13] - radius * Math.abs(model.root.scale.y)) < 1e-5);
+        assert(wheel.geometry.index.count > 0);
+      }
+      const front = model.weapon.nodes[1];
+      const positions = new Set();
+      for (let i = 0; i < 120; i++) {
+        model.update(
+          1 / 60,
+          0.75,
+          [i * 0.25, i * 0.26, i * 0.27, i * 0.28],
+          0,
+          i < 60 ? 0 : 0.5 * (1 - Math.cos(i * 0.1)),
+          Math.floor(i / 30),
+        );
+        model.root.updateMatrixWorld();
+        model.root.traverse((n) => assert(n.matrixWorld.elements.every(Number.isFinite)));
+        if (i < 60) positions.add(trident ? front.position.z : front.rotation.x);
+      }
+      assert(positions.size > 3, 'Expected moving weapon');
+      model.dispose();
+      count++;
+    }
+}
+assert.equal(count, 12);
+console.log(
+  'Verified',
+  count,
+  'builds, 120 poses each, four paint settings, moving weapons and grounded axles.',
+);

@@ -32,6 +32,22 @@ const PI = Math.PI,
 const enamel = (c: number): Coat => [c, 0.33, 0.26];
 
 function palettes(gear: Gear): Paint {
+  if (gear.id === 'phoenix')
+    return {
+      main: enamel(0x1844c4),
+      light: enamel(0x2583e4),
+      trim: ivory,
+      optic: [0xff1748, 0.2, 0.39, 0.22],
+      pin: gold,
+    };
+  if (gear.id === 'gaiki')
+    return {
+      main: enamel(0x302041),
+      light: enamel(0x503860),
+      trim: [0xe6ac42, 0.28, 0.51],
+      optic: [0xff1236, 0.21, 0.4, 0.19],
+      pin: gold,
+    };
   const isEagle = gear.id === 'eagle';
   const c = new Color(gear.color);
   const highlight = c.clone().lerp(new Color(0xf6f0d8), 0.18).getHex();
@@ -88,7 +104,7 @@ function underframe(c: Casting, p: Paint, axles: Mount[]) {
 
 // Positive X is the outward face of the exemplar. All four wheels share this
 // geometry. The left-side instances use a half turn around Y.
-function wheelKit(c: Casting, p: Paint, white: boolean, armoured: boolean) {
+function wheelKit(c: Casting, p: Paint, white: boolean, armoured: boolean, id: string) {
   const r = 0.315,
     half = 0.148;
   const tube = (m: Coat, x0: number, x1: number, r0: number, r1 = r0, sides = 24) =>
@@ -123,6 +139,24 @@ function wheelKit(c: Casting, p: Paint, white: boolean, armoured: boolean) {
   }
   tube(gold, half + 0.028, half + 0.074, 0.076, 0.067, 8);
   tube(p.main, half + 0.074, half + 0.089, 0.05, 0.04, 6);
+  if (id === 'phoenix') {
+    // Twin crowns of staggered rotating teeth outside the white drums.
+    tube(gold, 0.193, 0.284, 0.164, 0.133, 10);
+    tube(recess, 0.284, 0.29, 0.106, 0.093, 10);
+    for (let i = 0; i < 6; i++) {
+      const y = Math.sin((i * PI) / 3),
+        z = Math.cos((i * PI) / 3);
+      c.rod(gold, [0.213, 0.126 * y, 0.126 * z], [0.432, 0.162 * y, 0.162 * z], 0.061, 0.004, 5);
+    }
+  } else if (id === 'gaiki') {
+    for (let i = 0; i < 8; i++) {
+      const y = Math.sin((i * PI) / 4),
+        z = Math.cos((i * PI) / 4);
+      c.rod(titanium, [0.153, 0.205 * y, 0.205 * z], [0.302, 0.125 * y, 0.125 * z], 0.084, 0.049, 5);
+    }
+    tube(recess, 0.224, 0.301, 0.169, 0.127, 8);
+    tube(graphite, 0.301, 0.311, 0.121, 0.106, 8);
+  }
   // Stud tips retract beneath the tread unless the high-speed spiked tire is fitted.
   const stud: Coat = [0xacb7bd, 0.38, 0.75, -1];
   for (let i = 0; i < 12; i++) {
@@ -321,6 +355,100 @@ function raptor(c: Casting, p: Paint, id: string) {
   }
 }
 
+// Independent premium castings for the public kit. Layered colour breaks
+// preserve the eyes, forehead ridge and blade on small screens.
+function phoenixCrest(c: Casting, p: Paint) {
+  c.shell(ivory, [
+    [-0.39, 0, 0.035, 0.82, 1.14],
+    [-0.04, 0, 0.169, 0.86, 1.118],
+    [0.29, 0, 0.18, 0.806, 1.012],
+    [0.74, 0, 0.053, 0.58, 0.732],
+    [1.17, 0, 0.012, 0.318, 0.427],
+  ]);
+  c.paired(steel, [
+    [-0.83, 0.196, 0.01, 1.12, 1.208],
+    [-0.346, 0.12, 0.09, 0.88, 1.129],
+    [0.152, 0.117, 0.063, 0.905, 1.046],
+    [0.42, 0.017, 0.013, 0.799, 0.88],
+  ]);
+  c.paired(ivory, [
+    [-0.3, 0.268, 0.032, 0.83, 0.91],
+    [0.025, 0.313, 0.123, 0.701, 0.963],
+    [0.378, 0.258, 0.112, 0.592, 0.853],
+    [0.675, 0.168, 0.049, 0.505, 0.674],
+  ]);
+  c.paired(p.optic, [
+    [-0.187, 0.344, 0.025, 0.85, 0.934],
+    [0.086, 0.409, 0.051, 0.78, 0.907],
+    [0.48, 0.28, 0.022, 0.693, 0.732],
+  ]);
+  c.paired(gold, [
+    [-0.902, 0.729, 0.016, 0.757, 0.841],
+    [-0.492, 0.572, 0.057, 0.723, 0.846],
+    [-0.239, 0.512, 0.027, 0.659, 0.777],
+    [0.369, 0.357, 0.036, 0.572, 0.678],
+  ]);
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 3; i++)
+      c.box(
+        recess,
+        [sign * (0.418 - 0.028 * i), 0.702 - 0.021 * i, 0.145 + 0.093 * i],
+        [0.032, 0.107, 0.053],
+        [-0.32, sign * 0.27, sign * 0.32],
+      );
+    c.jewel(green, [sign * 0.403, 0.45, 0.925], [0.061, 0.079, 0.117]);
+  }
+  c.jewel(gold, [0, 0.799, 0.651], [0.083, 0.051, 0.147]);
+}
+
+function dragonCrest(c: Casting, p: Paint) {
+  c.shell(graphite, [
+    [-0.514, 0, 0.269, 0.631, 0.869],
+    [0.012, 0, 0.394, 0.771, 1.067],
+    [0.531, 0, 0.315, 0.552, 0.872],
+    [1.068, 0, 0.047, 0.307, 0.494],
+  ]);
+  c.paired(gold, [
+    [-0.45, 0.122, 0.027, 0.91, 0.934],
+    [0.01, 0.166, 0.067, 0.926, 1.035],
+    [0.408, 0.187, 0.056, 0.754, 0.921],
+    [0.94, 0.094, 0.011, 0.44, 0.582],
+  ]);
+  c.paired(
+    [0xf84916, 0.29, 0.42, 0.09],
+    [
+      [-0.68, 0.174, 0.018, 1.218, 1.283],
+      [-0.316, 0.143, 0.089, 0.862, 1.186],
+      [0.083, 0.111, 0.065, 0.923, 1.017],
+    ],
+  );
+  c.paired(p.trim, [
+    [-1.28, 0.788, 0.081, 0.488, 0.87],
+    [-1.109, 0.73, 0.176, 0.482, 0.912],
+    [-0.522, 0.642, 0.189, 0.504, 0.782],
+    [-0.178, 0.518, 0.148, 0.572, 0.772],
+  ]);
+  c.paired(graphite, [
+    [-1.292, 0.812, 0.069, 0.643, 0.827],
+    [-1.014, 0.783, 0.109, 0.642, 0.804],
+    [-0.491, 0.731, 0.065, 0.654, 0.714],
+  ]);
+  for (const side of [-1, 1]) {
+    const x = side * 0.73;
+    c.rod(gold, [x, 0.727, -1.11], [x, 0.755, -1.316], 0.175, 0.154, 8);
+    c.rod(recess, [x, 0.755, -1.318], [x, 0.78, -1.332], 0.131, 0.128, 8);
+    c.jewel(p.optic, [x, 0.763, -1.349], [0.155, 0.143, 0.098]);
+    for (let i = 0; i < 4; i++) {
+      c.box(
+        graphite,
+        [side * 0.829, 0.67, -0.45 - 0.112 * i],
+        [0.137, 0.18, 0.043],
+        [0.23, side * 0.34, -side * 0.11],
+      );
+    }
+  }
+}
+
 function bull(c: Casting, p: Paint, bullet: boolean) {
   c.shell(recess, [
     [-1.11, 0, 0.45, 0.32, 0.5],
@@ -506,7 +634,7 @@ function racing(c: Casting, p: Paint, id: string) {
 }
 
 function guardian(c: Casting, p: Paint, id: string) {
-  const kabuto = id === 'gaiki' || id === 'gougetsu' || id === 'jiraiya';
+  const kabuto = id === 'gougetsu' || id === 'jiraiya';
   c.shell(recess, [
     [-0.96, 0, 0.365, 0.29, 0.545],
     [-0.55, 0, 0.58, 0.313, 0.694],
@@ -710,6 +838,20 @@ function makeFront(c: Casting, p: Paint, kind: string) {
       drill(c, p);
       break;
     case 'DRAGON_WEDGE_ROLLERS':
+      c.shell(gold, [
+        [-0.112, 0, 0.192, 0.062, 0.205],
+        [0.178, 0, 0.344, 0.031, 0.222],
+        [0.479, 0, 0.21, -0.065, 0.087],
+        [0.799, 0, 0.018, -0.14, -0.091],
+      ]);
+      c.shell(
+        [0xee371c, 0.29, 0.44, 0.09],
+        [
+          [0.096, 0, 0.072, 0.176, 0.245],
+          [0.273, 0, 0.097, 0.116, 0.198],
+          [0.691, 0, 0.018, -0.058, -0.017],
+        ],
+      );
       c.shell(p.main, [
         [-0.22, 0, 0.37, -0.115, 0.208],
         [0.073, 0, 0.52, -0.136, 0.214],
@@ -845,6 +987,8 @@ export function castKit(gear: Gear): Kit {
   else if (gear.id === 'spartan' || gear.id === 'phalanx') centurion(body, p, gear.id === 'phalanx');
   else if (['mirage', 'phantom', 'mach', 'fenrer'].includes(gear.id)) racing(body, p, gear.id);
   else guardian(body, p, gear.id);
+  if (gear.id === 'phoenix') phoenixCrest(body, p);
+  if (gear.id === 'gaiki') dragonCrest(body, p);
   // Exposed aft slide-way, latch stops and two hard mounting contacts.
   body.box(recess, [0, 0.709, -0.785], [0.44, 0.118, 0.978]);
   for (const s of [-1, 1]) {
@@ -854,7 +998,7 @@ export function castKit(gear: Gear): Kit {
   }
   rearWeapon(body, p, gear.rear);
   batteryKit(cell, p, gear);
-  wheelKit(wheel, p, wing, heavy);
+  wheelKit(wheel, p, wing, heavy, gear.id);
   makeFront(front, p, gear.weapon);
   return { body, front, cell, wheel, axles, frontPivot: [0, 0.31, 0.88] };
 }

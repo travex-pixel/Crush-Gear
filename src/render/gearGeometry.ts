@@ -15,6 +15,7 @@ export const rubber: Coat = [0x272b30, 0.82, 0.04];
 const up = new THREE.Vector3(0, 1, 0);
 
 export interface MotorUniforms {
+  paint: { value: number };
   motorAngle: { value: number };
   damage: { value: number };
   spirit: { value: number };
@@ -26,6 +27,7 @@ export function kitMaterial(uniforms: MotorUniforms) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
+      kitPaint: uniforms.paint,
       kitMotor: uniforms.motorAngle,
       kitDamage: uniforms.damage,
       kitPulse: uniforms.spirit,
@@ -50,11 +52,15 @@ export function kitMaterial(uniforms: MotorUniforms) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vFinish; uniform float kitDamage, kitPulse, kitFade;',
+        '#include <common>\nvarying vec3 vFinish; uniform float kitPaint, kitDamage, kitPulse, kitFade;',
       )
       .replace(
         '#include <color_fragment>',
-        '#include <color_fragment>\nif(kitFade>0.01 && mod(floor(gl_FragCoord.x)+2.0*floor(gl_FragCoord.y),4.0)<kitFade*3.0)discard; diffuseColor.rgb *= 1.0-.33*kitDamage; if(kitPulse>0.0 && vFinish.y>0.24 && vFinish.y<0.4){diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.013,.108,.69),kitPulse*.84);}',
+        '#include <color_fragment>\nif(kitFade>0.01 && mod(floor(gl_FragCoord.x)+2.0*floor(gl_FragCoord.y),4.0)<kitFade*3.0)discard; ' +
+          'if(kitPaint>0.5 && vFinish.y>0.247 && vFinish.y<0.36){' +
+          'vec3 lacquer=kitPaint<1.5?vec3(.88,.035,.114):kitPaint<2.5?vec3(.018,.69,.56):vec3(.47,.12,.94);' +
+          'float shade=dot(diffuseColor.rgb,vec3(.45,.8,.55)); diffuseColor.rgb= lacquer*(.34+shade)+vec3(max(0.,shade-.65)*.2);}' +
+          'diffuseColor.rgb *= 1.0-.33*kitDamage; if(kitPulse>0.0 && vFinish.y>0.24 && vFinish.y<0.4){diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.013,.108,.69),kitPulse*.84);}',
       )
       .replace(
         '#include <roughnessmap_fragment>',

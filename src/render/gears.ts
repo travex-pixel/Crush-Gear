@@ -1,9 +1,10 @@
 // Render adapter. The simulation owns all positions, commands, collisions and
 // timers. Cosmetic springs, axle phase and the VT carriage live exclusively here.
 import * as THREE from 'three';
-import type { Gear, GearState, VT } from '../sim/types.ts';
+import type { Gear, GearState, VT, Wheel } from '../sim/types.ts';
 import { bankHeight, bankNormal, rimDistance } from '../sim/physics/bowlSdf.ts';
 import { kitMaterial, type MotorUniforms } from './gearGeometry.ts';
+import type { LocalRig } from './localBuilder.ts';
 import { castKit, type Mount } from './gearKits.ts';
 
 type Template = {
@@ -45,8 +46,15 @@ const slidePosition = (vt: VT) => (vt === 'FRONT_DASH' ? 0.22 : vt === 'REAR_SPI
 const TAU = 2 * Math.PI;
 
 export class GearModel {
+  // Workshop settings are per instance, never written to shared geometry.
+  paint = 0;
+  explode = 0;
+  private local?: LocalRig;
+  private requestedTyre?: Wheel;
+  private chassis: THREE.Mesh;
   readonly root = new THREE.Group();
   private readonly unis: MotorUniforms = {
+    paint: { value: 0 },
     motorAngle: { value: 0 },
     damage: { value: 0 },
     spirit: { value: 0 },
@@ -91,7 +99,7 @@ export class GearModel {
     this.gear = gear;
     this.template = acquire(gear);
     const t = this.template;
-    const chassis = new THREE.Mesh(t.body, this.material);
+    const chassis = (this.chassis = new THREE.Mesh(t.body, this.material));
     this.front = new THREE.Mesh(t.front, this.material);
     this.front.position.fromArray(t.frontAt);
     this.battery = new THREE.Mesh(t.cell, this.material);
@@ -114,13 +122,33 @@ export class GearModel {
     this.positionWheels(0, 0, 0, 0, 1);
   }
 
+  private async loadLocal(id: 'phoenix' | 'gaiki', wheel: Wheel) {
+    if (!import.meta.env.DEV) return;
+    this.requestedTyre = wheel;
+    try {
+      const { loadStock } = await import('./localBuilder.ts');
+      const rig = await loadStock(id, wheel, this.gear.weapon === 'BEAK_TRIDENT');
+      if (this.disposed || this.requestedTyre !== wheel) {
+        rig.dispose();
+        return;
+      }
+      this.local?.dispose();
+      this.local = rig;
+      this.carrier.add(rig.root);
+      this.chassis.visible = this.front.visible = this.wheels.visible = this.battery.visible = false;
+      this.root.userData.localModel = id;
+    } catch (error) {
+      console.warn('Local GearBuilder model unavailable. Keeping the current kit.', error);
+    }
+  }
+
   private positionWheels(dt: number, forward: number, angular: number, free: number, width: number) {
     const node = this.wheelTransform;
     for (let i = 0; i < 4; i++) {
       const a = this.template.mounts[i],
         side = Math.sign(a.x);
       this.wheelAngles[i] = (this.wheelAngles[i] + dt * (free + (forward - angular * a.x) / a.r)) % TAU;
-      node.position.set(a.x, a.y, a.z);
+      node.position.set(a.x + side * this.explode * 0.49, a.y, a.z);
       node.rotation.set(side * this.wheelAngles[i], side === 1 ? 0 : Math.PI, 0, 'YXZ');
       node.scale.set(width, 1, 1);
       node.updateMatrix();
@@ -167,6 +195,14 @@ export class GearModel {
       this.previousVT = null;
       this.previousFighter = f;
     }
+    if (
+      import.meta.env.DEV &&
+      import.meta.env.LOCAL_GEARBUILDER &&
+      this.requestedTyre !== f.wheel &&
+      (this.gear.id === 'phoenix' || this.gear.id === 'gaiki')
+    )
+      void this.loadLocal(this.gear.id, f.wheel);
+    this.unis.paint.value = this.paint;
     this.unis.studs.value = f.wheel === 'HIGH_SPEED_SPIKE' ? 1 : 0;
     this.unis.stance.value = f.vt === 'REAR_SPIN' ? 1 : f.vt === 'FRONT_DASH' ? -1 : 0;
     const d = clamp(dt, 0, 0.09),
@@ -203,7 +239,8 @@ export class GearModel {
     this.slide =
       this.slideFrom + (this.slideTo - this.slideFrom) * (1 + 2.70158 * u * u * u + 1.70158 * u * u);
     this.battery.position.z = -0.76 + this.slide;
-    this.battery.position.y = 0.815 + this.slide * 0.18 + Math.sin(this.slideTime * Math.PI) * 0.031;
+    this.battery.position.y =
+      0.815 + this.explode * 0.61 + this.slide * 0.18 + Math.sin(this.slideTime * Math.PI) * 0.031;
 
     const exiting = f.rim > 0 || f.ko === 'ring-out';
     const flipped = f.inverted > 0 || f.ko === 'flip-out';
@@ -255,19 +292,29 @@ export class GearModel {
     const cocked = f.telegraph > 0.01 || f.phase === 'WINDUP';
     const travel = cocked ? -0.114 : peak ? 0.122 : f.snap > 0 ? 0.06 : 0;
     this.front.position.z +=
-      (this.template.frontAt[2] + travel - this.shock - this.front.position.z) * suspension;
+      (this.template.frontAt[2] + this.explode * 0.55 + travel - this.shock - this.front.position.z) *
+      suspension;
     this.front.rotation.x +=
       ((cocked ? -0.088 : peak ? 0.061 : 0) - this.front.rotation.x) * suspension;
     const free =
       (flipped || !grounded || (f.timer === 0 && rpm > 0) ? 23 * rpm : 0) +
       (f.clash > 0 ? 12 * rpm : 0);
     this.positionWheels(d, speed, turn, free, width);
+    this.local?.update(
+      d,
+      f.ko ? 0 : rpm,
+      this.wheelAngles,
+      this.front.position.z - this.template.frontAt[2] - this.explode * 0.55,
+      this.explode,
+      this.paint,
+    );
     this.initialized = true;
   }
 
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.local?.dispose();
     this.root.removeFromParent();
     this.wheels.dispose();
     this.material.dispose();
