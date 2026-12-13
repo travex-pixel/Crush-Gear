@@ -1,3 +1,5 @@
+> **Newer review** · [Garuda Phoenix vs Gaiki, recordings, measurements and QA instructions](ANIME_REFERENCE_ANALYSIS.md)
+
 # Gear Fight Circuit · Flagship review
 
 Work is isolated on `studio/flagship`. The gameplay commit is `3360860` against `f15ac20`. The Classic callout fix is in `1c02eb2`. The final application and Pages build are in `367731a`. No merge or deployment. The earlier [architecture audit](ARCHITECTURE_AUDIT.md) covers the transition to Vite and headless combat. The initial Pass 2 report is available via `git show f15ac20:HANDOFF_PASS2.md`.
