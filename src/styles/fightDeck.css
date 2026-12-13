@@ -990,9 +990,6 @@
 #board #eventTicker[data-cue='dash'] {
   --fill: #ff9c26;
 }
-#board #eventTicker[data-cue='signature'] {
-  --fill: var(--gold);
-}
 #board #eventTicker[data-cue='spin'] {
   --fill: var(--ice);
 }
@@ -1058,5 +1055,62 @@
 @media (orientation: portrait) and (min-width: 641px) {
   #board .fight-readings {
     margin-top: 88px;
+  }
+}
+
+/* Keep the duel invitation on the existing ticker and thumb control.
+   A split team stripe is the quiet standby signal before a rival commits. */
+#board #tactics button[data-duel='primed']::before {
+  animation: none;
+  background: linear-gradient(110deg, #015784 28%, #0a1931 49%, #7f1735 71%);
+}
+#board #tactics button[data-duel='primed']::after {
+  content: '';
+  position: absolute;
+  inset: auto 13% 3px;
+  height: 3px;
+  background: linear-gradient(110deg, var(--ice) 46%, white 47% 53%, var(--speed) 54%);
+}
+#board #eventTicker[data-cue='signature'] {
+  --fill: var(--gold);
+  color: var(--gold);
+  background: linear-gradient(110deg, #532c0b, #15121b 44% 90%, #924a0e);
+  border-top: 2px solid var(--gold);
+}
+#board #tactics button[data-duel='answer'] {
+  --glint: #fffcdf;
+  --edge: #ffbd30;
+  color: #271407;
+}
+#board #tactics button[data-duel='answer']::before {
+  animation: none;
+  background: linear-gradient(156deg, #fff8c1, #ffcf41 58%, #ff8c1f);
+}
+#board #tactics button[data-duel='answer'] b {
+  text-shadow: none;
+}
+#board #tactics button[data-duel='answer'] svg {
+  fill: #88340e;
+  stroke: #fff7c5;
+}
+#board #tactics button[data-duel='answer'] small {
+  color: #271407;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still):not(.low-flash) #board #tactics button[data-duel='answer'] i {
+    animation: duel-call 0.27s ease-out;
+  }
+  @keyframes duel-call {
+    from {
+      transform: scale(0.7) rotate(-35deg);
+    }
+    58% {
+      transform: scale(1.16);
+    }
+    to {
+      transform: none;
+    }
   }
 }

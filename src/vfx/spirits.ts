@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { GearState, World } from '../sim/types.ts';
+import { ECHO_SECONDS } from '../sim/combat/state.ts';
 import { cue, signatureProgress, showdownProgress } from '../sim/combat/choreography.ts';
 import { spiritForms as forms, type Facets } from './spiritShapes.ts';
 
@@ -198,7 +199,12 @@ export class Spirits {
     this.reset();
     const u = this.veil.material.uniforms;
     let strength = 0;
+    // A signature always takes the stage, even if an earlier contact is
+    // still ringing. Replays reconstruct the shorter echo from pose alone.
+    let reserved = false;
+    for (const f of w.fighters) if (f.phase || f.clash > 0) reserved = true;
     for (const f of w.fighters) {
+      if (!reserved && f.echo > 0 && !f.ko && !f.inverted) this.echo(f, w.fighters[f.target], reduced);
       if (!f.phase || f.ko || !cue(f)) continue;
       const showdown = showdownProgress(f);
       const dual = showdown >= 0;
@@ -235,6 +241,145 @@ export class Spirits {
       }
       this.prepared = true;
     } else if (this.veil.visible) this.veil.geometry.setDrawRange(0, 6);
+  }
+  private firebird(y: number, z: number, pitch: number, flap: number, scale: number) {
+    if (scale < 0.001) return;
+    const joint = this.joint;
+    joint.position.set(0, y, z);
+    joint.rotation.set(pitch, 0, 0);
+    joint.scale.setScalar(scale);
+    joint.updateMatrix();
+    const perch = this.birdPose.multiplyMatrices(this.base.matrix, joint.matrix);
+    this.solid.draw(perch, forms.firebird, 0, 0, 0, 0, 0, 0, 1);
+    for (const s of sides)
+      this.solid.draw(perch, forms.flight, 0.139 * s, 0.128, 0, 0, 0, flap * s, s, 1, 1);
+  }
+
+  // Stretch each plate to overlap its neighbours on tight curves.
+  private segment(
+    x: number,
+    y: number,
+    z: number,
+    px: number,
+    py: number,
+    pz: number,
+    size: number,
+    fire: number,
+    halo: number,
+  ) {
+    const dx = px - x,
+      dy = py - y,
+      dz = pz - z;
+    const pitch = -Math.atan2(dy, Math.hypot(dx, dz)),
+      yaw = Math.atan2(dx, dz);
+    const length = 3.54 * Math.hypot(dx, dy, dz);
+    const mx = (x + px) * 0.5,
+      my = (y + py) * 0.5,
+      mz = (z + pz) * 0.5;
+    this.solid.draw(
+      this.base.matrix,
+      forms.plate,
+      mx,
+      my,
+      mz,
+      pitch,
+      yaw,
+      0,
+      size,
+      size,
+      length,
+      1,
+      fire,
+    );
+    if (halo > 0)
+      this.glow.draw(
+        this.base.matrix,
+        forms.plate,
+        mx,
+        my,
+        mz,
+        pitch,
+        yaw,
+        0,
+        size * 1.31,
+        size * 1.31,
+        length,
+        halo,
+      );
+  }
+
+  // A single wingbeat or a half-coil follows an earned exchange. Aim down
+  // the line of contact so a spinning chassis can't whip the trail around.
+  // Keep the big blade, seal, night mask and beam exclusive to signatures.
+  private echo(f: GearState, rival: GearState | undefined, reduced: boolean) {
+    const t = 1 - f.echo / ECHO_SECONDS;
+    const pulse = ease(t, 0, reduced ? 0.35 : 0.18) * (1 - ease(t, 0.55, 1));
+    if (pulse < 0.005) return;
+    this.base.position.set(f.x, f.y, f.z);
+    this.base.rotation.y = rival && rival !== f ? Math.atan2(rival.x - f.x, rival.z - f.z) : f.yaw;
+    this.base.updateMatrix();
+    const pose = this.base.matrix;
+    const u = reduced ? 0.48 : t;
+    if (f.gear.id === 'phoenix') {
+      const flap = 0.25 * Math.cos(TAU * u);
+      const span = 0.49 * pulse;
+      for (const side of sides) {
+        this.glow.draw(
+          pose,
+          forms.aura,
+          0.5 * side,
+          0.64,
+          -0.28,
+          0,
+          0.62 * side,
+          (0.2 + flap) * side,
+          span * side,
+          span,
+          span * 1.32,
+          (reduced ? 0.15 : 0.38) * pulse,
+        );
+      }
+      this.firebird(1.12 + u * 0.96, -1.46 + u * 2.28, -0.32, flap, 0.385 * pulse);
+      if (!reduced)
+        for (let i = 0; i < 9; i++) {
+          const age = (i * 0.371 + t) % 1;
+          const size = 0.42 * pulse * Math.sin(Math.PI * age);
+          this.solid.draw(
+            pose,
+            forms.feather,
+            Math.sin(i * 7.1) * (0.5 + age),
+            1.16 + 0.71 * u - 0.63 * age,
+            -1.5 + 2.28 * u - 1.76 * age,
+            age * 4,
+            i,
+            0.72 * i,
+            size,
+          );
+        }
+    } else if (f.gear.id === 'gaiki') {
+      // Head travels along the tangent, then banks towards the rival as
+      // the tapering body draws a blue crescent around the rear axle.
+      const sweep = -3.36 + 3.74 * ease(u, 0, 1);
+      let prevX = 0,
+        prevZ = 0,
+        prevY = 0;
+      for (let i = 0; i <= 24; i++) {
+        const part = i / 24;
+        const a = sweep - part * 3.38;
+        const x = Math.sin(a) * 1.28,
+          z = Math.cos(a) * 1.1 - 0.29;
+        const y = 0.76 + (1 - part) * (0.56 + 0.55 * u) + 0.14 * Math.sin(a * 3);
+        const size = 0.484 * pulse * (1 - part * 0.89);
+        if (i === 0) {
+          this.solid.draw(pose, forms.dragon, x, y, z, -0.17, sweep + 1.42 - 0.82 * u, -0.14, size);
+        } else {
+          this.segment(x, y, z, prevX, prevY, prevZ, size, 0, reduced ? 0 : 0.13 * pulse);
+        }
+        prevX = x;
+        prevY = y;
+        prevZ = z;
+      }
+    }
   }
   private phoenix(t: number, dual: boolean, reduced: boolean) {
     const pose = this.base.matrix;
@@ -273,17 +418,13 @@ export class Spirits {
       );
     }
     const bird = ease(t, 0.29, 0.49) * (1 - ease(t, 0.81, 1));
-    if (bird > 0) {
-      const joint = this.joint;
-      joint.position.set(0, 2.79 - (dual ? 0.51 : 1.41) * dive, -0.21 + (dual ? -0.09 : 0.93) * dive);
-      joint.rotation.set(0.17 * dive, 0, 0);
-      joint.scale.setScalar(bird * (dual ? 0.82 : 1));
-      joint.updateMatrix();
-      const perch = this.birdPose.multiplyMatrices(pose, joint.matrix);
-      this.solid.draw(perch, forms.firebird, 0, 0, 0, 0, 0, 0, 1);
-      for (const s of sides)
-        this.solid.draw(perch, forms.flight, 0.139 * s, 0.128, 0, 0, 0, flap * s, s, 1, 1);
-    }
+    this.firebird(
+      2.79 - (dual ? 0.51 : 1.41) * dive,
+      -0.21 + (dual ? -0.09 : 0.93) * dive,
+      0.17 * dive,
+      flap,
+      bird * (dual ? 0.82 : 1),
+    );
     if (unfurl <= 0 || reduced) return;
     for (let i = 0; i < 38; i++) {
       const age = (i * 0.618 + t * 1.97) % 1,
@@ -399,26 +540,8 @@ export class Spirits {
           flare,
         );
       } else {
-        const dx = prevX - x,
-          dy = prevY - y,
-          dz = prevZ - z;
-        const len = Math.hypot(dx, dy, dz);
         const sy = size * (0.96 + 0.075 * Math.sin(i * 2));
-        this.solid.draw(
-          pose,
-          forms.plate,
-          (x + prevX) * 0.5,
-          (y + prevY) * 0.5,
-          (z + prevZ) * 0.5,
-          -Math.atan2(dy, Math.hypot(dx, dz)),
-          Math.atan2(dx, dz),
-          0,
-          sy,
-          sy,
-          3.54 * len,
-          1,
-          flare,
-        );
+        this.segment(x, y, z, prevX, prevY, prevZ, sy, flare, 0);
       }
       prevX = x;
       prevY = y;

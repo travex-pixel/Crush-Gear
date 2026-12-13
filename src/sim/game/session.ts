@@ -14,9 +14,11 @@ type Screen = 'title' | 'garage' | 'launch' | 'fight' | 'pit' | 'results' | 'fin
 export class Session {
   readonly career = new Career();
   quick = false;
+  showdown = false;
   readonly replay = new Highlight();
-  watch() {
-    if ((this.screen === 'results' || this.screen === 'pit') && !this.paused) this.replay.start();
+  watch(best = false) {
+    if ((this.screen === 'results' || this.screen === 'pit') && !this.paused)
+      this.replay.start(best);
   }
   world: World;
   settings = { ...defaults };
@@ -90,7 +92,7 @@ export class Session {
     f.wheel = s.wheel;
     resetCombat(this.world);
   }
-  start(mode: Mode, quick = false) {
+  start(mode: Mode, quick = false, showdown = false) {
     this.quick = quick && mode === 'singles';
     this.career.reset(this.world);
     const s = this.settings;
@@ -105,6 +107,7 @@ export class Session {
     this.wear.fill(0);
     this.patched = false;
     this.round(1);
+    this.showdown = showdown && this.quick && this.world.fighters[0].championship;
   }
   private round(index: number) {
     const old = this.world,
@@ -112,7 +115,8 @@ export class Session {
     this.replace(roster(s, index), s.arena, index);
     const w = this.world;
     this.screen = 'launch';
-    if (index === 1 || s.mode !== 'team') w.fighters[0].gear = customGear(w.fighters[0].gear, s.swap);
+    if (index === 1 || s.mode !== 'team')
+      w.fighters[0].gear = customGear(w.fighters[0].gear, s.swap);
     this.replay.reset(w);
     this.remaining = 2.8;
     this.clock = 90;
@@ -174,6 +178,18 @@ export class Session {
       this.screen = 'fight';
       this.remaining = 0;
       w.events.emit('go', 0, -1, 0, 0, 1, 'Go!');
+      // Optional exhibition. Spend the real battery and wear costs, and use
+      // both launch velocities to seed the same contest as in a normal bout.
+      if (this.showdown) {
+        this.replay.record();
+        for (const f of w.fighters) {
+          f.moveIndex = 0;
+          f.spirit = 100;
+          command(w, f, 'signature');
+        }
+        this.signatureCount++;
+        this.replay.record();
+      }
     }
   }
   input(key: Command, down: boolean) {
@@ -260,7 +276,8 @@ export class Session {
               : !this.signatureCount
                 ? 'Fire Signature at full Spirit before wear builds up.'
                 : 'Watch for the flash. Tap Surge to turn their charge around.';
-    if (s.mode !== 'spectator')
+    for (const f of w.fighters) f.echo = 0;
+    if (s.mode !== 'spectator' && !this.showdown)
       this.career.endRound(w, this.winner, this.complete, this.ladder.champion);
     this.screen = 'finish';
     this.remaining = 1.85;
@@ -281,7 +298,8 @@ export class Session {
       const before = this.remaining;
       this.remaining -= elapsed;
       for (const f of w.fighters) f.rpm = Math.min(11000, 1000 + 3900 * (2.8 - this.remaining));
-      if (before > 1.95 && this.remaining <= 1.95) w.events.emit('setup', 0, -1, 0, 0, 0, 'Set Up!');
+      if (before > 1.95 && this.remaining <= 1.95)
+        w.events.emit('setup', 0, -1, 0, 0, 0, 'Set Up!');
       if (before > 1.05 && this.remaining <= 1.05) w.events.emit('ready', 0, -1, 0, 0, 0, 'Ready!');
       if (this.remaining <= 1e-6) this.go();
       return;

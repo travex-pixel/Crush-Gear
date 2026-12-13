@@ -9,6 +9,7 @@ export type EventKind =
   | 'clash'
   | 'clash-win'
   | 'impact'
+  | 'echo'
   | 'grind'
   | 'super-clash'
   | 'flip'

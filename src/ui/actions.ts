@@ -1,6 +1,6 @@
 import type { Command, Settings, Launch } from '../sim/types.ts';
 export interface Actions {
-  start(mode: Settings['mode'], quick?: boolean, skip?: boolean): void;
+  start(mode: Settings['mode'], quick?: boolean, skip?: boolean, showdown?: boolean): void;
   cue(kind: 'move' | 'confirm' | 'back' | 'preview'): void;
   haptic: boolean;
   reducedMotion: boolean;

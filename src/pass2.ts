@@ -99,7 +99,7 @@ const actions: Actions = {
       ...session.settings,
       mode: 'singles',
       gear: ui.hero,
-      move: ui.hero === session.settings.gear ? session.settings.move : 0,
+      move: !ui.showdownOpening && ui.hero === session.settings.gear ? session.settings.move : 0,
       rival: ui.hero === 8 ? 1 : 8,
       swap: ui.hero === session.settings.gear && session.settings.swap,
       launch: 'center',
@@ -126,7 +126,7 @@ const actions: Actions = {
     ui.preview = false;
     audio.stop();
   },
-  start(mode, quick = false, skip = false) {
+  start(mode, quick = false, skip = false, showdown = false) {
     this.stopDemo();
     audio.spectator(mode === 'spectator');
     audio.select('confirm');
@@ -135,7 +135,7 @@ const actions: Actions = {
     // The last rendered world may belong to a preview or highlight.
     // Carry this launch across the cut without replaying stale event tails.
     launchCursor = session.world.events.count;
-    session.start(mode, quick);
+    session.start(mode, quick, showdown);
     ui.startIntro(skip);
     persist();
   },
@@ -169,7 +169,8 @@ const actions: Actions = {
     persist();
   },
   camera() {
-    director.mode = director.mode === 'FULL' ? 'LITE' : director.mode === 'LITE' ? 'TACTICAL' : 'FULL';
+    director.mode =
+      director.mode === 'FULL' ? 'LITE' : director.mode === 'LITE' ? 'TACTICAL' : 'FULL';
     persist();
   },
   get director() {
@@ -303,6 +304,7 @@ window.addEventListener('pointerup', unlock, true);
 window.addEventListener('keydown', unlock, true);
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    if (ui.clip.recording) ui.clip.cancel();
     session.replay.stop();
     if (demo) actions.stopDemo();
   }
@@ -320,7 +322,7 @@ function events(w: World) {
     director.event(e);
     if (session.screen === 'title') continue;
     fx.event(e);
-    audio.event(e);
+    audio.event(e, w.fighters[e.actor]?.gear.id);
     if (demo || session.replay.playing) continue;
     ui.event(e);
     if (e.type === 'win') persist();
@@ -330,6 +332,7 @@ let frozen = false,
   freezeAge = 0;
 let last = performance.now();
 let zenithActive = false;
+let wasReplaying = false;
 function resumeFixture() {
   frozen = false;
   last = performance.now();
@@ -375,6 +378,18 @@ function frame(now: number) {
     !director.reducedMotion
   )
     session.watch();
+  if (wasReplaying && !session.replay.playing) {
+    // A recording can leave a shared canvas backing buffer in the browser.
+    // Drop its pixels before the next match, even if the next effects pass
+    // has no visible ink (e.g. the first off-screen frame of a callout).
+    overlay.width = overlay.width;
+    // Repeated highlights must start with a clean lens and audio bed.
+    audio.stop();
+    fx.reset();
+    director.reset();
+  }
+  wasReplaying = session.replay.playing;
+  if (ui.clip.recording && !session.replay.playing) void ui.clip.finish();
   const view = ui.exhibit;
   if (view && !ui.viewingRing) {
     ui.update(dt);
@@ -437,6 +452,8 @@ function frame(now: number) {
     director.update(w, dt);
     if (
       session.replay.playing &&
+      director.mode !== 'TACTICAL' &&
+      !director.reducedMotion &&
       director.shot !== 'ZENITH_FLOODLIGHT_KO' &&
       director.shot !== 'FINISHER_CINEMATIC' &&
       director.shot !== 'SUPER_CLASH_AERIAL' &&
@@ -482,6 +499,7 @@ function frame(now: number) {
   if (!overlay.hidden) {
     fx.update(w, dt);
     audio.update(w, dt);
+    if (ui.clip.recording) ui.clip.frame(canvas, overlay);
   }
 }
 function inspectFixture(name: string) {

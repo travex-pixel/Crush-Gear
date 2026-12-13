@@ -881,7 +881,7 @@ export class CrushAudio {
     }
   }
 
-  event(e: SimEvent): void {
+  event(e: SimEvent, machine?: string): void {
     // Track match state before a browser gesture so unlocking mid-round works.
     if (e.type === 'launch') {
       this.stop();
@@ -965,6 +965,11 @@ export class CrushAudio {
           level: 0.11,
           pan,
         });
+        break;
+      case 'echo':
+        this.heat = Math.max(this.heat, 0.68);
+        if (machine === 'phoenix') this.cue('wing', pan);
+        else if (machine === 'gaiki') this.cue('dragon', pan);
         break;
       case 'whiff':
         this.cue('whiff', pan);

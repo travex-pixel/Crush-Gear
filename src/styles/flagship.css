@@ -1348,3 +1348,107 @@ body.low-flash #board *,
 body.low-flash #launchBay * {
   animation-iteration-count: 1 !important;
 }
+
+/* The opening is optional and scoped to the two headliners in Quick Battle. */
+.opening-tabs {
+  display: flex;
+  flex: 1;
+  margin-right: 10px;
+  background: #040f267a;
+  clip-path: var(--slab);
+}
+.benchTabs .opening-tabs button {
+  min-width: 0;
+  font-size: clamp(15px, 2.2vw, 19px);
+  min-height: 42px;
+}
+.opening-tabs button[data-do='opening:duel'] {
+  color: var(--gold);
+}
+.opening-tabs button[data-do='opening:duel'][aria-pressed='true'] {
+  background: linear-gradient(#651d0b55, #bb3306bb);
+  border-color: var(--gold);
+}
+.highlight-keys,
+#clipKeys {
+  display: flex;
+  gap: 6px;
+}
+.highlight-keys button {
+  min-height: 48px;
+  padding: 4px 10px;
+  background: var(--steel);
+  border: 1px solid #5791bd;
+  font-size: 16px;
+}
+.highlight-keys button[data-do='best'] {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  text-align: left;
+  justify-content: stretch;
+  border-left: 4px solid var(--gold);
+}
+.highlight-keys button b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.highlight-keys button small,
+#clipKeys button[data-do='download'] {
+  color: var(--gold);
+}
+#clipKeys:empty {
+  display: none;
+}
+.endcard #intermissionBody > * {
+  flex-shrink: 0;
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  .endcard #intermissionBody {
+    gap: 5px;
+    width: min(53vw, 430px);
+  }
+  .result-copy h2 {
+    font-size: 11vh;
+  }
+  .result-copy h3 {
+    font-size: 6vh;
+  }
+  .result-copy p,
+  .rating span {
+    font-size: 12px;
+  }
+  .endcard .reaction {
+    display: none;
+  }
+  .endcard .ignite {
+    min-height: 12vh;
+  }
+  .endcard .result-keys button {
+    font-size: 15px;
+    min-height: 40px;
+  }
+  .highlight-keys button {
+    font-size: 15px;
+    min-height: 43px;
+  }
+  .benchTabs .opening-tabs button {
+    min-height: 35px;
+  }
+}
+@media (max-width: 360px) {
+  .highlight-keys button {
+    padding-inline: 5px;
+  }
+  .endcard .result-keys button {
+    font-size: 14px;
+  }
+}
+
+.benchTabs button.rival-key {
+  font-size: clamp(14px, 2vw, 17px);
+  color: var(--gold);
+  text-align: left;
+  flex: 1;
+}

@@ -6,7 +6,16 @@ import { clamp } from './physics/math.ts';
 import { rimDistance, bankHeight } from './physics/bowlSdf.ts';
 import { drive, obstacles, enterFlip } from './physics/drive.ts';
 import { plan } from './ai/pilot.ts';
-import { canRimSave, defeat, emit, mechanics, resetMechanics, slow, target } from './combat/state.ts';
+import {
+  canRimSave,
+  earnEcho,
+  defeat,
+  emit,
+  mechanics,
+  resetMechanics,
+  slow,
+  target,
+} from './combat/state.ts';
 import {
   signatureContact,
   beginSignature,
@@ -24,7 +33,7 @@ export function resetCombat(w: World) {
     f.phase = '';
     f.signature = '';
     f.inverted = f.rim = f.counter = f.snap = f.cooldown = f.clash = f.stun = f.telegraph = 0;
-    f.opening = 0;
+    f.opening = f.echo = 0;
     f.saveUsed = false;
     f.surgeHeld = false;
     f.timer = 0;
@@ -382,12 +391,15 @@ function collision(w: World, a: GearState, b: GearState) {
   );
   if (severity >= 13) slow(w, 0.16, 0.07);
   if (defender.damage >= 100) defeat(w, defender, 'destruction');
+  else if (!guarded && !sliding && (attacker.counter > 0 || severity >= 13))
+    earnEcho(w, attacker, defender, attacker.counter > 0 ? 'COUNTER RAM' : 'HEAVY HIT', c.x, c.z);
 }
 export function stepCombat(w: World, dt: number) {
   for (const f of w.fighters) {
     if (f.ko) continue;
     const m = mechanics(f);
     f.timer += dt;
+    f.echo = Math.max(0, f.echo - dt);
     f.opening = Math.max(0, f.opening - dt);
     if (f.gear.id === 'black' && f.damage >= 40 && !m.awakened) {
       m.awakened = true;

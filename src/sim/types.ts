@@ -57,6 +57,7 @@ export interface GearState {
   saveUsed: boolean;
   telegraph: number;
   opening: number;
+  echo: number;
   championship: boolean;
   cooldown: number;
   counter: number;

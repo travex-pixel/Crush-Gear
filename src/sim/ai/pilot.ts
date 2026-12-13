@@ -1,5 +1,5 @@
 import type { GearState, World, Command } from '../types.ts';
-import { DODGE_WINDOW, cue } from '../combat/choreography.ts';
+import { CLASH_WINDOW, DODGE_WINDOW, cue } from '../combat/choreography.ts';
 import { mechanics, target } from '../combat/state.ts';
 import { clamp } from '../physics/math.ts';
 import { rimDistance } from '../physics/bowlSdf.ts';
@@ -177,23 +177,52 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
       return;
     }
   }
+  // Bank a charged finisher briefly when the rival can soon answer it.
+  // Keep steering and trading blows in the meantime. An exposed opponent
+  // or a nearly spent chassis is a reason to take the shot immediately.
+  const duel = f.championship && f.spirit >= 100 && f.damage < 81 && f.battery > 26;
+  const answering =
+    duel && !!enemy.phase && w.time - mechanics(enemy).lastSignature <= CLASH_WINDOW + 1e-8;
   if (
+    duel &&
+    !m.reserveUntil &&
+    enemy.spirit >= 65 &&
+    enemy.spirit < 100 &&
+    !enemy.phase &&
+    enemy.battery > 25 &&
+    enemy.damage < 79
+  ) {
+    m.reserveUntil = w.time + 1.25 + 0.9 * m.style;
+  }
+  const banking =
+    duel &&
+    m.reserveUntil > w.time &&
+    enemy.spirit < 100 &&
+    !enemy.phase &&
+    f.damage < 73 &&
+    enemy.damage < 80 &&
+    !enemy.inverted &&
+    !enemy.opening;
+  if (
+    !banking &&
     f.spirit >= 100 &&
     f.damage < 81 &&
     f.battery > 26 &&
-    dist < 8 &&
+    dist < (answering ? 11 : 8) &&
     reads &&
     !f.inverted &&
     m.wakeUntil < w.time
   ) {
-    // Some pilots hold charge for an opening. Opposing callouts are a reason
-    // to evade; only the most daring rivals commit to an aerial super-clash.
-    const challenge = Math.abs(mechanics(enemy).lastSignature - w.time) < 0.9;
+    // The championship pilots can answer from farther out, but they must
+    // still read the activation within the same contest window as a player.
+    const challenge = f.championship
+      ? answering
+      : Math.abs(mechanics(enemy).lastSignature - w.time) < 0.9;
     const probability = enemyWeak
       ? 0.75
       : challenge
         ? f.championship
-          ? 0.32
+          ? 0.48
           : 0.12
         : 0.07 + tier * 0.013 + m.style * 0.08;
     if (w.random() < probability) {

@@ -575,6 +575,14 @@ export class CameraDirector {
         break;
       }
     }
+    // Leave space above the axle for the short spirit response. Preserve
+    // the viewing axis through the break instead of cutting mid-impact.
+    if (dramatic && fit && (a.echo || b.echo) && !a.phase && !b.phase) {
+      const remaining = Math.max(a.echo, b.echo);
+      const lift = Math.min(1, remaining * 3.5);
+      this.target.y += 0.32 * lift;
+      radius = Math.max(radius, 1.25 + 0.54 * lift);
+    }
     if (!wide) clearSightline(this.position, this.target, w);
     if (fit) fitSubjects(this.position, this.target, lens, this.camera.aspect, framed, radius);
     const weight = this.cut ? 1 : -Math.expm1(-spring * dt);

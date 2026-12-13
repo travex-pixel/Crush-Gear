@@ -16,6 +16,8 @@ export interface MotorState {
   hitUntil: number;
   hazardUntil: number;
   lastSignature: number;
+  reserveUntil: number;
+  lastEcho: number;
   wakeUntil: number;
   clashEnemy: number;
   clashScore: number;
@@ -74,6 +76,8 @@ export function resetMechanics(w: World, f: GearState) {
     hitUntil: -99,
     hazardUntil: -99,
     lastSignature: -99,
+    reserveUntil: 0,
+    lastEcho: -99,
     wakeUntil: 0,
     clashEnemy: -1,
     clashScore: 0,
@@ -122,6 +126,28 @@ export function emit(
 ) {
   w.events.emit(type, f.id, opponent?.id ?? -1, f.x, f.z, value, text);
 }
+export const ECHO_SECONDS = 0.82;
+// A short spirit response to a confirmed contact, independent of charge,
+// damage and pilot decisions. Record it on the pose so highlights agree.
+export function earnEcho(
+  w: World,
+  f: GearState,
+  other: GearState,
+  text: 'COUNTER RAM' | 'HEAVY HIT' | 'LOCK BREAK',
+  x = (f.x + other.x) * 0.5,
+  z = (f.z + other.z) * 0.5,
+) {
+  if ((f.gear.id !== 'phoenix' && f.gear.id !== 'gaiki') || f.ko || f.inverted || f.rim || other.ko)
+    return;
+  const m = mechanics(f);
+  if (w.time - m.lastEcho < 5.2) return;
+  for (const o of w.fighters) {
+    if (o.phase || o.clash || w.time - mechanics(o).lastEcho < 2.4) return;
+  }
+  f.echo = ECHO_SECONDS;
+  m.lastEcho = w.time;
+  w.events.emit('echo', f.id, other.id, x, z, f.echo, text);
+}
 export function slow(w: World, scale: number, seconds: number) {
   if (w.slow <= 0 || scale <= w.scale) {
     w.scale = scale;
@@ -145,6 +171,7 @@ export function target(w: World, f: GearState): GearState | undefined {
 export function defeat(w: World, f: GearState, reason: string) {
   if (f.ko) return;
   f.ko = reason;
+  f.echo = 0;
   f.rpm = 0;
   f.phase = '';
   f.clash = 0;

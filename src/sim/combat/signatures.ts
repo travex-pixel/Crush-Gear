@@ -1,6 +1,6 @@
 import { takeHit } from './wear.ts';
 import type { World, GearState } from '../types.ts';
-import { emit, mechanics, slow, target, defeat } from './state.ts';
+import { earnEcho, emit, mechanics, slow, target, defeat } from './state.ts';
 import { clamp } from '../physics/math.ts';
 import { enterFlip } from '../physics/drive.ts';
 import { support } from '../physics/contact.ts';
@@ -52,6 +52,14 @@ export function signatureCost(f: GearState): number {
       ? 18
       : 22;
 }
+export function signatureWear(f: GearState): number {
+  const pattern = profile[f.gear.moves[f.moveIndex] || f.gear.moves[0]];
+  return pattern === 'quake' || pattern === 'plow'
+    ? 22
+    : pattern === 'pit' || pattern === 'mist'
+      ? 15
+      : 18;
+}
 export function beginSignature(w: World, f: GearState) {
   if (f.ko || f.spirit < 100 || f.phase || f.clash > 0 || f.inverted > 0 || f.rim > 0) return false;
   const name = f.gear.moves[f.moveIndex] || f.gear.moves[0];
@@ -61,13 +69,11 @@ export function beginSignature(w: World, f: GearState) {
   const enemy = target(w, f);
   if (!enemy) return false;
   const m = mechanics(f);
+  for (const o of w.fighters) o.echo = 0;
+  m.reserveUntil = 0;
   f.spirit = 0;
   f.battery = Math.max(0, f.battery - cost);
-  takeHit(
-    f,
-    pattern === 'quake' || pattern === 'plow' ? 22 : pattern === 'pit' || pattern === 'mist' ? 15 : 18,
-    1,
-  );
+  takeHit(f, signatureWear(f), 1);
   f.signature = name;
   f.phase = 'WINDUP';
   f.phaseTime = cue(f)?.WINDUP ?? 0.24;
@@ -126,6 +132,7 @@ export function startClash(w: World, a: GearState, b: GearState, superClash = fa
       o = i ? a : b,
       sign = i ? -1 : 1;
     const m = mechanics(f);
+    f.echo = 0;
     f.clash = hold;
     m.lastClash = m.lastImpact = w.time;
     m.clashTime = f.clash;
@@ -244,6 +251,7 @@ export function updateClash(w: World, f: GearState, dt: number) {
   winner.spirit = clamp(winner.spirit + (superClash ? 0 : 8), 0, 100);
   emit(w, 'clash-win', winner, loser, superClash ? 2 : 1, superClash ? 'SUPER CLASH' : 'BREAKTHROUGH');
   if (loser.damage >= 100) defeat(w, loser, 'destruction');
+  else if (!superClash) earnEcho(w, winner, loser, 'LOCK BREAK');
 }
 function phase(w: World, f: GearState, name: string, duration: number) {
   f.phase = name;

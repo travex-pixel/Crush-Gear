@@ -4,13 +4,9 @@ import type { Command, Launch, GearState, World } from '../sim/types.ts';
 import type { SimEvent } from '../sim/events.ts';
 import { mechanics } from '../sim/combat/state.ts';
 import { pilotLine, pilotPortrait, type Mood } from './pilots.ts';
-import {
-  CLASH_WINDOW,
-  DODGE_WINDOW,
-  onBeat,
-  showdownProgress,
-} from '../sim/combat/choreography.ts';
+import { CLASH_WINDOW, DODGE_WINDOW, onBeat, showdownProgress } from '../sim/combat/choreography.ts';
 import { canSidestep, surgeLabel } from '../sim/combatResolver.ts';
+import { challengeRemaining, signatureCanDuel } from '../sim/combat/challenge.ts';
 import { signatureCost } from '../sim/combat/signatures.ts';
 import { asset, BADGES } from '../render/assetManifest.ts';
 import '../styles/fightDeck.css';
@@ -165,7 +161,10 @@ export class FightDeck {
   private lastLine = -10;
   private canEvade = false;
   private opening = false;
-  private challenge = false;
+  private challenge = 0;
+  private bothPrimed = false;
+  private primedUntil = 0;
+  private primedHintShown = false;
   private detailDelay = 0;
   private surge = '';
   private armed = false;
@@ -306,8 +305,12 @@ export class FightDeck {
     this.a.command(key, true);
     this.detailDelay = 0;
     this.unseen.delete(key);
-    if (key === 'signature' && f.spirit < 100 && !f.phase)
-      this.say('Build Spirit with hits and counters', 1);
+    if (key === 'signature' && !f.phase && !f.clash && !f.rim && !f.inverted) {
+      if (f.damage >= 99) this.say('Chassis cracked · Signature offline', 2);
+      else if (f.battery < signatureCost(f))
+        this.say('Signature needs ' + signatureCost(f) + '% battery', 2);
+      else if (f.spirit < 100) this.say('Hit or counter to reach 100% Spirit', 1);
+    }
   }
   private release(source: string) {
     const key = this.held.get(source);
@@ -439,7 +442,7 @@ export class FightDeck {
     let line = '',
       cue = '',
       fraction = 0;
-    if (!this.expanded && s.screen === 'fight') {
+    if (s.screen === 'fight' && (!this.expanded || this.challenge > 0 || beat >= 0)) {
       // Only offer a response while the simulator still accepts it.
       if (pilot && beat >= 0) {
         cue = 'beat';
@@ -465,8 +468,8 @@ export class FightDeck {
         line = 'Tap Surge to hook the rim!';
       } else if (driving && this.challenge) {
         cue = 'signature';
-        fraction = 1 - (w.time - mechanics(rival).lastSignature) / CLASH_WINDOW;
-        line = 'Fire Signature to clash!';
+        fraction = this.challenge / CLASH_WINDOW;
+        line = 'Tap Signature to duel!';
       } else if (pilot && context === 'COUNTER!') {
         cue = 'surge';
         fraction = rival.telegraph / 0.32;
@@ -507,6 +510,8 @@ export class FightDeck {
         cue = 'spin';
         fraction = rival.telegraph / 0.32;
         line = 'Incoming · Spin to deflect';
+      } else if (driving && this.bothPrimed && w.time < this.primedUntil) {
+        line = 'Both charged · Tap Signature on gold';
       } else if (performance.now() < this.eventUntil) line = this.eventLabel;
       else if (!f.phase && pilot && f.battery < 20) line = 'Low battery · Conserve power';
       else if (!f.phase && pilot && w.time > 1 && w.time < 4.5 && this.unseen.has('dash'))
@@ -521,7 +526,8 @@ export class FightDeck {
       )
         line = 'Tap Surge to snap toward your rival';
     }
-    if (line) text(t.firstElementChild!, line);
+    // Clear expired instructions, including the live region for screen readers.
+    text(t.firstElementChild!, line);
     attr(t, 'data-cue', cue);
     t.classList.toggle('on', !!line);
     t.classList.toggle('on-beat', cue === 'beat' && onBeat(f));
@@ -597,15 +603,19 @@ export class FightDeck {
     const low = f.battery < signatureCost(f);
     const risk = f.damage > 65 || f.battery < 25;
     const ready = f.spirit >= 100 && !low && f.damage < 99 && !locked;
-    this.challenge = !!(
-      ready &&
-      rival?.phase &&
-      !rival.ko &&
-      !rival.clash &&
-      this.s.world.time - mechanics(rival).lastSignature <= CLASH_WINDOW
-    );
-    if (ready && !this.armed) this.say('Ready · ' + f.gear.moves[f.moveIndex], 2);
-    this.armed = ready;
+    const both = !!(rival && signatureCanDuel(f) && signatureCanDuel(rival));
+    if (both && !this.bothPrimed && !this.primedHintShown) {
+      this.primedUntil = this.s.world.time + 1.8;
+      this.primedHintShown = true;
+    }
+    this.bothPrimed = both;
+    const signature = this.buttons[3];
+    attr(signature, 'data-duel', this.challenge > 0 ? 'answer' : both ? 'primed' : '');
+    if (ready && !this.armed && !both && !this.challenge) {
+      this.say(risk ? 'Signature ready · Wear risk!' : '100% Spirit · Tap Signature', 2);
+    }
+    // Losing control to a lock and regaining it isn't a fresh charge.
+    if (ready || f.spirit < 100) this.armed = ready;
     const showdown = showdownProgress(f) >= 0;
     const timedTap = showdown && onBeat(f) && !mechanics(f).beatHit;
     for (let i = 0; i < this.buttons.length; i++) {
@@ -625,10 +635,11 @@ export class FightDeck {
       else if (i === 1) hint = canEvade ? 'Evade!' : active ? 'Rear VT' : 'Deflect';
       else if (i === 2) hint = situational ? 'Surge' : 'Snap cut';
       else if (f.phase) hint = 'Active';
-      else if (this.challenge) hint = 'Clash!';
+      else if (this.challenge > 0) hint = 'Duel ' + Math.max(0.01, this.challenge).toFixed(2) + 's';
       else if (low) hint = 'Low power';
       else if (f.damage >= 99) hint = 'Cracked';
       else if (risk) hint = 'Wear risk!';
+      else if (both) hint = 'Duel ready';
       else hint = ready ? 'Ready!' : pct(f.spirit);
       text(b.querySelector('small')!, cd > 0 ? cd.toFixed(1) + ' s' : hint);
       b.classList.toggle(
@@ -666,6 +677,8 @@ export class FightDeck {
       if (this.board.classList.contains('clean-feed') && s.settings.mode !== 'spectator')
         $('cleanBtn').click();
       this.armed = this.locked = this.expanded = false;
+      this.challenge = this.primedUntil = 0;
+      this.bothPrimed = this.primedHintShown = false;
       this.eventUntil = 0;
       this.lastLine = -10;
       this.surge = '';
@@ -683,8 +696,13 @@ export class FightDeck {
       pad(Math.floor(cs / 6000)) + ':' + pad(Math.floor(cs / 100) % 60) + '.' + pad(cs % 100),
     );
     const context = playing ? surgeLabel(f, w) : '';
+    // Read the same clock as the resolver. Respond on the first displayed
+    // frame of a challenge and retire the invitation immediately on expiry.
+    const challenge = playing ? challengeRemaining(w, f) : 0;
+    const changed = challenge > 0 !== this.challenge > 0;
+    this.challenge = challenge;
     this.detailDelay -= dt;
-    if (this.detailDelay <= 0 || context !== this.surge) {
+    if (changed || this.detailDelay <= 0 || context !== this.surge) {
       this.surge = context;
       const rival = w.fighters[f.target];
       this.detailDelay =

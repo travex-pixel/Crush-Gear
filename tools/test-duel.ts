@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Session, DT } from '../src/sim/game/session.ts';
 import { createWorld } from '../src/sim/game/world.ts';
 import { canSidestep, resetCombat, command, stepCombat } from '../src/sim/combatResolver.ts';
-import { mechanics } from '../src/sim/combat/state.ts';
+import { ECHO_SECONDS, mechanics } from '../src/sim/combat/state.ts';
 import { onBeat, showdownProgress, signatureProgress } from '../src/sim/combat/choreography.ts';
 import type { Command, World } from '../src/sim/types.ts';
 
@@ -87,6 +87,39 @@ for (const delay of [51, 52]) {
   assert.equal(canSidestep(w, a), false);
   assert.ok(Math.abs(a.vz) > 10, 'Dodge changes the actual approach line');
 }
+// A prepared counter cannot summon a spirit until the actual collision.
+for (const interrupt of [false, true]) {
+  const w = setup();
+  const [a, b] = w.fighters;
+  a.x = -1.5;
+  b.x = 1.5;
+  b.vx = -10;
+  assert.ok(command(w, b, 'dash'));
+  assert.ok(command(w, a, 'surge'));
+  assert.equal(a.echo, 0);
+  tick(w);
+  const echo = w.events.slots.find((e) => e.type === 'echo');
+  assert.ok(echo);
+  assert.deepEqual(
+    [echo.actor, echo.target, echo.text, echo.value],
+    [0, 1, 'COUNTER RAM', ECHO_SECONDS],
+  );
+  assert.equal(a.echo, ECHO_SECONDS);
+  assert.equal(b.echo, 0);
+  if (interrupt) {
+    assert.ok(command(w, b, 'signature'));
+    assert.equal(a.echo, 0);
+  } else {
+    a.x = -7;
+    b.x = 7;
+    a.vx = b.vx = 0;
+    tick(w);
+    assert.ok(a.echo > 0 && a.echo < ECHO_SECONDS);
+    for (let i = 0; i < 50; i++) tick(w);
+    assert.equal(a.echo, 0);
+    assert.equal(w.events.slots.filter((e) => e.type === 'echo').length, 1);
+  }
+}
 for (const attacker of [0, 1]) {
   const w = setup(),
     f = w.fighters[attacker],
@@ -126,7 +159,10 @@ function study(mode: 'ai' | 'random' | 'tactical') {
     signature: number[] = [];
   const wins = [0, 0],
     endings: Record<string, number> = {};
-  let supers = 0,
+  let echoes = 0,
+    early = 0,
+    supers = 0,
+    contestedRounds = 0,
     casts = 0,
     frames = 0;
   for (let i = 0; i < 100; i++) {
@@ -140,7 +176,9 @@ function study(mode: 'ai' | 'random' | 'tactical') {
       cursor = 0,
       last = 0,
       gap = 0,
-      seen = false;
+      seen = false,
+      contested = false,
+      earlyEcho = false;
     for (let k = 0; k < 9000 && s.screen === 'fight'; k++) {
       frames++;
       if (mode !== 'ai' && k % 12 === 0) {
@@ -180,7 +218,14 @@ function study(mode: 'ai' | 'random' | 'tactical') {
           gap = Math.max(gap, w.time - last);
           last = w.time;
         }
-        if (e.type === 'super-clash') supers++;
+        if (e.type === 'echo') {
+          echoes++;
+          if (w.time < 5) earlyEcho = true;
+        }
+        if (e.type === 'super-clash') {
+          supers++;
+          contested = true;
+        }
         if (e.type === 'signature') {
           if (!seen) signature.push(w.time);
           seen = true;
@@ -190,6 +235,8 @@ function study(mode: 'ai' | 'random' | 'tactical') {
     }
     assert.equal(s.screen, 'finish');
     assert.ok(s.winner >= 0);
+    if (contested) contestedRounds++;
+    if (earlyEcho) early++;
     wins[s.winner]++;
     endings[s.reason] = (endings[s.reason] || 0) + 1;
     duration.push(w.time);
@@ -209,10 +256,14 @@ function study(mode: 'ai' | 'random' | 'tactical') {
     p95Quiet: pct(quiet, 0.95),
     casts,
     supers,
+    contestedRounds,
+    echoes,
+    earlyEchoRounds: early,
   });
   if (mode === 'ai') {
     assert.ok(mean > 30 && mean < 60 && wins.every((n) => n >= 30));
     assert.ok(supers > 5 && casts > 150);
+    assert.ok(contestedRounds >= 30 && echoes >= 300 && echoes <= 650 && early >= 50);
   }
   return wins[0];
 }

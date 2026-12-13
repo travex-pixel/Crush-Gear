@@ -211,7 +211,7 @@ export class Effects {
       case 'super-clash':
         // Machines are still apart. Wait for physical AERIAL LOCK rather
         // than throwing a second burst at the start of the wind-up.
-        this.callout = this.arcHold = 0;
+        this.goTime = this.callout = this.arcHold = 0;
         break;
       case 'clash':
       case 'clash-win':
@@ -819,6 +819,7 @@ export class Effects {
         c.fillRect(0, 0, ink.w, ink.h);
       }
     }
+    if (this.goTime > 0 && world.time > 0.44) this.goTime = 0;
     if (this.goTime > 0) {
       this.goTime -= dt;
       c.save();

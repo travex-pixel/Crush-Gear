@@ -9,7 +9,7 @@
     "preview": "vite preview --port 4173",
     "build:standalone": "npm run build && node scripts/standalone.mjs",
     "test:duel": "node tools/test-duel.ts --study",
-    "test:sim": "node tools/test-sim.ts && node tools/test-workshop.ts",
+    "test:sim": "node tools/test-sim.ts && node tools/test-workshop.ts && node tools/test-rivalry.ts",
     "test:legacy": "node tools/sim-test.mjs",
     "check": "tsc --noEmit",
     "test:direction": "node tools/test-direction.ts",

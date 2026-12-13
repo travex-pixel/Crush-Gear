@@ -1,3 +1,4 @@
+import { challengeRemaining } from '../combat/challenge.ts';
 import type { Gear, World } from '../types.ts';
 import { gears } from '../data/gears.ts';
 import { DODGE_WINDOW } from '../combat/choreography.ts';
@@ -31,7 +32,9 @@ export function customGear(stock: Gear, swap = false): Gear {
 // presented. Never slow a replay, a spectator feed, or an existing hit-stop.
 export function decisionRate(w: World) {
   const p = w.fighters[0];
-  if (p.ai || p.ko || p.clash || p.rim || p.inverted || p.phase || p.stun || w.scale !== 1) return 1;
+  if (p.ai || p.ko || p.clash || p.rim || p.inverted || p.phase || w.scale !== 1) return 1;
+  if (challengeRemaining(w, p)) return 0.66;
+  if (p.stun) return 1;
   for (const o of w.fighters) {
     if (o === p || o.ko || o.clash) continue;
     const distance = (o.x - p.x) ** 2 + (o.z - p.z) ** 2;

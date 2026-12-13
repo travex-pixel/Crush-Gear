@@ -40,6 +40,7 @@ export function createWorld(ids: number[], arenaIndex = 0, seed = 1): World {
       saveUsed: false,
       telegraph: 0,
       opening: 0,
+      echo: 0,
       championship,
       cooldown: 0,
       counter: 0,
