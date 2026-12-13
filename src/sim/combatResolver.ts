@@ -49,8 +49,18 @@ export function surgeLabel(f: GearState, w: World) {
 }
 // Share the motor's exact eligibility window with the tactical HUD.
 export function canSidestep(w: World, f: GearState, o = target(w, f)) {
-  if (!o || f.ko || f.clash || f.inverted || f.rim || f.phase || f.stun || f.airborne ||
-      w.time < mechanics(f).slipReady) return false;
+  if (
+    !o ||
+    f.ko ||
+    f.clash ||
+    f.inverted ||
+    f.rim ||
+    f.phase ||
+    f.stun ||
+    f.airborne ||
+    w.time < mechanics(f).slipReady
+  )
+    return false;
   if (o.phase && cue(o) && !(o.phase === 'APEX' && o.phaseTime <= DODGE_WINDOW)) return false;
   const d = Math.hypot(o.x - f.x, o.z - f.z);
   const committed = o.phase === 'APEX' || (o.phase === 'CALLOUT' && o.phaseTime <= 0.15);
@@ -61,8 +71,11 @@ export function canSidestep(w: World, f: GearState, o = target(w, f)) {
 function sidestep(w: World, f: GearState) {
   const o = target(w, f);
   if (!o || !canSidestep(w, f, o)) return false;
-  const m = mechanics(f), committed = !!o.phase;
-  const dx = o.x - f.x, dz = o.z - f.z, d = Math.hypot(dx, dz);
+  const m = mechanics(f),
+    committed = !!o.phase;
+  const dx = o.x - f.x,
+    dz = o.z - f.z,
+    d = Math.hypot(dx, dz);
   const tx = -dz / d,
     tz = dx / d;
   const left = rimDistance(f.x + tx * 3, f.z + tz * 3),

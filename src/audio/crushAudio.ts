@@ -1,4 +1,16 @@
 // Original synthesizer patches and score. This module needs no sound files.
+import { cue as attackCue, phaseProgress, showdownProgress } from '../sim/combat/choreography.ts';
+import {
+  voices,
+  patches,
+  replacements,
+  dragon,
+  sword,
+  type Cue,
+  type Voice,
+  type Hit,
+  type Layer,
+} from './audioManifest.ts';
 import type { SimEvent } from '../sim/events.ts';
 import type { GearState, World } from '../sim/types.ts';
 
@@ -16,21 +28,6 @@ interface Motor {
   filter: BiquadFilterNode;
   gain: GainNode;
   pan: StereoPannerNode;
-}
-
-interface Hit {
-  kind?: OscillatorType | 'noise';
-  pitch: number;
-  end?: number;
-  length: number;
-  level: number;
-  at?: number;
-  attack?: number;
-  pan?: number;
-  band?: number;
-  fm?: number;
-  index?: number;
-  score?: boolean;
 }
 
 // Four bars in B minor. The final round adds an upper-register answer on the offbeats.
@@ -54,32 +51,6 @@ const leadBars = [
   [17, 14, -1, 12, 14, -1, 17, 19],
 ];
 
-// Each profile has a tuned pitch, interval contour in semitones and a physical
-// attack family. Timing is driven by the actual signature phase events.
-interface Voice {
-  base: number;
-  arc: readonly number[];
-  type: 'steel' | 'horn' | 'spin' | 'wind' | 'spark' | 'mist';
-}
-const voices: Readonly<Record<string, Voice>> = {
-  'Shining Sword Breaker': { base: 247, arc: [0, 7, 12, 19], type: 'steel' },
-  'Shining Crusher': { base: 185, arc: [12, 7, 0, 19], type: 'spark' },
-  'Hurricane Crush': { base: 93, arc: [0, 5, 7], type: 'horn' },
-  'Great Hurricane Crush': { base: 110, arc: [0, 7, 14, 19], type: 'wind' },
-  'Grand Slam Hammer': { base: 87, arc: [12, 7, 0], type: 'horn' },
-  'Fire Spinner': { base: 147, arc: [0, 4, 7, 11], type: 'spin' },
-  'Burning Inferno': { base: 130, arc: [0, 5, 10, 15], type: 'spin' },
-  'Lightning Flash': { base: 330, arc: [0, 12, 7, 15], type: 'spark' },
-  'Spinning Tornado': { base: 220, arc: [7, 0, 7, 12], type: 'wind' },
-  'Booster Tornado': { base: 165, arc: [0, 7, 12, 17], type: 'wind' },
-  'King of the Dragon Fighters': { base: 98, arc: [0, 3, 7, 14], type: 'horn' },
-  'Multi-Dragon': { base: 110, arc: [0, 7, 0, 12], type: 'spin' },
-  Kougessen: { base: 294, arc: [0, 5, 12], type: 'steel' },
-  'Fighting Tiger Killer Paw': { base: 123, arc: [3, 10, 15], type: 'steel' },
-  'Slipstream Pit-Maneuver': { base: 147, arc: [0, 7, 12], type: 'wind' },
-  'Misty Strike': { base: 392, arc: [7, 3, 0], type: 'mist' },
-  'Heaven Upper': { base: 98, arc: [0, 7, 19, 24], type: 'spark' },
-};
 const audienceSize: Readonly<Record<string, number>> = {
   tobita: 0.5,
   manganji: 0.29,
@@ -92,6 +63,12 @@ export class CrushAudio {
   private master?: GainNode;
   private fx?: GainNode;
   private score?: GainNode;
+  private bed?: GainNode;
+  private samples = new Map<Cue, AudioBuffer>();
+  private samplesRequest?: AbortController;
+  private marker = new Float64Array(4).fill(-1);
+  private climax = false;
+  private tension = 1;
   private crowdGain?: GainNode;
   private crowdFilter?: BiquadFilterNode;
   private audience?: AudioBufferSourceNode;
@@ -122,6 +99,7 @@ export class CrushAudio {
   private noiseOffset = 0;
 
   unlock(): void {
+    if (this.ctx?.state === 'closed') this.dispose();
     if (!this.ctx) {
       const Audio =
         window.AudioContext ||
@@ -130,12 +108,56 @@ export class CrushAudio {
       try {
         this.ctx = new Audio();
         this.buildMix(this.ctx);
+        this.loadSamples(this.ctx);
       } catch {
         this.dispose();
         return;
       }
     }
     if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {});
+  }
+
+  private loadSamples(ctx: AudioContext) {
+    const request = (this.samplesRequest = new AbortController());
+    for (const key of Object.keys(replacements) as Cue[]) {
+      const source = replacements[key]!;
+      fetch(source.url, { signal: request.signal })
+        .then(async (response) => {
+          if (!response.ok) return;
+          const clip = await ctx.decodeAudioData(await response.arrayBuffer());
+          if (!request.signal.aborted && clip.duration > 0 && clip.duration <= 2)
+            this.samples.set(key, clip);
+        })
+        .catch(() => {}); // Keep the synthesized patch if a device cannot decode the clip.
+    }
+  }
+
+  private cue(key: Cue, pan: number) {
+    const ctx = this.ctx;
+    if (!ctx || !this.fx || this.paused || this.muted || this.transients.size >= 64) return;
+    const clip = this.samples.get(key);
+    if (clip) {
+      const source = ctx.createBufferSource(),
+        gain = ctx.createGain(),
+        position = ctx.createStereoPanner();
+      source.buffer = clip;
+      gain.gain.value = clamp(replacements[key]!.level);
+      position.pan.value = clamp(pan, -1, 1);
+      source.connect(gain).connect(position).connect(this.fx);
+      this.transients.add(source);
+      source.onended = () => {
+        this.transients.delete(source);
+        source.disconnect();
+        gain.disconnect();
+        position.disconnect();
+      };
+      source.start();
+      return;
+    }
+    const t = ctx.currentTime;
+    for (const patch of patches[key] as Layer[]) {
+      this.note({ ...patch, at: t + (patch.delay ?? 0), pan: clamp(pan + (patch.pan ?? 0), -1, 1) });
+    }
   }
 
   spectator(active: boolean): void {
@@ -282,8 +304,11 @@ export class CrushAudio {
     this.master = main;
     this.fx = c.createGain();
     this.score = c.createGain();
+    // Keep critical feedback on its own bus while motors, crowd and music recede.
+    this.bed = c.createGain();
     this.fx.connect(compressor);
-    this.score.connect(compressor);
+    this.bed.connect(compressor);
+    this.score.connect(this.bed);
     this.score.gain.value = 0.62;
 
     // Two independently decorrelated channels keep the crowd outside the centered motors.
@@ -306,7 +331,7 @@ export class CrushAudio {
     this.crowdFilter.frequency.value = 630;
     this.crowdGain = c.createGain();
     this.crowdGain.gain.value = 0;
-    this.audience.connect(this.crowdFilter).connect(this.crowdGain).connect(this.fx);
+    this.audience.connect(this.crowdFilter).connect(this.crowdGain).connect(this.bed);
     this.audience.start();
   }
 
@@ -322,6 +347,7 @@ export class CrushAudio {
     this.nextBeat = 0;
     this.updateVolume();
     if (value) this.stopTails();
+    else if (this.ctx && this.ctx.state !== 'running') this.unlock();
   }
 
   private updateVolume(): void {
@@ -335,8 +361,9 @@ export class CrushAudio {
     const filter = c.createBiquadFilter(),
       gain = c.createGain(),
       pan = c.createStereoPanner();
-    body.type = 'sawtooth';
-    brushes.type = 'triangle';
+    const id = f.gear.id;
+    body.type = id === 'phoenix' ? 'triangle' : 'sawtooth';
+    brushes.type = id === 'gaiki' ? 'square' : 'triangle';
     // Start at idle so Web Audio's 440 Hz default never chirps on motor creation.
     body.frequency.value = 42;
     brushes.frequency.value = 126;
@@ -345,7 +372,7 @@ export class CrushAudio {
     gain.gain.value = 0;
     body.connect(filter);
     brushes.connect(filter);
-    filter.connect(gain).connect(pan).connect(this.fx!);
+    filter.connect(gain).connect(pan).connect(this.bed!);
     body.start();
     brushes.start();
     // One loop per running motor. Axle slip and weapon load continuously
@@ -361,15 +388,20 @@ export class CrushAudio {
     contact.connect(tread).connect(treadGain).connect(pan);
     contact.start(c.currentTime, (0.31 + f.id * 0.37) % this.noise!.duration);
     const weapon = f.gear.weapon || '';
-    const gearing = weapon.includes('SAW')
-      ? 5.13
-      : weapon.includes('DRILL')
-        ? 4.36
-        : weapon.includes('HORN')
-          ? 2.04
-          : weapon.includes('ROLLER')
-            ? 2.56
-            : 3.04;
+    const gearing =
+      id === 'phoenix'
+        ? 3.84
+        : id === 'gaiki'
+          ? 1.51
+          : weapon.includes('SAW')
+            ? 5.13
+            : weapon.includes('DRILL')
+              ? 4.36
+              : weapon.includes('HORN')
+                ? 2.04
+                : weapon.includes('ROLLER')
+                  ? 2.56
+                  : 3.04;
     return { body, brushes, contact, tread, treadGain, gearing, filter, gain, pan, lastMix: -1 };
   }
 
@@ -378,7 +410,16 @@ export class CrushAudio {
       speed = clamp(Math.hypot(f.vx, f.vz) / 22);
     const heavy = clamp((f.gear.mass - 0.85) / 1.0);
     const load = f.clash > 0 ? 1 : f.phase === 'WINDUP' || f.phase === 'APEX' ? 0.7 : 0;
-    const fundamental = (42 + 258 * rpm) * (1 - 0.19 * heavy) * (1 - 0.09 * load);
+    const phoenix = f.gear.id === 'phoenix',
+      gaiki = f.gear.id === 'gaiki';
+    const wear = clamp(((f.wheelDamage || 0) + (f.weaponDamage || 0)) / 160);
+    const flutter = (0.004 + wear * 0.042) * Math.sin(t * (gaiki ? 44 : 71));
+    const fundamental =
+      (42 + 258 * rpm) *
+      (1 - 0.19 * heavy) *
+      (1 - 0.09 * load) *
+      (phoenix ? 1.09 : gaiki ? 0.73 : 1) *
+      (1 + flutter);
     m.body.frequency.setTargetAtTime(fundamental, t, 0.054);
     m.brushes.frequency.setTargetAtTime(fundamental * m.gearing + 33 * load, t, 0.04);
     const slip = clamp(Math.abs(f.vx * Math.cos(f.yaw || 0) - f.vz * Math.sin(f.yaw || 0)) / 10);
@@ -388,15 +429,54 @@ export class CrushAudio {
       f.airborne > 0 || f.rim > 0 || f.ko
         ? 0
         : clamp(0.09 * speed + 0.6 * slip + grip * spinning + 0.52 * load);
-    m.tread.frequency.setTargetAtTime(390 + 1200 * speed + 1600 * slip + 800 * load, t, 0.04);
+    const treadTone = f.wheel === 'HIGH_SPEED_SPIKE' ? 1.25 : f.wheel === 'WIDE_GRIP' ? 0.76 : 1;
+    m.tread.frequency.setTargetAtTime(
+      (390 + 1200 * speed + 1600 * slip + 800 * load) * treadTone,
+      t,
+      0.04,
+    );
     m.treadGain.gain.setTargetAtTime(friction * 0.135 * share, t, 0.024);
-    m.filter.frequency.setTargetAtTime(440 + 1850 * rpm + 620 * load, t, 0.075);
+    m.filter.frequency.setTargetAtTime((440 + 1850 * rpm + 620 * load) * (gaiki ? 0.57 : 1), t, 0.075);
     m.pan.pan.setTargetAtTime(clamp(f.x / 15, -0.78, 0.78), t, 0.09);
     m.gain.gain.setTargetAtTime(
-      f.ko ? 0 : (0.004 + 0.023 * rpm + 0.009 * speed + 0.015 * load) * share,
+      f.ko || f.battery === 0
+        ? 0
+        : (0.004 + 0.023 * rpm + 0.009 * speed + 0.015 * load) * share * (gaiki ? 0.87 : 1),
       t,
       0.055,
     );
+  }
+
+  // Cross phase markers using the pose clock, even in half-speed spectator
+  // mode. A reset, evade or skipped replay cannot schedule a later fake hit.
+  private manifestation(w: World, now: number) {
+    let level = 1;
+    for (const f of w.fighters) {
+      if (this.racing && f.damage >= 65) this.climax = true;
+      if (f.phase !== 'APEX' || f.ko) {
+        this.marker[f.id] = -1;
+        continue;
+      }
+      const duel = showdownProgress(f);
+      const choreography = attackCue(f);
+      if (!choreography) continue;
+      const normalized = duel >= 0 ? Math.min(1, duel * 2) : phaseProgress(f);
+      // Leave space for the contact and again for a showdown break.
+      const hush = duel >= 0 ? (duel > 0.455 && duel < 0.5) || duel > 0.956 : normalized > 0.915;
+      level = Math.min(level, hush ? 0.025 : 0.5);
+      const previous = this.marker[f.id];
+      const pan = clamp(f.x / 15, -0.4, 0.4);
+      const sequence = choreography.gear === 'phoenix' ? sword : dragon;
+      for (const [progress, key, offset] of sequence) {
+        if (progress > normalized) break;
+        if (progress > previous && normalized - progress < 0.14) this.cue(key, pan + offset);
+      }
+      this.marker[f.id] = normalized;
+    }
+    if (level !== this.tension) {
+      this.bed!.gain.setTargetAtTime(level, now, level < this.tension ? 0.013 : 0.055);
+      this.tension = level;
+    }
   }
 
   update(w: World, dt: number): void {
@@ -404,6 +484,7 @@ export class CrushAudio {
     const c = this.ctx;
     if (!c || c.state !== 'running' || this.paused || !this.fx) return;
     const t = c.currentTime;
+    this.manifestation(w, t);
     this.heat = Math.max(0, this.heat - Math.min(0.2, dt) * 0.39);
     // Inversion warnings follow simulation time, independent of the motor mixer.
     if (this.staged) {
@@ -432,7 +513,11 @@ export class CrushAudio {
             motor.lastMix = t;
             this.motorLevel(f, motor, t, index === 1 ? 1 : 0.66);
           }
-          if (f.clash > 0 && !f.ko) lock = Math.max(lock, f.clash);
+          if (f.clash > 0 && !f.ko) {
+            const duel = showdownProgress(f);
+            // The two charging machines have not touched yet in the first half.
+            if (duel < 0 || (duel >= 0.5 && duel < 0.956)) lock = Math.max(lock, f.clash);
+          }
         }
         if (lock > 0 && t >= this.nextArc) {
           const charge = clamp(1 - lock / this.clashLength);
@@ -483,6 +568,7 @@ export class CrushAudio {
       Math.max(0.001, h.level),
       at + Math.min(h.attack ?? 0.004, h.length / 2),
     );
+    if (h.hold) gain.gain.setValueAtTime(h.level, at + (h.attack ?? 0.004) + h.hold);
     gain.gain.exponentialRampToValueAtTime(0.0001, end);
     let src: OscillatorNode | AudioBufferSourceNode;
     let mod: OscillatorNode | undefined,
@@ -590,7 +676,7 @@ export class CrushAudio {
   }
 
   private music(now: number): void {
-    const final = this.round >= 3;
+    const final = this.round >= 3 || this.climax;
     const pulse = 60 / (final ? 154 : 133) / 2;
     if (this.nextBeat < now - 0.1) this.nextBeat = now;
     while (this.nextBeat < now + 0.13) {
@@ -705,6 +791,22 @@ export class CrushAudio {
 
   private attackPhase(e: SimEvent, pan: number, t: number): void {
     const { base, type } = this.cueByActor.get(e.actor) ?? voices['Shining Sword Breaker'];
+    if (e.text === 'CALLOUT') {
+      this.duck(t, 0.41);
+      this.note({
+        pitch: base,
+        end: base * 1.5,
+        length: 0.38,
+        hold: 0.11,
+        attack: 0.064,
+        fm: base * 1.9,
+        index: base,
+        level: 0.071,
+        pan,
+      });
+      this.note({ kind: 'noise', pitch: 1780, end: 450, length: 0.21, level: 0.16, pan: -pan });
+      return;
+    }
     if (e.text === 'APEX') {
       this.note({ kind: 'noise', pitch: 430, end: 3700, attack: 0.135, length: 0.27, level: 0.2, pan });
       return;
@@ -796,7 +898,8 @@ export class CrushAudio {
       for (const [id, motor] of this.gears) this.releaseMotor(id, motor);
       this.heat = 1;
     }
-    if (e.type === 'ko' || e.type === 'super-clash') this.touch(32);
+    if (e.type === 'ko' || e.text === 'AERIAL LOCK' || (e.type === 'clash-win' && e.value === 2))
+      this.touch(32);
     else if (
       e.actor === 0 &&
       (e.type === 'perfect' || e.type === 'counter' || e.type === 'clash-win' || e.type === 'save')
@@ -817,7 +920,7 @@ export class CrushAudio {
     }
     switch (e.type) {
       case 'launch':
-        this.note({ kind: 'noise', pitch: 920, length: 0.15, level: 0.26, band: 0.65 });
+        this.cue('ignition', 0);
         break;
       case 'setup':
         this.stinger([52, 59], 0.08);
@@ -863,10 +966,18 @@ export class CrushAudio {
           pan,
         });
         break;
+      case 'whiff':
+        this.cue('whiff', pan);
+        break;
       case 'telegraph':
-        this.note({ pitch: 255, end: 535, length: 0.12, level: 0.045, pan });
+        if (e.target === 0 && !this.watching) this.cue('incoming', pan);
+        else this.note({ pitch: 255, end: 535, length: 0.12, level: 0.045, pan });
         break;
       case 'impact':
+        if (e.text === 'AERIAL LOCK') this.cue('airLock', pan);
+        if (e.text === 'Shining Sword Breaker') this.cue('swordHit', pan);
+        if (e.text === 'King of the Dragon Fighters' || e.text === 'Multi-Dragon')
+          this.cue('dragonHit', pan);
         this.ping(e.text === 'PUNISH' ? 1 : severity, pan);
         this.heat = Math.max(this.heat, 0.15 + 0.48 * severity);
         break;
@@ -874,11 +985,16 @@ export class CrushAudio {
       case 'super-clash':
         this.clashLength = e.value || 0.78;
         this.nextArc = t + 0.12;
-        this.ping(e.type === 'super-clash' ? 1 : 0.7, pan);
+        if (e.type === 'super-clash') {
+          this.marker.fill(-1);
+          this.duck(t, 0.58);
+          this.note({ pitch: 74, end: 197, length: 0.52, level: 0.1, attack: 0.11 });
+        } else this.ping(0.7, pan);
         this.heat = 0.75;
         break;
       case 'counter':
       case 'clash-win':
+        if (e.type === 'clash-win' && e.value === 2) this.cue('airBreak', pan);
         this.ping(0.92, pan);
         this.stinger(e.type === 'counter' ? [71, 78] : [66, 73, 78], 0.046, 0.071);
         this.heat = 0.9;
@@ -951,7 +1067,10 @@ export class CrushAudio {
   }
 
   stop(): void {
-    this.staged = this.racing = false;
+    this.staged = this.racing = this.climax = false;
+    this.marker.fill(-1);
+    this.tension = 1;
+    if (this.ctx) this.bed?.gain.setTargetAtTime(1, this.ctx.currentTime, 0.014);
     this.nextBeat = this.nextArc = this.heat = this.nextZenith = 0;
     if (this.ctx && this.score) {
       this.score.gain.cancelScheduledValues(this.ctx.currentTime);
@@ -974,6 +1093,12 @@ export class CrushAudio {
     this.master?.disconnect();
     this.fx?.disconnect();
     this.score?.disconnect();
+    this.bed?.disconnect();
+    this.samplesRequest?.abort();
+    this.samples.clear();
+    this.transients.clear();
+    this.nextMotorUpdate = this.nextSelection = 0;
+    this.lastTitle = -10;
     if (this.ctx && this.ctx.state !== 'closed') void this.ctx.close().catch(() => {});
     this.ctx = undefined;
     this.audience = undefined;

@@ -68,24 +68,24 @@ for (const delay of [51, 52]) {
   const w = setup();
   const [a, b] = w.fighters;
   command(w, a, 'signature');
-  for (let i=0; i<delay; i++) tick(w);
+  for (let i = 0; i < delay; i++) tick(w);
   assert.ok(command(w, b, 'signature'));
   assert.equal(a.clash > 0, delay === 51, 'Only activations within 0.85s contest the clash');
 }
 {
   const w = setup();
-  const [a,b] = w.fighters;
-  a.x=-3;
-  b.x=3;
-  command(w,b,'signature');
-  b.phase='APEX';
-  b.phaseTime=0.41;
-  assert.equal(canSidestep(w,a),false);
-  b.phaseTime=0.39;
-  assert.equal(canSidestep(w,a),true);
-  command(w,a,'spin');
-  assert.equal(canSidestep(w,a),false);
-  assert.ok(Math.abs(a.vz)>10, 'Dodge changes the actual approach line');
+  const [a, b] = w.fighters;
+  a.x = -3;
+  b.x = 3;
+  command(w, b, 'signature');
+  b.phase = 'APEX';
+  b.phaseTime = 0.41;
+  assert.equal(canSidestep(w, a), false);
+  b.phaseTime = 0.39;
+  assert.equal(canSidestep(w, a), true);
+  command(w, a, 'spin');
+  assert.equal(canSidestep(w, a), false);
+  assert.ok(Math.abs(a.vz) > 10, 'Dodge changes the actual approach line');
 }
 for (const attacker of [0, 1]) {
   const w = setup(),

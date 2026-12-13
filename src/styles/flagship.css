@@ -1149,3 +1149,202 @@ button.ignite:after {
     display: none;
   }
 }
+
+/* Versus is a live two-machine shot. Keep the middle band open. */
+#versus.duo {
+  background:
+    linear-gradient(103deg, #0060ff30 49.85%, #92f3ffa6 49.96%, #ffbb6099 50%, #ab160828 50.2%),
+    linear-gradient(#020924, transparent 38% 60%, #030718);
+  padding: calc(var(--top) + 2vh) 0 calc(var(--bottom) + 9vh);
+}
+#versus.duo > small {
+  position: relative;
+  z-index: 1;
+  background: #010b28c9;
+  padding: 4px 14px;
+  letter-spacing: 0.15em;
+}
+#versus aside {
+  position: absolute;
+  top: calc(var(--top) + 4vh);
+  display: flex;
+  width: 100%;
+  height: 27vh;
+  overflow: hidden;
+  pointer-events: none;
+}
+#versus figure {
+  margin: 0;
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 1vw;
+  padding-inline: 6%;
+  background:
+    repeating-linear-gradient(-12deg, transparent 0 9%, #bbebff4a 9.4%, transparent 9.8%),
+    linear-gradient(100deg, #03429d 29%, transparent 90%);
+  clip-path: polygon(0 6%, 100% 30%, 95% 82%, 0 99%);
+}
+#versus figure:nth-child(2) {
+  flex-direction: row-reverse;
+  background:
+    repeating-linear-gradient(12deg, transparent 0 9%, #ffe8c04a 9.4%, transparent 9.8%),
+    linear-gradient(-100deg, #b62312 29%, transparent 90%);
+  clip-path: polygon(0 30%, 100% 6%, 100% 99%, 5% 82%);
+}
+#versus .pilot-portrait {
+  height: 96%;
+  width: auto;
+  max-width: 44%;
+  filter: drop-shadow(0 4px 0 #001130aa);
+}
+#versus figure:nth-child(2) svg {
+  transform: scaleX(-1);
+}
+#versus figcaption {
+  font: italic 900 clamp(16px, 2.45vw, 48px) / 1 var(--display);
+  text-transform: uppercase;
+  max-width: 10em;
+  text-shadow: 2px 2px 1px #040821;
+}
+#versus.duo strong {
+  top: 49%;
+  font-size: 12vmin;
+}
+#versus.duo span {
+  border-top: 3px solid var(--c);
+  padding: 1.1vh 2px;
+}
+#versus.duo b {
+  font-size: clamp(20px, min(4.1vw, 8.8vh), 64px);
+}
+.reaction {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 700 19px var(--display);
+  color: var(--ice);
+}
+.reaction svg {
+  height: clamp(36px, 7vh, 76px);
+  width: auto;
+}
+.turn-zone button.parts-key {
+  position: absolute;
+  bottom: 1%;
+  left: 50%;
+  translate: -50% 0;
+  width: auto;
+  height: auto;
+  min-height: 40px;
+  color: white;
+  background: #03132ee6;
+  border: 1px solid #59cfff;
+  font: italic 900 18px var(--display);
+  padding: 6px 20px;
+  white-space: nowrap;
+}
+.parts-pane button {
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(14px, 1.3vw, 20px);
+  padding: 4px;
+}
+.parts-pane [data-do^='paint'] {
+  border-bottom: 4px solid var(--ice);
+}
+.parts-pane [data-do='paint:1'] {
+  border-bottom-color: #ff464b;
+}
+.parts-pane [data-do='paint:2'] {
+  border-bottom-color: #22d7c2;
+}
+.parts-pane [data-do='paint:3'] {
+  border-bottom-color: #a577ff;
+}
+@media (max-aspect-ratio: 10/11) {
+  #versus.duo {
+    padding-top: calc(var(--top) + 7vh);
+    padding-bottom: calc(var(--bottom) + 19vh);
+  }
+  #versus aside {
+    top: calc(var(--top) + 12vh);
+    height: 24vh;
+  }
+  #versus figure,
+  #versus figure:nth-child(2) {
+    display: grid;
+    place-items: center;
+    padding: 0;
+    clip-path: none;
+  }
+  #versus .pilot-portrait {
+    position: absolute;
+    bottom: 16%;
+    height: 84%;
+    max-width: 100%;
+  }
+  #versus figcaption {
+    position: absolute;
+    bottom: 2%;
+    font-size: 4.45vw;
+  }
+  #versus.duo > small {
+    font-size: 14px;
+  }
+  #versus.duo strong {
+    top: 38%;
+  }
+  #versus.duo b {
+    font-size: 6.5vw;
+  }
+  .turn-zone button.parts-key {
+    bottom: 5%;
+  }
+}
+@media (max-height: 500px), (max-height: 700px) and (max-aspect-ratio: 10/11) {
+  .reaction {
+    display: none;
+  }
+  .parts-pane button {
+    min-height: 32px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still) #versus figure {
+    animation: pilot-cut 0.34s cubic-bezier(0.15, 0.8, 0.26, 1) both;
+  }
+  body:not(.still) #versus figure + figure {
+    animation-delay: 0.085s;
+    --entry: 90%;
+  }
+  body:not(.still) #versus strong {
+    animation: vs-slam 0.3s 0.28s both;
+  }
+  @keyframes pilot-cut {
+    from {
+      transform: translateX(var(--entry, -90%));
+    }
+  }
+  @keyframes vs-slam {
+    from {
+      scale: 2.4;
+      opacity: 0;
+    }
+    to {
+      scale: 1;
+      opacity: 1;
+    }
+  }
+}
+body.still *,
+body.still *:before,
+body.still *:after {
+  animation: none !important;
+  transition: none !important;
+}
+body.low-flash #board *,
+body.low-flash #launchBay * {
+  animation-iteration-count: 1 !important;
+}

@@ -856,3 +856,207 @@
     font-size: clamp(20px, 6vh, 28px);
   }
 }
+
+/* Portraits live on the outside edges of the score strip. Narrow screens
+   keep both meter widths by flanking the broadcast controls instead. */
+#board .fight-pilot {
+  position: absolute;
+  width: 73px;
+  height: 74px;
+  top: 4px;
+  left: 0;
+  background:
+    repeating-linear-gradient(155deg, transparent, transparent 6px, #fff2 7px, transparent 8px 12px),
+    linear-gradient(145deg, #112449, #1479bb 70%, #7af9ff);
+  border-right: 2px solid var(--ice);
+  clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%);
+  overflow: hidden;
+  pointer-events: none;
+}
+#board .fight-pilot[data-side='rightGear'] {
+  left: auto;
+  right: 0;
+  transform: scaleX(-1);
+  border-color: var(--speed);
+  background:
+    repeating-linear-gradient(155deg, transparent, transparent 6px, #fff2 7px, transparent 8px 12px),
+    linear-gradient(145deg, #3e122b, #b61f29 70%, #ffb853);
+}
+#board .fight-pilot .pilot-portrait {
+  width: 105%;
+  height: 105%;
+  display: none;
+  position: absolute;
+  left: -8%;
+  bottom: -3%;
+  stroke: none;
+  fill: none;
+}
+#board .fight-pilot[data-mood='focus'] svg:nth-child(1),
+#board .fight-pilot[data-mood='shout'] svg:nth-child(2),
+#board .fight-pilot[data-mood='hurt'] svg:nth-child(3),
+#board .fight-pilot[data-mood='win'] svg:nth-child(4) {
+  display: block;
+}
+#board .fight-pilot[data-mood='hurt'] {
+  background: #ff7061;
+}
+#board .fight-pilot[data-mood='shout'] {
+  background: #ffd45f;
+}
+#board .fight-pilot[data-mood='shout'] svg {
+  transform: scale(1.18);
+  transform-origin: 65% 53%;
+}
+#board #leftGear {
+  padding-left: 78px;
+}
+#board #rightGear {
+  padding-right: 78px;
+}
+@media (max-width: 1050px), (max-height: 600px) {
+  #board .fight-pilot {
+    width: 63px;
+    height: 65px;
+  }
+  #board #leftGear {
+    padding-left: 69px;
+  }
+  #board #rightGear {
+    padding-right: 69px;
+  }
+}
+@media (max-width: 640px), (orientation: portrait) {
+  #board #leftGear {
+    padding-left: 6px;
+  }
+  #board #rightGear {
+    padding-right: 6px;
+  }
+  #board .fight-pilot {
+    width: 48px;
+    height: 44px;
+    top: 76px;
+    border-block: 1px solid var(--ice);
+  }
+}
+@media (orientation: portrait) and (min-width: 641px) {
+  #board .fight-pilot {
+    top: 99px;
+    width: 64px;
+    height: 60px;
+  }
+}
+@media (orientation: landscape) and (min-width: 536px) and (max-width: 640px),
+  (max-width: 365px),
+  (max-height: 460px) and (max-width: 535px) {
+  #board .fight-pilot {
+    display: none;
+  }
+}
+
+/* The timing strip uses the game's actual countdown. Gold marks the final
+   0.30 seconds. The cursor stops when the player commits to a release. */
+#launchBay.dock .launch-track,
+#board #eventTicker i {
+  position: absolute;
+  height: 5px;
+  background: #102442;
+  border: 1px solid #091426;
+  box-shadow: 0 1px 0 #fff6;
+  bottom: 0;
+  left: 7%;
+  right: 7%;
+}
+#launchBay.dock .launch-track {
+  background: linear-gradient(90deg, #2b5173 89.28%, #ffcc45 89.28% 100%);
+  height: 7px;
+  left: 19%;
+  right: 19%;
+}
+#board #eventTicker:is([data-cue=''], :not([data-cue])) i {
+  display: none;
+}
+#board #eventTicker:not([data-cue='']) {
+  transition: none;
+  min-width: min(172px, 92vw);
+  padding: 3px 12px 8px;
+  letter-spacing: 0.02em;
+  font: italic 900 clamp(15px, 1.7vw, 21px) / 1.05 var(--fight-font);
+  background: #071630f2;
+  color: #fff;
+  clip-path: var(--cut);
+}
+#board #eventTicker[data-cue='dash'] {
+  --fill: #ff9c26;
+}
+#board #eventTicker[data-cue='signature'] {
+  --fill: var(--gold);
+}
+#board #eventTicker[data-cue='spin'] {
+  --fill: var(--ice);
+}
+#board #eventTicker[data-cue='surge'] {
+  --fill: #ff4962;
+}
+#board #eventTicker i {
+  background: linear-gradient(90deg, var(--fill) var(--cursor), #364463 var(--cursor));
+}
+#board #eventTicker[data-cue='beat'] i {
+  background: linear-gradient(90deg, #2b5173 43%, #ffcc45 43% 61%, #2b5173 61%);
+}
+#board #eventTicker.on-beat {
+  color: #ffdb6d;
+  background: #572407;
+}
+#launchBay.dock .launch-track::after,
+#board #eventTicker[data-cue='beat'] i::after {
+  content: '';
+  position: absolute;
+  left: var(--cursor);
+  width: 4px;
+  height: 11px;
+  background: white;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 3px 1px #112742;
+}
+
+#board #score.pressure {
+  width: 100%;
+  height: 10px;
+  background: linear-gradient(90deg, var(--ice) var(--share), var(--speed) var(--share));
+  box-shadow: inset 0 -3px #06102444;
+  position: relative;
+  transform: skewX(-17deg);
+}
+#board #score.pressure::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: var(--share);
+  width: 3px;
+  transform: translateX(-50%);
+  background: white;
+  box-shadow: 0 0 4px #091529;
+}
+@media (max-width: 640px) {
+  #board #boutNo {
+    font-size: 12px;
+    letter-spacing: 0.03em;
+  }
+}
+@media (max-width: 420px) {
+  #board #speedBtn:not([hidden]) ~ #cameraBtn span {
+    display: none;
+  }
+  #board .fight-tools:has(#speedBtn:not([hidden])) {
+    gap: 2px;
+  }
+}
+@media (orientation: portrait) and (min-width: 641px) {
+  #board .fight-readings {
+    margin-top: 88px;
+  }
+}

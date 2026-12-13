@@ -47,7 +47,7 @@ for (const entry of ['index.html', 'legacy.html', 'play', 'assets', 'media']) {
 }
 for (const file of previous) {
   if (
-    /^(index|legacy|fonts|zenith|three\.module)-[\w-]{8}\.(js|css)$/.test(file) &&
+    /^(index|legacy|localBuilder|fonts|zenith|three\.module)-[\w-]{8}\.(js|css)$/.test(file) &&
     !current.has('assets/' + file)
   ) {
     fs.unlinkSync(path.join(assetsDir, file));

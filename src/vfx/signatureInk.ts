@@ -1,3 +1,4 @@
+import { cue } from '../sim/combat/choreography.ts';
 import type { GearState } from '../sim/types.ts';
 import type { Ink } from './projector.ts';
 const TAU = Math.PI * 2;
@@ -5,7 +6,8 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** All geometry here lives in deck coordinates, including the corkscrews on the airborne strikes. */
 export function signatureInk(ink: Ink, f: GearState, target: GearState | undefined, time: number) {
-  if (!f.phase || f.phase === 'RECOVERY') return;
+  // Models with an authored spirit receive depth-tested 3D effects.
+  if (!f.phase || f.phase === 'RECOVERY' || cue(f)) return;
   const name = (f.signature || f.gear.moves[f.moveIndex] || '').toLowerCase();
   const { x, z } = f,
     y = f.y + 0.16;

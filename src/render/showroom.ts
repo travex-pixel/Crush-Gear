@@ -2,6 +2,7 @@ import * as T from 'three';
 import { studioLighting } from './arena.ts';
 import { GearModel } from './gears.ts';
 import { createWorld } from '../sim/game/world.ts';
+import { customGear } from '../sim/game/workshop.ts';
 import { gears } from '../sim/data/gears.ts';
 import type { Settings } from '../sim/types.ts';
 
@@ -184,6 +185,8 @@ export class Showroom {
   private models: GearModel[] = [];
   private ids = [-1, -1];
   private shadows: T.Mesh[] = [];
+  exploded = false;
+  private split = 0;
   private time = 0;
   private reveal = 0;
   private last: Exhibit | null = null;
@@ -226,6 +229,10 @@ export class Showroom {
     this.azimuth += x * 0.011;
     this.elevation = T.MathUtils.clamp(this.elevation + y * 0.006, 0.06, 1.51);
   }
+  magnify(ratio: number) {
+    this.zoom = T.MathUtils.clamp(this.zoom * ratio, 0.7, 1.95);
+    this.lastDrag = this.time;
+  }
   inspect() {
     this.zoom = this.zoom === 1 ? 1.37 : 1;
     this.lastDrag = this.time;
@@ -249,6 +256,11 @@ export class Showroom {
       this.zoom = 1;
     }
     this.reveal = Math.min(1, this.reveal + dt * 2.45);
+    const targetSplit = Number(this.exploded && view === 'garage');
+    this.split =
+      reduced || (!targetSplit && view !== 'garage')
+        ? targetSplit
+        : T.MathUtils.damp(this.split, targetSplit, 10, dt);
     const u = (1 - this.reveal) ** 3;
     const spin = reduced ? 0 : Math.sin(this.time * 0.64) * 0.13;
     const height = innerHeight,
@@ -274,7 +286,8 @@ export class Showroom {
         : Math.min(width * (home ? 0.565 : 0.548), height * 1.24);
     const aspect = width / height;
     const distance =
-      ((vs ? 3.95 : 3.88) * height) / (2 * Math.tan((31 * Math.PI) / 360) * pixels * this.zoom);
+      ((1 + this.split * 0.21) * ((vs ? 3.95 : 3.88) * height)) /
+      (2 * Math.tan((31 * Math.PI) / 360) * pixels * this.zoom);
     const camera = this.camera;
     camera.position.set(
       0,
@@ -294,15 +307,19 @@ export class Showroom {
         continue;
       }
       const id = i ? other : index;
-      if (this.ids[i] !== id) {
+      const player =
+        i === 0 && index === cfg.gear && view !== 'opponent' && view !== 'ladder' && view !== 'defeat';
+      const variant = player && cfg.swap;
+      const gear = customGear(gears[id], variant);
+      if (this.ids[i] !== id || this.pose.fighters[i].gear !== gear) {
         this.models[i]?.dispose();
         this.ids[i] = id;
-        this.models[i] = new GearModel(this.scene, gears[id]);
+        this.models[i] = new GearModel(this.scene, gear);
       }
       const f = this.pose.fighters[i];
-      f.gear = gears[id];
-      f.wheel = cfg.wheel;
-      f.vt = cfg.vt;
+      f.gear = gear;
+      f.wheel = player ? cfg.wheel : 'NORMAL_BALANCED';
+      f.vt = player ? cfg.vt : 'BALANCED';
       f.rpm = 3400 + u * 11000;
       f.x = vs ? (i ? 1 : -1) * (2.12 + u * 4.3) : 0;
       f.z = 0;
@@ -310,6 +327,8 @@ export class Showroom {
       if (!home && !vs && !result && !reduced && this.time - this.lastDrag > 3)
         this.azimuth += dt * 0.17;
       const model = this.models[i];
+      model.explode = this.split;
+      model.paint = player ? (cfg.paint ?? 0) : 0;
       model.root.visible = true;
       model.update(f, dt);
       this.shadows[i].position.set(f.x, -0.015, 0);

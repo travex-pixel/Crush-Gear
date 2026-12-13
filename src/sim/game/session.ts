@@ -49,9 +49,9 @@ export class Session {
   configure(patch: Partial<Settings>) {
     const next = { ...this.settings, ...patch };
     if (!gears[next.gear]) return false;
-    if(next.gear!==this.settings.gear){
-      next.swap=patch.swap??false;
-      next.paint=patch.paint??0;
+    if (next.gear !== this.settings.gear) {
+      next.swap = patch.swap ?? false;
+      next.paint = patch.paint ?? 0;
     }
     if (next.gear !== this.settings.gear && patch.move === undefined) next.move = 0;
     if (!gears[next.gear].tornado && next.launch === 'tornado') next.launch = 'center';
@@ -112,7 +112,7 @@ export class Session {
     this.replace(roster(s, index), s.arena, index);
     const w = this.world;
     this.screen = 'launch';
-    if(index===1 || s.mode!=='team') w.fighters[0].gear=customGear(w.fighters[0].gear,s.swap);
+    if (index === 1 || s.mode !== 'team') w.fighters[0].gear = customGear(w.fighters[0].gear, s.swap);
     this.replay.reset(w);
     this.remaining = 2.8;
     this.clock = 90;

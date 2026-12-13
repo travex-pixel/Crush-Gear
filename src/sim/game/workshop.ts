@@ -13,9 +13,11 @@ export function customGear(stock: Gear, swap = false): Gear {
   const cached = hybrids.get(stock);
   if (cached) return cached;
   const heavy = stock.id === 'phoenix';
-  const pair = gears.find(g => g.id === (heavy ? 'gaiki' : 'phoenix'))!;
+  const pair = gears.find((g) => g.id === (heavy ? 'gaiki' : 'phoenix'))!;
   const gear = {
-    ...stock, weapon: pair.weapon, rear: pair.rear,
+    ...stock,
+    weapon: pair.weapon,
+    rear: pair.rear,
     power: stock.power * (heavy ? 1.09 : 0.91),
     speed: stock.speed * (heavy ? 0.91 : 1.09),
     mass: stock.mass + (heavy ? 0.13 : -0.13),
@@ -32,7 +34,7 @@ export function decisionRate(w: World) {
   if (p.ai || p.ko || p.clash || p.rim || p.inverted || p.phase || p.stun || w.scale !== 1) return 1;
   for (const o of w.fighters) {
     if (o === p || o.ko || o.clash) continue;
-    const distance = (o.x-p.x)**2 + (o.z-p.z)**2;
+    const distance = (o.x - p.x) ** 2 + (o.z - p.z) ** 2;
     if (o.phase === 'APEX' && o.phaseTime <= DODGE_WINDOW && distance < 64) return 0.55;
     if (!o.phase && o.telegraph > 0 && distance < 31.36) return 0.62;
   }

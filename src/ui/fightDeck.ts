@@ -3,7 +3,14 @@ import type { Session } from '../sim/game/session.ts';
 import type { Command, Launch, GearState, World } from '../sim/types.ts';
 import type { SimEvent } from '../sim/events.ts';
 import { mechanics } from '../sim/combat/state.ts';
-import { surgeLabel } from '../sim/combatResolver.ts';
+import { pilotLine, pilotPortrait, type Mood } from './pilots.ts';
+import {
+  CLASH_WINDOW,
+  DODGE_WINDOW,
+  onBeat,
+  showdownProgress,
+} from '../sim/combat/choreography.ts';
+import { canSidestep, surgeLabel } from '../sim/combatResolver.ts';
 import { signatureCost } from '../sim/combat/signatures.ts';
 import { asset, BADGES } from '../render/assetManifest.ts';
 import '../styles/fightDeck.css';
@@ -48,6 +55,10 @@ const actions: Record<Command, string> = {
 // Cache the nodes so the live scoreboard never replaces a control under a thumb.
 class Plate {
   private root: HTMLElement;
+  private portrait = document.createElement('div');
+  private pilot?: GearState;
+  private lastDamage = 0;
+  private hurtUntil = 0;
   private cells: NodeListOf<HTMLElement>;
   private data: NodeListOf<HTMLElement>;
   private readings: HTMLElement;
@@ -63,9 +74,40 @@ class Plate {
     this.readings = root.lastElementChild as HTMLElement;
     this.readings.dataset.side = id;
     this.data = this.readings.querySelectorAll('b');
+    this.portrait.className = 'fight-pilot';
+    this.portrait.dataset.side = id;
+    root.after(this.portrait);
     root.parentElement!.append(this.readings);
   }
-  paint(f: GearState, expanded: boolean) {
+  // Expressions track real damage and action states. Populate only once per
+  // pilot switch so a string of impacts doesn't reconstruct SVGs mid-fight.
+  private expression(f: GearState, winner: number) {
+    const badge = this.portrait;
+    if (this.pilot !== f) {
+      this.pilot = f;
+      this.hurtUntil = 0;
+      this.lastDamage = f.damage;
+      badge.innerHTML = (['focus', 'shout', 'hurt', 'win'] as const)
+        .map((mood) => pilotPortrait(f.gear.id, mood))
+        .join('');
+      badge.setAttribute('aria-label', f.gear.fighter);
+      badge.setAttribute('role', 'img');
+    }
+    if (f.damage - this.lastDamage >= 2 && !f.phase) this.hurtUntil = f.timer + 0.44;
+    this.lastDamage = f.damage;
+    const mood: Mood = f.ko
+      ? 'hurt'
+      : f.id === winner
+        ? 'win'
+        : f.inverted || f.rim || f.timer < this.hurtUntil
+          ? 'hurt'
+          : f.clash || f.counter || f.telegraph || (f.phase && f.phase !== 'RECOVERY')
+            ? 'shout'
+            : 'focus';
+    attr(badge, 'data-mood', mood);
+  }
+  paint(f: GearState, expanded: boolean, winner: number) {
+    this.expression(f, winner);
     const el = this.cells;
     text(el[0], f.gear.name);
     text(el[1], f.gear.code);
@@ -120,6 +162,10 @@ export class FightDeck {
   private eventUntil = 0;
   private eventLabel = '';
   private eventRank = 0;
+  private lastLine = -10;
+  private canEvade = false;
+  private opening = false;
+  private challenge = false;
   private detailDelay = 0;
   private surge = '';
   private armed = false;
@@ -129,6 +175,7 @@ export class FightDeck {
     this.a = a;
     $('leftGear').parentElement!.className = 'fight-bug';
     $('clock').parentElement!.className = 'fight-clock';
+    $('eventTicker').innerHTML = '<span></span><i aria-hidden="true"></i>';
     const tools = $('pauseBtn').parentElement!;
     tools.className = 'fight-tools';
     tools.innerHTML = `
@@ -187,7 +234,7 @@ export class FightDeck {
         }
       };
     });
-    this.bay.innerHTML = `<div id="launchPrompt" aria-live="polite"><b id="setupCall"></b></div>
+    this.bay.innerHTML = `<div id="launchPrompt" aria-live="polite"><b id="setupCall"></b><i class="launch-track" aria-hidden="true"></i></div>
   <div class="launch-inputs">${lines.map(([id, name, path]) => `<button data-do="line-${id}">${svg(path)}${name}</button>`).join('')}
   <button id="releaseGear" aria-label="Launch, release on gold" aria-keyshortcuts="Space"><i></i><span>Launch<small>Release on gold</small></span></button></div>`;
     $('launchPrompt').prepend(asset(BADGES.perfectLaunch));
@@ -305,6 +352,9 @@ export class FightDeck {
     visible(bay, !go || (perfect && !f.phase && s.world.time < 0.94));
     if (bay.hidden) return;
     visible(bay.lastElementChild as HTMLElement, !go && !f.ai);
+    const track = bay.querySelector<HTMLElement>('.launch-track')!;
+    visible(track, !f.ai && !go && !this.locked);
+    if (!track.hidden) track.style.setProperty('--cursor', pct(100 * (1 - left / 2.8)));
     const sweet = left <= 0.30001 && !this.locked && !f.ai;
     text(
       $('setupCall'),
@@ -344,8 +394,23 @@ export class FightDeck {
     const f = s.world.fighters[e.actor];
     if (!f) return;
     const mine = !f.ai && !f.ko;
-    if (e.type === 'telegraph' && f.ai && e.target === 0 && !s.world.fighters[0].ai) {
-      this.say('Incoming dash · Spin to deflect', 2, 0.7);
+    const rival = s.world.fighters[e.target];
+    if (e.type === 'signature') {
+      this.say(f.gear.fighter.split(' ')[0] + ' · ' + e.text + '!', 3, 1.25);
+    } else if (e.type === 'impact' && e.text === 'COUNTER RAM') {
+      this.say(f.gear.fighter.split(' ')[0] + ' · ' + pilotLine(f.gear.id, 'counter'), 3);
+      this.lastLine = s.world.time;
+    } else if (
+      e.type === 'impact' &&
+      rival &&
+      e.value >= 12 &&
+      e.text === 'DIRECT HIT' &&
+      s.world.time - this.lastLine > 6
+    ) {
+      this.say(rival.gear.fighter.split(' ')[0] + ' · ' + pilotLine(rival.gear.id, 'hit'), 2);
+      this.lastLine = s.world.time;
+    } else if (e.type === 'grind' && e.text === 'DEFLECTION') {
+      this.say(f.gear.name + ' · Deflected!', 2, 0.85);
     } else if (e.type === 'evade')
       this.say(mine ? 'Evaded! · Dash back in' : f.gear.name + ' evades', 2);
     else if (e.type === 'impact' && e.text === 'PUNISH') this.say(f.gear.name + ' · Punish!', 2);
@@ -366,38 +431,134 @@ export class FightDeck {
   private ticker(f: GearState, context: string) {
     const t = $('eventTicker'),
       s = this.s;
-    const pilot = !f.ai && !f.ko && !f.coach;
-    let line = '';
-    if (!this.expanded && s.screen === 'fight' && (!f.phase || f.clash)) {
-      if (pilot && context === 'CLASH!') line = 'Clash! · Tap or hold Surge';
-      else if (pilot && context === 'RECOVER!') line = 'Hold Surge to self-right';
-      else if (pilot && context === 'RIM SAVE!') line = 'Surge now · Hook the rim!';
-      else if (pilot && context === 'COUNTER!') line = 'Surge now · Counter!';
-      else if (performance.now() < this.eventUntil) line = this.eventLabel;
-      else if (pilot && f.battery < 20) line = 'Low battery · Conserve power';
-      else if (pilot && s.world.time > 1 && s.world.time < 4.5 && this.unseen.has('dash'))
+    const w = s.world,
+      rival = w.fighters[f.target];
+    const driving = !f.ai && !f.ko;
+    const pilot = driving && !f.coach;
+    const beat = showdownProgress(f);
+    let line = '',
+      cue = '',
+      fraction = 0;
+    if (!this.expanded && s.screen === 'fight') {
+      // Only offer a response while the simulator still accepts it.
+      if (pilot && beat >= 0) {
+        cue = 'beat';
+        fraction = beat;
+        line = mechanics(f).beatHit
+          ? 'Perfect timing! · Hold Surge'
+          : onBeat(f)
+            ? 'Tap Surge now!'
+            : beat < 0.43
+              ? 'Hold Surge · Tap on gold'
+              : 'Hold Surge · Push!';
+      } else if (pilot && context === 'CLASH!') {
+        cue = 'surge';
+        fraction = f.clash / mechanics(f).clashTime;
+        line = 'Weapon lock · Hold Surge';
+      } else if (pilot && context === 'RECOVER!') {
+        cue = 'surge';
+        fraction = f.inverted / 5;
+        line = 'Hold Surge to self-right';
+      } else if (pilot && context === 'RIM SAVE!') {
+        cue = 'surge';
+        fraction = f.rim / 0.45;
+        line = 'Tap Surge to hook the rim!';
+      } else if (driving && this.challenge) {
+        cue = 'signature';
+        fraction = 1 - (w.time - mechanics(rival).lastSignature) / CLASH_WINDOW;
+        line = 'Fire Signature to clash!';
+      } else if (pilot && context === 'COUNTER!') {
+        cue = 'surge';
+        fraction = rival.telegraph / 0.32;
+        line = this.canEvade ? 'Spin to dodge · Surge to counter' : 'Surge now · Counter!';
+      } else if (driving && this.canEvade) {
+        cue = 'spin';
+        fraction = rival.phase ? rival.phaseTime / DODGE_WINDOW : rival.telegraph / 0.32;
+        line = 'Spin now · Dodge!';
+      } else if (
+        driving &&
+        !f.phase &&
+        !f.clash &&
+        !f.inverted &&
+        !f.rim &&
+        rival?.phase === 'APEX' &&
+        rival.phaseTime > DODGE_WINDOW &&
+        w.time >= mechanics(f).slipReady &&
+        !rival.clash &&
+        !f.stun &&
+        !f.airborne
+      ) {
+        line = 'Get ready to dodge';
+      } else if (driving && this.opening) {
+        cue = 'dash';
+        fraction = Math.max(rival.opening, rival.phase === 'RECOVERY' ? rival.phaseTime : 0) / 0.65;
+        line = 'Opening · Dash now!';
+      } else if (
+        driving &&
+        !f.phase &&
+        !f.clash &&
+        !f.inverted &&
+        !f.rim &&
+        rival?.telegraph > 0 &&
+        !rival.phase &&
+        rival.target === f.id &&
+        f.vt !== 'REAR_SPIN'
+      ) {
+        cue = 'spin';
+        fraction = rival.telegraph / 0.32;
+        line = 'Incoming · Spin to deflect';
+      } else if (performance.now() < this.eventUntil) line = this.eventLabel;
+      else if (!f.phase && pilot && f.battery < 20) line = 'Low battery · Conserve power';
+      else if (!f.phase && pilot && w.time > 1 && w.time < 4.5 && this.unseen.has('dash'))
         line = 'Dash to ram · Spin to deflect';
       else if (
+        !f.phase &&
         pilot &&
-        s.world.time > 5 &&
-        s.world.time < 9 &&
+        w.time > 5 &&
+        w.time < 9 &&
         this.unseen.has('surge') &&
         f.stun <= 0.28
       )
         line = 'Tap Surge to snap toward your rival';
     }
-    if (line) text(t, line);
+    if (line) text(t.firstElementChild!, line);
+    attr(t, 'data-cue', cue);
     t.classList.toggle('on', !!line);
+    t.classList.toggle('on-beat', cue === 'beat' && onBeat(f));
+    if (cue) t.style.setProperty('--cursor', pct(fraction * 100));
   }
   private paintPlates(f: GearState) {
     const s = this.s,
       w = s.world;
-    const rival = w.fighters[f.target] || w.fighters[1];
-    this.plates[0].paint(f, this.expanded);
-    if (rival) this.plates[1].paint(rival, this.expanded);
-    text($('boutNo'), s.quick ? 'Quick battle' : w.round === 4 ? 'Sudden death' : 'Round ' + w.round);
+    const rival = w.fighters[f.clash > 0 ? mechanics(f).clashEnemy : f.target] || w.fighters[1];
+    this.plates[0].paint(f, this.expanded, s.winner);
+    if (rival) this.plates[1].paint(rival, this.expanded, s.winner);
+    const lock = f.clash > 0 && w.fighters[mechanics(f).clashEnemy];
+    text(
+      $('boutNo'),
+      lock
+        ? 'Pressure'
+        : s.quick
+          ? 'Quick battle'
+          : w.round === 4
+            ? 'Sudden death'
+            : 'Round ' + w.round,
+    );
     const score = $('score');
-    if (w.fighters.length > 2) {
+    score.classList.toggle('pressure', !!lock);
+    if (!lock && score.hasAttribute('aria-label')) score.removeAttribute('aria-label');
+    if (lock) {
+      // Both meters include the capped motor impulse. At zero pressure the
+      // center mark stays neutral until the first contact input.
+      const a = mechanics(f),
+        b = mechanics(lock);
+      const own = a.clashScore + a.impulse;
+      const total = own + b.clashScore + b.impulse;
+      const share = pct(total ? (100 * own) / total : 50);
+      text(score, '');
+      score.style.setProperty('--share', share);
+      attr(score, 'aria-label', f.gear.name + ' pressure ' + share);
+    } else if (w.fighters.length > 2) {
       let alive = 0;
       for (const fighter of w.fighters) if (!fighter.ko) alive++;
       text(score, alive + ' alive');
@@ -422,19 +583,31 @@ export class FightDeck {
   private paintButtons(f: GearState, context: string) {
     const situational = context !== 'SNAP CUT';
     const rival = this.s.world.fighters[f.target];
-    const canEvade =
-      rival &&
-      mechanics(f).slipReady <= this.s.world.time &&
-      !f.stun &&
-      !f.airborne &&
-      (rival.phase === 'APEX' || (rival.phase === 'CALLOUT' && rival.phaseTime <= 0.15)) &&
-      Math.hypot(rival.x - f.x, rival.z - f.z) <= 8;
     const locked = !!(f.clash || f.rim || f.inverted || f.phase);
+    const canEvade = (this.canEvade = !locked && canSidestep(this.s.world, f));
+    this.opening = !!(
+      rival &&
+      !rival.ko &&
+      (rival.opening > 0 || rival.phase === 'RECOVERY') &&
+      !locked &&
+      !f.cooldown &&
+      !f.stun &&
+      !f.airborne
+    );
     const low = f.battery < signatureCost(f);
     const risk = f.damage > 65 || f.battery < 25;
     const ready = f.spirit >= 100 && !low && f.damage < 99 && !locked;
+    this.challenge = !!(
+      ready &&
+      rival?.phase &&
+      !rival.ko &&
+      !rival.clash &&
+      this.s.world.time - mechanics(rival).lastSignature <= CLASH_WINDOW
+    );
     if (ready && !this.armed) this.say('Ready · ' + f.gear.moves[f.moveIndex], 2);
     this.armed = ready;
+    const showdown = showdownProgress(f) >= 0;
+    const timedTap = showdown && onBeat(f) && !mechanics(f).beatHit;
     for (let i = 0; i < this.buttons.length; i++) {
       const b = this.buttons[i];
       const active = (i === 0 && f.vt === 'FRONT_DASH') || (i === 1 && f.vt === 'REAR_SPIN');
@@ -445,36 +618,25 @@ export class FightDeck {
       if (i < 2) attr(b, 'aria-pressed', String(active));
       if (i === 2) {
         visible(b, !f.coach);
-        text(b.querySelector('b')!, situational ? context : 'Surge');
+        text(b.querySelector('b')!, timedTap ? 'Tap!' : situational ? context : 'Surge');
       }
-      const hint =
-        i === 0
-          ? active
-            ? 'Front VT'
-            : 'Ram'
-          : i === 1
-            ? canEvade
-              ? 'Evade!'
-              : active
-                ? 'Rear VT'
-                : 'Deflect'
-            : i === 2
-              ? situational
-                ? 'Surge'
-                : 'Snap cut'
-              : low
-                ? 'Low power'
-                : f.damage >= 99
-                  ? 'Cracked'
-                  : risk
-                    ? 'Wear risk!'
-                    : ready
-                      ? 'Ready!'
-                      : pct(f.spirit);
+      let hint: string;
+      if (i === 0) hint = this.opening ? 'Punish!' : active ? 'Front VT' : 'Ram';
+      else if (i === 1) hint = canEvade ? 'Evade!' : active ? 'Rear VT' : 'Deflect';
+      else if (i === 2) hint = situational ? 'Surge' : 'Snap cut';
+      else if (f.phase) hint = 'Active';
+      else if (this.challenge) hint = 'Clash!';
+      else if (low) hint = 'Low power';
+      else if (f.damage >= 99) hint = 'Cracked';
+      else if (risk) hint = 'Wear risk!';
+      else hint = ready ? 'Ready!' : pct(f.spirit);
       text(b.querySelector('small')!, cd > 0 ? cd.toFixed(1) + ' s' : hint);
       b.classList.toggle(
         'armed',
-        (i === 1 && canEvade) || (i === 2 && situational) || (i === 3 && ready),
+        (i === 0 && this.opening) ||
+          (i === 1 && canEvade) ||
+          (i === 2 && situational) ||
+          (i === 3 && ready),
       );
       b.classList.toggle('warn', i === 3 && risk);
       attr(
@@ -505,6 +667,7 @@ export class FightDeck {
         $('cleanBtn').click();
       this.armed = this.locked = this.expanded = false;
       this.eventUntil = 0;
+      this.lastLine = -10;
       this.surge = '';
       this.detailDelay = 0;
     }
@@ -523,7 +686,9 @@ export class FightDeck {
     this.detailDelay -= dt;
     if (this.detailDelay <= 0 || context !== this.surge) {
       this.surge = context;
-      this.detailDelay = 0.075;
+      const rival = w.fighters[f.target];
+      this.detailDelay =
+        f.clash || f.rim || rival?.phase || rival?.telegraph || rival?.opening ? 0.025 : 0.075;
       this.paintPlates(f);
       if (playing) this.paintButtons(f, context);
       this.ticker(f, context);

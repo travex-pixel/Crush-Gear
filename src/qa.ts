@@ -1,7 +1,8 @@
 import { DT, type Session } from './sim/game/session.ts';
 import { defaults } from './sim/game/tournament.ts';
 import { defeat } from './sim/combat/state.ts';
-import { startClash, updateSignature } from './sim/combat/signatures.ts';
+import { drive } from './sim/physics/drive.ts';
+import { beginSignature, startClash, updateSignature } from './sim/combat/signatures.ts';
 import { updateVoltage } from './sim/combat/wear.ts';
 import type { World } from './sim/types.ts';
 import type { Actions } from './ui/actions.ts';
@@ -33,23 +34,41 @@ function playRound(s: Session, engage: boolean) {
  * selected instant can be inspected. Unknown names leave the game untouched. */
 export function fixture(name: string, s: Session, a: Actions, sync: (w: World) => void): boolean {
   if (
-    !['perfect', 'lock', 'signature', 'zenith', 'spectator', 'journey', 'victory', 'defeat'].includes(
-      name,
-    )
+    ![
+      'perfect',
+      'lock',
+      'signature',
+      'zenith',
+      'spectator',
+      'journey',
+      'victory',
+      'defeat',
+      'phoenix',
+      'gaiki',
+      'showdown',
+      'rim',
+      'duel',
+      'intro',
+      'sword',
+      'dragon',
+      'converge',
+    ].includes(name)
   )
     return false;
   s.seed = 1777;
   const spectator = name === 'spectator';
   const arena = name === 'lock' ? 1 : name === 'zenith' || spectator ? 4 : 0;
-  s.configure({ ...defaults, arena });
+  const flagship = !['journey', 'victory', 'defeat', 'signature'].includes(name);
+  s.configure({ ...defaults, arena: flagship && arena === 0 ? 1 : arena, gear: flagship ? 1 : 0 });
   if (name === 'journey') return false;
-  a.start(spectator ? 'spectator' : 'singles', !spectator, true);
+  a.start(spectator ? 'spectator' : 'singles', !spectator, name !== 'intro');
   const w = s.world;
   sync(w);
   if (name === 'victory' || name === 'defeat') {
     playRound(s, name === 'victory');
     return false;
   }
+  if (name === 'duel' || name === 'intro') return false;
   if (spectator) {
     // Go directly to the live broadcast. Speed controls and cameras stay live.
     for (let i = 0; i < 180 && s.screen === 'launch'; i++) s.advance(DT);
@@ -75,7 +94,41 @@ export function fixture(name: string, s: Session, a: Actions, sync: (w: World) =
     f.spin = 5;
     f.spirit = 64;
   }
-  if (name === 'lock') {
+  const dragon = name === 'gaiki' || name === 'dragon';
+  const dual = name === 'showdown' || name === 'converge';
+  if (name === 'phoenix' || name === 'sword' || dragon || dual) {
+    // Trigger the normal costs, phase events and super-clash handshake.
+    // The pose is sampled from actual fixed ticks, never a hand-set phase.
+    p.x = -3.5;
+    r.x = 3.5;
+    p.z = r.z = 0;
+    p.spirit = r.spirit = 100;
+    p.moveIndex = r.moveIndex = 0;
+    const lead = dragon ? r : p;
+    const ai = r.ai;
+    r.ai = false;
+    if (!dual) (lead === p ? r : p).spirit = 35;
+    beginSignature(w, lead);
+    if (dual) beginSignature(w, r);
+    const frames =
+      name === 'showdown'
+        ? 94
+        : name === 'converge'
+          ? 74
+          : name === 'gaiki'
+            ? 116
+            : name === 'dragon'
+              ? 82
+              : name === 'sword'
+                ? 58
+                : 96;
+    for (let i = 0; i < frames; i++) s.advance(DT);
+    r.ai = ai;
+  } else if (name === 'rim') {
+    Object.assign(p, { x: 13.23, z: 0, y: 1.25, vx: 5, vy: 1, airborne: 0.16 });
+    r.x = 8;
+    drive(w, p, DT);
+  } else if (name === 'lock') {
     p.x = -1.43;
     r.x = 1.43;
     startClash(w, p, r);

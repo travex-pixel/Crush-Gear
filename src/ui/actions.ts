@@ -3,6 +3,10 @@ export interface Actions {
   start(mode: Settings['mode'], quick?: boolean, skip?: boolean): void;
   cue(kind: 'move' | 'confirm' | 'back' | 'preview'): void;
   haptic: boolean;
+  reducedMotion: boolean;
+  reducedFlashes: boolean;
+  assist: boolean;
+  toggle(key: 'reducedMotion' | 'reducedFlashes' | 'assist'): void;
   vibrate(): void;
   demo(): void;
   stopDemo(): void;

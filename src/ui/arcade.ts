@@ -1,3 +1,5 @@
+import { pilotPortrait, pilotLine } from './pilots.ts';
+import { customGear, canSwap } from '../sim/game/workshop.ts';
 import { gears } from '../sim/data/gears.ts';
 import { arenas } from '../sim/data/arenas.ts';
 import { stages } from '../sim/game/tournament.ts';
@@ -70,8 +72,8 @@ const primary = (action: string, label: string, id = '') =>
   `<button ${id ? 'id="' + id + '"' : ''} class="ignite" data-do="${action}">${label}<i class="chevs"></i></button>`;
 const top = (text: string, tag: string, back = 'home') =>
   `<div class="show-head"><button class="notch" data-do="${back}" aria-label="Back">${icons.back}</button><div><small>${tag}</small><h2>${text}</h2></div></div>`;
-type Tab = 'gear' | 'rival' | 'venue' | 'tune' | 'rules';
-const tabs: Record<Tab, string> = {
+type Tab = 'parts' | 'gear' | 'rival' | 'venue' | 'tune' | 'rules';
+const tabs: Record<Exclude<Tab, 'parts'>, string> = {
   gear: 'Machine',
   rival: 'Rival',
   venue: 'Ring',
@@ -96,6 +98,11 @@ export class ArcadeUI {
   private lastClock = -1;
   private touch?: { x: number; y: number };
   private idle = 0;
+  private featured = true;
+  private split = true;
+  get exploded() {
+    return this.tab === 'parts' && this.split && !this.preview;
+  }
   intro = 0;
   preview = false;
   get exhibit(): Exhibit | null {
@@ -113,13 +120,16 @@ export class ArcadeUI {
   }
   get hero() {
     if (this.ladder) return this.s.ladder.rival;
+    if (this.s.screen === 'title' && this.featured) return 1;
     if (this.s.screen === 'results')
-      return gears.indexOf(this.s.world.fighters[Math.max(0, this.s.winner)].gear);
+      return gears.findIndex((g) => g.id === this.s.world.fighters[Math.max(0, this.s.winner)].gear.id);
     return this.s.screen === 'garage' && this.tab === 'rival'
       ? this.s.settings.rival
       : this.s.settings.gear;
   }
-  constructor(s: Session, a: Actions) {
+  constructor(s: Session, a: Actions, returning = false) {
+    this.featured = !returning;
+    $('showName').dataset.do = 'featured';
     this.a = a;
     this.s = s;
     this.deck = new FightDeck(s, a);
@@ -210,6 +220,9 @@ export class ArcadeUI {
     this.ladder = false;
     this.tab = 'gear';
     this.pick = pick;
+    if (this.featured && (pick || mode === 'spectator'))
+      this.a.configure({ gear: 1, rival: 8, move: 0 });
+    this.featured = false;
     if (mode) this.a.configure({ mode, ...(pick ? { arena: 0 } : {}) });
     this.a.garage(true);
   }
@@ -226,14 +239,22 @@ export class ArcadeUI {
       this.preview = false;
       a.home();
     } else if (verb === 'quick') this.open(true, 'singles');
-    else if (verb === 'garage') this.open(false, c.mode === 'tournament' ? 'singles' : undefined);
+    else if (verb === 'featured') {
+      if (this.featured) a.configure({ gear: 1, rival: 8 });
+      this.open(false, c.mode === 'tournament' ? 'singles' : undefined);
+    } else if (verb === 'garage') this.open(false, c.mode === 'tournament' ? 'singles' : undefined);
     else if (verb === 'spectate') this.open(false, 'spectator');
     else if (verb === 'tour') {
       a.home();
       this.ladder = true;
     } else if (verb === 'tab') {
       this.tab = value as Tab;
-    } else if (verb === 'tune') {
+    } else if (verb === 'explode') this.split = !this.split;
+    else if (verb === 'paint') a.configure({ paint: Number(value) });
+    else if (verb === 'kit') a.configure({ swap: value === 'swap' });
+    else if (verb === 'stock')
+      a.configure({ paint: 0, swap: false, wheel: 'NORMAL_BALANCED', vt: 'BALANCED', move: 0 });
+    else if (verb === 'tune') {
       this.pick = false;
       this.tab = 'tune';
     } else if (verb === 'use') {
@@ -246,7 +267,8 @@ export class ArcadeUI {
       const n = field === 'arena' ? arenas.length : gears.length;
       const index = verb === 'pick' ? Number(value) : (c[field] + (verb === 'next' ? 1 : n - 1)) % n;
       a.configure({ [field]: index });
-      if (this.pick && index === c.rival) a.configure({ rival: index === 8 ? 2 : 8 });
+      if (this.pick && (index === c.rival || index === 1 || index === 8))
+        a.configure({ rival: index === 8 ? 1 : 8 });
     } else if (verb === 'enter') a.start(c.mode, this.pick);
     else if (verb === 'enter-tour') a.start('tournament');
     else if (verb === 'skip') this.intro = 0;
@@ -277,7 +299,10 @@ export class ArcadeUI {
     else if (verb === 'mode') a.configure({ mode: value as Mode });
     else if (verb === 'level') a.configure({ tier: Number(value) });
     else if (verb === 'speed') a.configure({ speed: Number(value) });
-    else if (verb === 'mute' || verb === 'lens' || verb === 'haptic') {
+    else if (verb === 'reducedMotion' || verb === 'reducedFlashes' || verb === 'assist') {
+      a.toggle(verb);
+      this.dialog('options');
+    } else if (verb === 'mute' || verb === 'lens' || verb === 'haptic') {
       if (verb === 'mute') a.mute();
       else if (verb === 'lens') a.camera();
       else a.vibrate();
@@ -303,7 +328,10 @@ export class ArcadeUI {
       body =
         '<h2>Settings</h2>' +
         btn('mute', 'Sound · ' + (a.muted ? 'Off' : 'On')) +
-        btn('lens', 'Camera · ' + a.director) +
+        btn('lens', 'Camera · ' + { FULL: 'Anime', LITE: 'Player', TACTICAL: 'Tactical' }[a.director]) +
+        btn('assist', 'Decision time · ' + (a.assist ? 'Slow on threat' : 'Real time')) +
+        btn('reducedMotion', 'Reduce motion · ' + (a.reducedMotion ? 'On' : 'Off')) +
+        btn('reducedFlashes', 'Reduce flashes · ' + (a.reducedFlashes ? 'On' : 'Off')) +
         btn('haptic', 'Haptics · ' + (a.haptic ? 'On' : 'Off')) +
         '<p>Haptics require a supported device. P pauses, M mutes and C switches cameras.</p>';
     if (kind === 'guide')
@@ -361,7 +389,7 @@ export class ArcadeUI {
   }
   private title() {
     const b = this.s.career.book,
-      g = gears[this.s.settings.gear];
+      g = gears[this.hero];
     $('pilot').innerHTML =
       icons.records +
       '<span><b>Trophy room</b><small>' +
@@ -371,9 +399,9 @@ export class ArcadeUI {
       '</small></span>';
     $('showName').innerHTML =
       '<small>' +
-      g.code +
-      ' &nbsp; / &nbsp; ' +
-      roles[g.personality][0] +
+      (this.featured
+        ? 'Featured duel &nbsp; / &nbsp; vs Gaiki'
+        : g.code + ' &nbsp; / &nbsp; ' + roles[g.personality][0]) +
       '</small><b>' +
       g.name +
       '</b>' +
@@ -385,17 +413,27 @@ export class ArcadeUI {
     const rival = this.tab === 'rival',
       venue = this.tab === 'venue',
       index = this.hero;
-    const gear = gears[index],
+    const gear = customGear(gears[index], !rival && cfg.swap),
       arena = arenas[cfg.arena],
       role = roles[gear.personality];
-    const heading = this.pick
-      ? 'Choose your gear'
-      : cfg.mode === 'spectator'
-        ? 'Broadcast booth'
-        : 'Machine garage';
+    const heading =
+      this.tab === 'parts'
+        ? 'Parts & paint'
+        : this.pick
+          ? 'Choose your gear'
+          : cfg.mode === 'spectator'
+            ? 'Broadcast booth'
+            : 'Machine garage';
     const id = venue ? cfg.arena : index,
       count = venue ? arenas.length : gears.length;
-    const head = top(heading, this.pick ? 'Quick battle / One round' : modes[cfg.mode] + ' / Setup');
+    const head = top(
+      heading,
+      this.tab === 'parts'
+        ? 'Drag to rotate / Pinch to zoom'
+        : this.pick
+          ? 'Quick battle / One round'
+          : modes[cfg.mode] + ' / Setup',
+    );
     const lineup = [-2, -1, 0, 1, 2]
       .map((d) => {
         const k = (id + count + d) % count;
@@ -418,7 +456,11 @@ export class ArcadeUI {
           'Use the pyramid to right a flipped gear',
           'Corner speed strips and a central ramp',
         ][id]
-      : role[1];
+      : gear.id === 'phoenix'
+        ? 'Slip past the charge with Spin. Dash into the flank.'
+        : gear.id === 'gaiki'
+          ? 'Hold the centre. Surge just as they charge.'
+          : role[1];
     const block = `<div class="idplate"><span>${venue ? 'VENUE ' + num(id + 1) : [gear.code, gear.team].filter(Boolean).join(' &nbsp; / &nbsp; ')}</span><h2>${name}</h2>
  <b>${venue ? '' : gear.fighter + ' &nbsp; · &nbsp; ' + role[0]}</b></div>
  <div class="benchStats">${venue ? '' : stats.map(([k, v]) => `<label>${k}<i style="--fill:${v * 100}%"></i></label>`).join('')}</div>
@@ -433,6 +475,17 @@ export class ArcadeUI {
       'preview-btn',
     );
     const panes = {
+      parts: `<div class="settings-pane parts-pane">
+ <div>${btn('explode', this.split ? 'Assemble' : 'Explode')}${btn('stock', 'Restore stock')}</div>
+ <small>${name} · ${cfg.swap ? 'Experimental' : 'Stock kit'}</small>
+ ${
+   canSwap(gear)
+     ? `<div>${choices('kit', { stock: gear.id === 'phoenix' ? 'Trident + wing' : 'Dragon claw', swap: gear.id === 'phoenix' ? 'Dragon claw' : 'Trident + wing' }, cfg.swap ? 'swap' : 'stock')}</div>
+ <p>${!cfg.swap ? 'Swap the weapon assembly to test a hybrid.' : gear.id === 'phoenix' ? '+9% power · −9% speed · no rim save' : '+9% speed · −9% power · rim save'}</p>`
+     : '<p>' + gear.weapon.replaceAll('_', ' ') + '</p>'
+ }
+ <small>Paint</small><div>${choices('paint', { '0': 'Factory', '1': 'I', '2': 'II', '3': 'III' }, String(cfg.paint ?? 0))}</div>
+ <div>${btn('tab:tune', 'Wheels & VT')}${btn('codes', 'Build code')}</div></div>`,
       gear: block + preview,
       rival: block + preview,
       venue: block,
@@ -445,9 +498,9 @@ export class ArcadeUI {
     };
     $('paddock').innerHTML =
       head +
-      `<div class="turn-zone">${btn('prev', icons.prev, 'previous')}${btn('next', icons.next, 'following')}<small>${venue ? 'Venue' : this.pick || rival ? 'Swipe' : 'Drag to rotate'} &nbsp; ${num(id + 1)} / ${num(count)}</small></div>
+      `<div class="turn-zone">${btn('prev', icons.prev, 'previous')}${btn('next', icons.next, 'following')}${this.rotate ? btn(this.tab === 'parts' ? 'tab:gear' : 'tab:parts', this.tab === 'parts' ? 'Back to gear' : 'Parts & paint', 'parts-key') : '<small>' + (venue ? 'Venue' : this.pick || rival ? 'Swipe' : 'Drag to rotate') + ' &nbsp; ' + num(id + 1) + ' / ' + num(count) + '</small>'}</div>
  <div class="workbench">
- <div class="benchTabs">${this.pick ? '<span>' + (id === 0 ? 'Recommended · First fight' : 'Quick battle') + '</span>' + btn('tune', 'Tune gear', 'textkey') : choices('tab', tabs, this.tab)}</div>
+ <div class="benchTabs">${this.pick ? '<span>' + (id === 1 || id === 8 ? 'Phoenix vs Gaiki' : id === 0 ? 'Recommended · First fight' : 'Quick battle') + '</span>' + btn('tune', 'Tune gear', 'textkey') : choices('tab', tabs, this.tab === 'parts' ? 'gear' : this.tab)}</div>
  <div class="benchContent">${panes[this.tab]}</div>
  ${this.tab === 'gear' || rival || venue ? '<div class="lineup">' + lineup + (venue ? '' : btn('roster', 'All', 'all')) + '</div>' : ''}
  <div class="ready-row"><small>VS &nbsp; ${gears[cfg.rival].name} &nbsp; / &nbsp; ${arena.name}</small>${primary('enter', cfg.mode === 'spectator' ? 'Start broadcast' : 'Fight', 'enterMatch')}</div></div>`;
@@ -462,7 +515,23 @@ export class ArcadeUI {
   }
   private versus() {
     const w = this.s.world;
+    const headToHead = w.fighters.length === 2;
+    $('versus').classList.toggle('duo', headToHead);
     $('versus').innerHTML =
+      (headToHead
+        ? '<aside>' +
+          w.fighters
+            .map(
+              (f) =>
+                '<figure>' +
+                pilotPortrait(f.gear.id, 'shout') +
+                '<figcaption>' +
+                pilotLine(f.gear.id, 'intro') +
+                '</figcaption></figure>',
+            )
+            .join('') +
+          '</aside>'
+        : '') +
       '<small>' +
       w.arena.name +
       '</small><strong>VS</strong><div>' +
@@ -501,6 +570,7 @@ export class ArcadeUI {
     $('intermissionBody').innerHTML =
       `<div class="result-copy"><small>${s.reason.replaceAll('-', ' ')} · ${s.wins.slice(0, s.world.fighters.length).join(' – ')}</small><h2>${title}</h2>
  <h3>${victor?.name || 'Time up'}</h3>
+ ${s.winner < 0 ? '' : `<aside class="reaction">${pilotPortrait(watch ? victor!.id : s.world.fighters[0].gear.id, watch || win ? 'win' : 'hurt')}<i>${pilotLine(watch ? victor!.id : s.world.fighters[0].gear.id, watch || win ? 'win' : 'loss')}</i></aside>`}
  ${watch ? '' : `<div class="rating"><b>${grade(c.rating)}</b><span>${c.rating} / 100 &nbsp; · &nbsp; ${b.streak} streak<br>${countLabel(c.counters, 'counter')} &nbsp; · &nbsp; ${countLabel(c.locks, 'lock')} won</span></div>`}
  <p>${watch ? 'Broadcast complete' : cup ? s.ladder.points + ' cup points' : prize ? prize.name + ' build unlocked' : c.earned.length ? c.earned.join(' · ') : win ? countLabel(b.wins, 'win') + ' · ' + b.bestStreak + ' best streak' : s.tip}</p></div>
  ${primary(cup && win ? 'tour' : 'again', cup && win ? 'Next round' : 'Rematch')}
