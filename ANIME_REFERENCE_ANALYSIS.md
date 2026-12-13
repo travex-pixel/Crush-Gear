@@ -2,6 +2,12 @@
 
 Baseline is `4718b34` on studio/flagship, including [rendered frames](review/flagship) and [KO clip](review/flagship/finish.mp4). Read REFERENCE_INDEX.md and inspected the 13 sheets from Crush_Gear_Video_Reference_Pack.zip before implementation. These were reference stills only. No video streams, dialogue or audio were supplied or fetched. The pack and its overlays are excluded from the build.
 
+## Smart Pilot follow-up
+
+The [current handoff](SMART_PILOT.md) and [move definitions](src/sim/combat/choreography.ts) cover 22 combinations. The submitted Phoenix, Eagle and Gaiki images anchor the profile changes. Reference A around 5:02–5:05 and 5:27–5:30 informed optional reaction prompts over live combat. The player can hold a lock, counter or sidestep a charge, punish a recovery, or answer a signature. The pilot continues to steer with no input.
+
+B around 0:12–0:45 and 6:32–7:10 informed the wing, bird and sword motifs. Around 2:33–3:20 the dragon, rings and seal informed Gaiki's sequence. B around 0:50–1:20, 1:25–1:55 and 2:00–2:20 informed the vortex, fire and drilling treatments. The timing, physics, three-head variation, pilot text and simultaneous showcase are game interpretations. Palette resemblance alone cannot assign a machine or a move to a PS1 clip. Check the original video frames for alignment, joint travel, contacts, shot lengths and sound onsets in the next pass. No audiovisual samples were extracted.
+
 ## Observation matrix
 
 | Source and approximate time | What is visible | Gap in the baseline and design response |

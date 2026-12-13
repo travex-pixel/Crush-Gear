@@ -1,18 +1,18 @@
-# Crush Gear Turbo • Rivals
+# Crush Gear Turbo • Smart Pilot
 
-**Garuda Phoenix vs Gaiki** places the sword and dragon in the same airborne weapon clash. Either machine can win. Choose the opening, time your Surge and take the rematch.
+**Pick Battle → Standard → Launch.** Garuda Phoenix drives, attacks and gets out of trouble. Watch the highlighted button. Tap Spin to dodge a charge or hold Surge during a lock. Spend full Spirit on a Signature. New profiles open against Rookie Gaiki. Existing players can start a free practice through Help → Replay guide.
 
-[Download the offline game](https://github.com/travex-pixel/Crush-Gear/raw/refs/heads/studio/anime-showdown/review/rivals/Crush-Gear-Rivals.zip) · [See the timing cue](review/rivals/beat.jpg) · [Read the test report](RIVALS.md)
+[Download the offline game](https://github.com/travex-pixel/Crush-Gear/raw/refs/heads/studio/smart-pilot/review/smart/Crush-Gear-Smart-Pilot.zip) · [See the machines](review/smart/roster.jpg) · [Results and limitations](SMART_PILOT.md)
 
-Extract the ZIP and open **Crush-Gear-Rivals.html** in a modern WebGL2 browser. No installer or network connection is required. This is a snapshot of the Rivals milestone on the feature branch. The public Pages site has a different build.
+Extract the ZIP and open **Crush-Gear-Smart-Pilot.html** in a WebGL2 browser. This branch has its own build. The public Pages site has a different version.
 
-![Garuda Eagle, Garuda Phoenix and Gaiki at the same scale](review/rivals/trio.jpg)
+![Eagle, Phoenix and Gaiki in the workshop](review/smart/trio.jpg)
 
-[All 15 machines](review/rivals/roster.jpg) · [Gaiki close-up](review/rivals/gaiki.jpg) · [Overhead comparison](review/rivals/top.jpg) · [Portrait battle](review/rivals/eagle-portrait.jpg)
+To experiment, go to **Garage → Parts & paint → Motor & chassis → Test run**. Practice has no effect on your career record. The optional [GearBuilder importer](GEARBUILDER.md) supports 11 verified stock mappings. The offline download contains the project's built-in machines.
 
-To see the updated [Garuda Eagle](review/rivals/eagle-home.jpg), select **Battle → 01**. The [stock comparison](GEARBUILDER.md#roster-cross-check-at-4c83dca) lists the confirmed GearBuilder names and model groups. Only the project's own castings ship in this download.
+## Try the airborne showdown
 
-## First fight
+[Watch a four-second clip](review/smart/showdown.mp4) captured with frame stepping and no sound.
 
 1. Choose **Battle → Showdown → Clash now**. For a normal fight with progression, keep **Standard** selected.
 2. Release on gold. The machines steer themselves.

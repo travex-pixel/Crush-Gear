@@ -1,3 +1,7 @@
+## Smart Pilot follow-up
+
+See [the current handoff](SMART_PILOT.md) for the new offline build, tests, evidence, roster and gameplay changes on `studio/smart-pilot`. The earlier benchmarks and downloads below belong to previous builds.
+
 ## Roster scale and Gaiki review
 
 Branch `studio/anime-showdown`, compared with `69ba68a`. [Before](review/rivals/trio-before.jpg) · [After](review/rivals/trio.jpg) · [Overhead](review/rivals/top.jpg) · [Gaiki front](review/rivals/gaiki.jpg) · [Rear](review/rivals/rear.jpg) · [Old roster](review/rivals/roster-before.jpg) · [New roster](review/rivals/roster.jpg) · [Offline game](review/rivals/Crush-Gear-Rivals.zip)
