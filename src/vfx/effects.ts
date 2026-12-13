@@ -1,7 +1,7 @@
 import type { PerspectiveCamera } from 'three';
 import type { GearState, World } from '../sim/types.ts';
 import type { SimEvent } from '../sim/events.ts';
-import { cue, showdownProgress } from '../sim/combat/choreography.ts';
+import { cue, signatureDefinition, showdownProgress } from '../sim/combat/choreography.ts';
 import { bankHeight } from '../sim/physics/bowlSdf.ts';
 import { asset } from '../render/assetManifest.ts';
 import { signatureInk } from './signatureInk.ts';
@@ -406,7 +406,7 @@ export class Effects {
       });
       track.sample = 0.035;
     }
-    const mist = /mist/i.test(f.signature) && !!f.phase && f.phase !== 'RECOVERY';
+    const mist = !!f.phase && signatureDefinition(f)?.pattern === 'mist' && f.phase !== 'RECOVERY';
     if ((f.damage > 65 || mist) && !f.ko && track.smoke <= 0) {
       const p = this.particles[this.particleHead++ % this.particles.length];
       const a = f.yaw + Math.PI + 0.37 * Math.sin(this.time * 9 + f.id);
@@ -431,7 +431,7 @@ export class Effects {
       c = ink.ctx,
       fx = Math.sin(f.yaw),
       fz = Math.cos(f.yaw);
-    const lightning = /lightning flash/i.test(f.signature) && !!f.phase;
+    const lightning = !!f.phase && signatureDefinition(f)?.pattern === 'flash';
     // Retain up to sixteen historical poses. Lightning silhouettes depict the
     // machine's actual heading through the turn, including missed attacks.
     if (lightning) {
@@ -445,8 +445,8 @@ export class Effects {
           6,
           (n) => {
             const k = Math.round(n * 6),
-              side = [0, -0.74, -0.66, 0, 0.66, 0.74, 0][k],
-              fore = [1.5, 0.45, -0.9, -1.1, -0.9, 0.45, 1.5][k];
+              side = ghostSide[k],
+              fore = ghostFore[k];
             ink.project(p.x + side * sx + fore * dx, p.y + 0.36, p.z + side * sz + fore * dz);
           },
           i % 3 ? '#9279ff' : '#86deff',
@@ -862,3 +862,6 @@ export class Effects {
     }
   }
 }
+
+const ghostSide = [0, -0.74, -0.66, 0, 0.66, 0.74, 0];
+const ghostFore = [1.5, 0.45, -0.9, -1.1, -0.9, 0.45, 1.5];

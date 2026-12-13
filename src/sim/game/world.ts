@@ -23,6 +23,7 @@ export function createWorld(ids: number[], arenaIndex = 0, seed = 1): World {
       vz: 0,
       yaw: angle,
       spin: 0,
+      spinYaw: 0,
       battery: 100,
       rpm: 0,
       damage: 0,

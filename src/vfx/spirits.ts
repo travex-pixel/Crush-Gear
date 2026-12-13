@@ -1,7 +1,13 @@
 import * as T from 'three';
 import type { GearState, World } from '../sim/types.ts';
 import { ECHO_SECONDS } from '../sim/combat/state.ts';
-import { cue, signatureProgress, showdownProgress } from '../sim/combat/choreography.ts';
+import {
+  signatureDefinition,
+  type SignatureDefinition,
+  signatureProgress,
+  showdownProgress,
+} from '../sim/combat/choreography.ts';
+import { variants, sigils } from './signatureForms.ts';
 import { spiritForms as forms, type Facets } from './spiritShapes.ts';
 
 const ease = T.MathUtils.smoothstep;
@@ -23,9 +29,7 @@ class Pass {
     this.positions = new T.BufferAttribute(new Float32Array(capacity * 3), 3).setUsage(
       T.DynamicDrawUsage,
     );
-    this.colours = new T.BufferAttribute(new Float32Array(capacity * 3), 3).setUsage(
-      T.DynamicDrawUsage,
-    );
+    this.colours = new T.BufferAttribute(new Float32Array(capacity * 3), 3).setUsage(T.DynamicDrawUsage);
     geometry.setAttribute('position', this.positions);
     geometry.setAttribute('tint', this.colours);
     const material = new T.ShaderMaterial({
@@ -205,14 +209,19 @@ export class Spirits {
     for (const f of w.fighters) if (f.phase || f.clash > 0) reserved = true;
     for (const f of w.fighters) {
       if (!reserved && f.echo > 0 && !f.ko && !f.inverted) this.echo(f, w.fighters[f.target], reduced);
-      if (!f.phase || f.ko || !cue(f)) continue;
+      if (!f.phase || f.ko) continue;
+      const def = signatureDefinition(f);
+      if (!def) continue;
       const showdown = showdownProgress(f);
       const dual = showdown >= 0;
       const t = dual
         ? 0.12 + 0.65 * ease(showdown, 0, 0.59) + 0.11 * ease(showdown, 0.59, 1)
         : signatureProgress(f);
-      const isDragon = f.gear.id === 'gaiki';
-      const exposure = ease(t, 0.06, 0.25) * (1 - ease(t, 0.55, 0.89));
+      const isDragon = def.pattern === 'dragon' || def.pattern === 'multi';
+      const exposure =
+        ease(t, 0.06, 0.25) *
+        (1 - ease(t, 0.55, 0.89)) *
+        (isDragon || def.pattern === 'dive' ? 1 : 0.52);
       if (exposure > strength) {
         strength = exposure;
         const other = w.fighters[f.target] ?? f;
@@ -224,8 +233,15 @@ export class Spirits {
       this.base.position.set(f.x, f.y, f.z);
       this.base.rotation.y = f.yaw;
       this.base.updateMatrix();
-      if (isDragon) this.dragon(t, dual, reduced, f);
-      else this.phoenix(t, dual, reduced);
+      if (isDragon) this.dragon(t, dual, reduced, f, def.pattern === 'multi');
+      else if (def.pattern === 'dive')
+        this.phoenix(
+          t,
+          dual,
+          reduced,
+          def.gear === 'eagle' ? variants.eagle : def.gear === 'black' ? variants.black : forms,
+        );
+      else this.sigil(t, def.pattern, reduced);
     }
     u.strength.value = strength * (reduced ? 0.38 : 1);
     this.veil.visible = strength > 0.02;
@@ -242,7 +258,14 @@ export class Spirits {
       this.prepared = true;
     } else if (this.veil.visible) this.veil.geometry.setDrawRange(0, 6);
   }
-  private firebird(y: number, z: number, pitch: number, flap: number, scale: number) {
+  private firebird(
+    y: number,
+    z: number,
+    pitch: number,
+    flap: number,
+    scale: number,
+    bird: typeof variants.eagle = forms,
+  ) {
     if (scale < 0.001) return;
     const joint = this.joint;
     joint.position.set(0, y, z);
@@ -250,9 +273,9 @@ export class Spirits {
     joint.scale.setScalar(scale);
     joint.updateMatrix();
     const perch = this.birdPose.multiplyMatrices(this.base.matrix, joint.matrix);
-    this.solid.draw(perch, forms.firebird, 0, 0, 0, 0, 0, 0, 1);
+    this.solid.draw(perch, bird.firebird, 0, 0, 0, 0, 0, 0, 1);
     for (const s of sides)
-      this.solid.draw(perch, forms.flight, 0.139 * s, 0.128, 0, 0, 0, flap * s, s, 1, 1);
+      this.solid.draw(perch, bird.flight, 0.139 * s, 0.128, 0, 0, 0, flap * s, s, 1, 1);
   }
 
   // Stretch each plate to overlap its neighbours on tight curves.
@@ -381,7 +404,182 @@ export class Spirits {
       }
     }
   }
-  private phoenix(t: number, dual: boolean, reduced: boolean) {
+  private sigil(t: number, p: SignatureDefinition['pattern'], reduced: boolean) {
+    const pose = this.base.matrix;
+    const size = ease(t, 0.12, 0.43) * (1 - ease(t, 0.81, 0.97));
+    if (size < 0.001) return;
+    const surge = ease(t, 0.51, 0.8);
+    const turn = reduced ? 0 : t * 12;
+    const gain = (reduced ? 0.33 : 0.68) * size;
+    switch (p) {
+      case 'counter':
+      case 'pit':
+      case 'flash':
+        for (let i = 0; i < 3; i++) {
+          const radius = (0.62 + i * 0.16) * size;
+          // Crusher compresses at the tip, then opens out like a shock front.
+          const depth =
+            p === 'counter' ? 0.78 + (i + 1) * (0.88 - size * 0.71 + surge * 0.23) : -0.31 - i * 0.52;
+          this.glow.draw(
+            pose,
+            p === 'flash' ? sigils.bolt : sigils.pulse,
+            0,
+            0.56,
+            depth,
+            Math.PI / 2,
+            0,
+            turn + i,
+            radius,
+            1,
+            radius,
+            gain * (1 - i * 0.18),
+          );
+        }
+        break;
+      case 'inferno':
+        for (const side of sides) {
+          this.glow.draw(
+            pose,
+            sigils.flame,
+            side * 0.64,
+            0.22,
+            1,
+            -0.35,
+            turn * side,
+            side * 0.22,
+            0.53 * size,
+            0.76 * size,
+            0.53 * size,
+            gain,
+          );
+          this.glow.draw(
+            pose,
+            sigils.saw,
+            side * 0.42,
+            0.32,
+            1,
+            0,
+            turn * side,
+            0,
+            0.66 * size,
+            0.7,
+            0.66 * size,
+            gain,
+          );
+        }
+        break;
+      case 'saw':
+        this.glow.draw(pose, sigils.saw, 0, 0.38, 0.54, 0, turn, 0, 1.18 * size, 1, 1.18 * size, gain);
+        break;
+      case 'plow':
+      case 'tornado':
+      case 'gale':
+        this.glow.draw(
+          pose,
+          p === 'tornado' ? sigils.drill : sigils.funnel,
+          0,
+          0.08,
+          0,
+          p === 'plow' ? -0.88 : 0.13,
+          turn,
+          0,
+          1.62 * size,
+          1.12 * size,
+          1.62 * size,
+          gain,
+        );
+        break;
+      case 'booster':
+        for (const side of sides)
+          this.glow.draw(
+            pose,
+            sigils.drill,
+            side * 0.39,
+            0.44,
+            -0.91,
+            -Math.PI / 2,
+            0,
+            turn * side,
+            0.24 * size,
+            0.9 * size,
+            0.24 * size,
+            gain,
+          );
+        break;
+      case 'quake':
+        for (const side of sides)
+          this.glow.draw(
+            pose,
+            sigils.shock,
+            0,
+            1.23 + side * 0.54 - surge * 0.6,
+            1.15,
+            0,
+            0,
+            0,
+            size,
+            1,
+            size,
+            gain,
+          );
+        break;
+      case 'paw':
+        for (const side of sides)
+          this.glow.draw(
+            pose,
+            sigils.claw,
+            0,
+            0.41,
+            0.25,
+            0,
+            -side * surge * 0.24,
+            0,
+            side * size,
+            size,
+            size,
+            gain,
+          );
+        break;
+      case 'crescent':
+        this.glow.draw(pose, sigils.claw, -0.65, 0.45, 0.15, -0.24, 0.08, 1.38, size, size, size, gain);
+        break;
+      case 'mist':
+        for (const side of sides)
+          this.glow.draw(
+            pose,
+            sigils.drill,
+            side,
+            0.12,
+            -0.57,
+            -0.52,
+            turn * side,
+            0,
+            0.75 * size,
+            0.84 * size,
+            0.75 * size,
+            gain * 0.45,
+          );
+        break;
+      case 'upper':
+        this.glow.draw(
+          pose,
+          sigils.funnel,
+          0,
+          0.08,
+          1.03,
+          0.06,
+          turn,
+          0,
+          0.81 * size,
+          (0.63 + 0.88 * surge) * size,
+          0.81 * size,
+          gain,
+        );
+        break;
+    }
+  }
+
+  private phoenix(t: number, dual: boolean, reduced: boolean, plume: typeof variants.eagle) {
     const pose = this.base.matrix;
     const dive = ease(t, 0.53, 0.77);
     const scale = ease(t, 0.06, 0.26) * (1 - ease(t, dual ? 0.62 : 0.34, dual ? 0.8 : 0.555));
@@ -390,7 +588,7 @@ export class Spirits {
     const swordTilt = dual ? -0.39 * dive : -1.21 * ease(t, 0.322, 0.512);
     this.solid.draw(
       pose,
-      forms.sword,
+      plume.sword,
       0,
       0.73 + (1 - scale) * 1.07,
       0.11 - 0.93 * scale + 1.46 * dive,
@@ -404,7 +602,7 @@ export class Spirits {
     for (const s of sides) {
       this.glow.draw(
         pose,
-        forms.aura,
+        plume.aura,
         s * 0.346,
         0.639,
         -0.16,
@@ -424,6 +622,7 @@ export class Spirits {
       0.17 * dive,
       flap,
       bird * (dual ? 0.82 : 1),
+      plume,
     );
     if (unfurl <= 0 || reduced) return;
     for (let i = 0; i < 38; i++) {
@@ -433,7 +632,7 @@ export class Spirits {
       const size = Math.sin(age * Math.PI) * unfurl;
       this.solid.draw(
         pose,
-        forms.feather,
+        plume.feather,
         span * Math.sin(a),
         1.44 + span * 0.541 * Math.cos(a),
         0.12 - age * 3.897,
@@ -444,7 +643,7 @@ export class Spirits {
       );
     }
   }
-  private dragon(t: number, dual: boolean, reduced: boolean, f: GearState) {
+  private dragon(t: number, dual: boolean, reduced: boolean, f: GearState, multi: boolean) {
     const pose = this.base.matrix;
     const flare = ease(t, 0.477, 0.702);
     const rise = ease(t, 0.11, 0.318);
@@ -547,8 +746,41 @@ export class Spirits {
       prevY = y;
       prevZ = z;
     }
-    // Only the simulation's confirmed contact gets a vertical release.
-    if (f.phase === 'HITSTOP') {
+    // Two lesser heads uncurl in opposite directions. Both sweep in
+    // towards the wedge on release, trailing tapered articulated plates.
+    if (multi)
+      for (const side of sides) {
+        for (let i = 0; i <= 18; i++) {
+          const k = i / 18;
+          const angle = 0.97 - 3.8 * k + turn * 0.31;
+          const x = side * radius * (0.52 + 1.08 * Math.sin(angle));
+          const y = 0.32 + (1 - k) * (1.58 + 0.36 * Math.cos(angle * 2));
+          const z = radius * (0.17 + 1.18 * Math.cos(angle)) + surge * (1 - k) * 1.04;
+          const size = 0.68 * spiral * (1 - 0.8 * k);
+          if (!i)
+            this.solid.draw(
+              pose,
+              forms.dragon,
+              x,
+              y,
+              z,
+              0.05,
+              -side * surge * 0.34,
+              0,
+              size,
+              size,
+              size,
+              1,
+              0.18 * flare,
+            );
+          else this.segment(x, y, z, prevX, prevY, prevZ, size, 0.18 * flare, 0.14);
+          prevX = x;
+          prevY = y;
+          prevZ = z;
+        }
+      }
+    // A miss passes HITSTOP with zero hold, and never fires the beam.
+    if (f.phase === 'HITSTOP' && f.phaseTime > 0) {
       this.glow.draw(
         pose,
         forms.beam,

@@ -63,11 +63,7 @@ export class Highlight {
       score = 100;
       name = 'Aerial showdown';
       lead = 82;
-    } else if (
-      e.type === 'impact' &&
-      e.text &&
-      this.source.fighters[e.actor]?.signature === e.text
-    ) {
+    } else if (e.type === 'impact' && e.text && this.source.fighters[e.actor]?.signature === e.text) {
       score = 65 + Math.min(20, e.value);
       lead = 205;
     } else if (e.type === 'save') score = 60;
@@ -112,9 +108,7 @@ export class Highlight {
       Object.assign(this.saved.slots[i & 255], bus.slots[i & 255]);
   }
   private pose() {
-    return this.useBest
-      ? this.best[this.index]
-      : this.frames[(this.startFrame + this.index) % LIMIT];
+    return this.useBest ? this.best[this.index] : this.frames[(this.startFrame + this.index) % LIMIT];
   }
   private sample() {
     const frame = this.pose();
@@ -124,7 +118,17 @@ export class Highlight {
     this.cursor = Math.max(this.cursor, bus.count - 256);
     while (this.cursor < frame.serial) {
       const e = bus.slots[this.cursor++ & 255];
-      this.view.events.emit(e.type, e.actor, e.target, e.x, e.z, e.value, e.text);
+      this.view.events.emit(
+        e.type,
+        e.actor,
+        e.target,
+        e.x,
+        e.z,
+        e.value,
+        e.text,
+        e.actorPart,
+        e.targetPart,
+      );
     }
   }
   start(best = false) {

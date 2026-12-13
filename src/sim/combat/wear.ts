@@ -1,12 +1,18 @@
+import type { ContactKind } from '../physics/contact.ts';
 import type { GearState } from '../types.ts';
 import { clamp } from '../physics/math.ts';
 
 // Directional wear is tracked independently of the chassis KO budget. A nose
 // strike loads the weapon mount, a side swipe catches wheels, a rear hit
 // transfers through the shell. The pit refits wheels/tools between rounds.
-export function takeHit(f: GearState, damage: number, nose: number) {
-  const tip = Math.max(0, nose);
-  const wheels = 1 - Math.abs(nose);
+export function takeHit(f: GearState, damage: number, nose: number, part?: ContactKind) {
+  // Point hits wear the actual struck component. For a broad shock (e.g. an
+  // arena bumper) retain the directional estimate.
+  const tip = part ? Number(part === 'front' || part === 'rear') : Math.max(0, nose);
+  // A lateral blow between the axles still loads their bearings. A direct
+  // hit on the hub itself transfers the full load.
+  const shear = Math.max(0, 1 - Math.abs(nose));
+  const wheels = part === 'chassis' ? 0.32 * shear * shear : part ? Number(part === 'wheel') : shear;
   f.damage = clamp(f.damage + damage, 0, 100);
   f.bodyDamage = clamp(f.bodyDamage + damage * (1 - 0.55 * tip - 0.4 * wheels), 0, 100);
   f.weaponDamage = clamp(f.weaponDamage + damage * tip, 0, 100);

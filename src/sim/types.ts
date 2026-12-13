@@ -40,6 +40,7 @@ export interface GearState {
   vy: number;
   yaw: number;
   spin: number;
+  spinYaw?: number;
   battery: number;
   rpm: number;
   damage: number;
@@ -93,6 +94,9 @@ export interface World {
   random: () => number;
 }
 export interface Settings {
+  motor?: 'stock' | 'torque' | 'sprint';
+  frame?: 'stock' | 'light' | 'heavy';
+  decal?: 'stock' | 'racing' | 'bolt';
   paint?: number;
   swap?: boolean;
   mode: Mode;

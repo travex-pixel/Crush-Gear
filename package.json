@@ -9,13 +9,14 @@
     "preview": "vite preview --port 4173",
     "build:standalone": "npm run build && node scripts/standalone.mjs",
     "test:duel": "node tools/test-duel.ts --study",
-    "test:sim": "node tools/test-sim.ts && node tools/test-workshop.ts && node tools/test-rivalry.ts",
+    "test:sim": "node tools/test-sim.ts && node tools/test-workshop.ts && node tools/test-rivalry.ts && node tools/test-contacts.ts && node tools/test-signatures.ts && node tools/test-pilot.ts",
     "test:legacy": "node tools/sim-test.mjs",
     "check": "tsc --noEmit",
     "test:direction": "node tools/test-direction.ts",
     "test:browser": "node tools/test-browser.mjs",
     "test:tactics": "node tools/test-tactics.mjs",
-    "test:models": "node tools/test-model-scale.ts"
+    "test:models": "node tools/test-model-scale.ts",
+    "test:smart": "node tools/test-smart.ts"
   },
   "dependencies": {
     "fflate": "^0.8.4",

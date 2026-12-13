@@ -36,6 +36,9 @@ export const defaults: Settings = {
   gear: 0,
   swap: false,
   paint: 0,
+  motor: 'stock',
+  frame: 'stock',
+  decal: 'stock',
   rival: 8,
   mode: 'singles',
   arena: 0,
@@ -49,6 +52,9 @@ export const defaults: Settings = {
 export function validBuild(s: Settings) {
   return (
     s &&
+    (s.motor === undefined || ['stock', 'torque', 'sprint'].includes(s.motor)) &&
+    (s.frame === undefined || ['stock', 'light', 'heavy'].includes(s.frame)) &&
+    (s.decal === undefined || ['stock', 'racing', 'bolt'].includes(s.decal)) &&
     Number.isInteger(s.gear) &&
     !!gears[s.gear] &&
     (s.paint === undefined || [0, 1, 2, 3].includes(s.paint)) &&

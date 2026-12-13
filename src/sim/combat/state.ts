@@ -1,7 +1,18 @@
 import type { EventKind } from '../events.ts';
 import type { GearState, World } from '../types.ts';
 
+export interface PilotIntent {
+  until: number;
+  orderUntil: number;
+  exitX: number;
+  exitZ: number;
+  seenImpact: number;
+  probeAfter: number;
+  launching: boolean;
+}
+
 export interface MotorState {
+  pilot: PilotIntent;
   desiredYaw: number;
   drive: number;
   thrust: number;
@@ -61,7 +72,17 @@ export function mechanics(f: GearState): MotorState {
 }
 export function resetMechanics(w: World, f: GearState) {
   const previous = states.get(f);
+  f.intent = 0;
   const state: MotorState = {
+    pilot: {
+      until: 0,
+      orderUntil: 0,
+      exitX: 0,
+      exitZ: 0,
+      seenImpact: 0,
+      probeAfter: 0,
+      launching: false,
+    },
     desiredYaw: f.yaw,
     drive: 1,
     thrust: 0,

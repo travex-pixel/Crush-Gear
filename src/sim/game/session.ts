@@ -1,4 +1,5 @@
-import { customGear } from './workshop.ts';
+import { manualOrder, launchHeading } from '../ai/pilot.ts';
+import { assemble } from './workshop.ts';
 import { Career } from './career.ts';
 import { Highlight } from './highlight.ts';
 import { command, resetCombat, stepCombat } from '../combatResolver.ts';
@@ -15,10 +16,14 @@ export class Session {
   readonly career = new Career();
   quick = false;
   showdown = false;
+  practice = false;
+  guided = false;
+  rookieWins = 0;
+  private exposedHits = 0;
+  private unusedSpirit = 0;
   readonly replay = new Highlight();
   watch(best = false) {
-    if ((this.screen === 'results' || this.screen === 'pit') && !this.paused)
-      this.replay.start(best);
+    if ((this.screen === 'results' || this.screen === 'pit') && !this.paused) this.replay.start(best);
   }
   world: World;
   settings = { ...defaults };
@@ -54,6 +59,9 @@ export class Session {
     if (next.gear !== this.settings.gear) {
       next.swap = patch.swap ?? false;
       next.paint = patch.paint ?? 0;
+      next.frame = patch.frame ?? 'stock';
+      next.motor = patch.motor ?? 'stock';
+      next.decal = patch.decal ?? 'stock';
     }
     if (next.gear !== this.settings.gear && patch.move === undefined) next.move = 0;
     if (!gears[next.gear].tornado && next.launch === 'tornado') next.launch = 'center';
@@ -73,6 +81,7 @@ export class Session {
     this.accumulator = 0;
   }
   home() {
+    this.showdown = this.practice = this.guided = false;
     this.screen = 'title';
     this.replace([1, 8], 0);
     this.demoDelay = 0;
@@ -84,7 +93,7 @@ export class Session {
     const s = this.settings;
     this.replace([s.gear], s.arena);
     const f = this.world.fighters[0];
-    f.gear = customGear(f.gear, s.swap);
+    f.gear = assemble(f.gear, s);
     f.x = 4;
     f.z = f.yaw = 0;
     f.rpm = 1800;
@@ -92,7 +101,9 @@ export class Session {
     f.wheel = s.wheel;
     resetCombat(this.world);
   }
-  start(mode: Mode, quick = false, showdown = false) {
+  start(mode: Mode, quick = false, showdown = false, practice = false) {
+    this.practice = practice && mode === 'singles' && quick && !showdown;
+    this.guided = this.practice;
     this.quick = quick && mode === 'singles';
     this.career.reset(this.world);
     const s = this.settings;
@@ -115,19 +126,18 @@ export class Session {
     this.replace(roster(s, index), s.arena, index);
     const w = this.world;
     this.screen = 'launch';
-    if (index === 1 || s.mode !== 'team')
-      w.fighters[0].gear = customGear(w.fighters[0].gear, s.swap);
+    if (index === 1 || s.mode !== 'team') w.fighters[0].gear = assemble(w.fighters[0].gear, s);
     this.replay.reset(w);
     this.remaining = 2.8;
     this.clock = 90;
     this.launchAttempt = false;
     this.winner = -1;
     this.reason = '';
-    this.signatureCount = 0;
+    this.exposedHits = this.unusedSpirit = this.signatureCount = 0;
     for (const f of w.fighters) {
       f.ai = f.id !== 0 || s.mode === 'spectator';
       f.coach = f.id === 0 && s.mode === 'coach';
-      f.tier = s.tier;
+      f.tier = this.practice ? 1 : s.tier;
       f.damage = index === 4 ? 85 : this.wear[f.id] || 0;
       if (f.id === 0) {
         f.vt = s.vt;
@@ -168,7 +178,11 @@ export class Session {
     for (const f of w.fighters) {
       const tornado = f.launch === 'tornado';
       const boost = (tornado ? 1.25 : 1) * (f.perfect ? 1.15 : 1);
-      f.yaw += tornado ? -1.15 : f.launch === 'bank' ? 1.02 : (w.random() - 0.5) * 0.18;
+      f.yaw += tornado
+        ? -1.15
+        : f.launch === 'bank'
+          ? 1.02
+          : (w.random() - 0.5) * 0.18 + (this.showdown ? 0 : launchHeading(f, w));
       f.vx = Math.sin(f.yaw) * f.gear.speed * 0.78 * boost;
       f.vz = Math.cos(f.yaw) * f.gear.speed * 0.78 * boost;
       f.rpm = 15000 * boost;
@@ -198,7 +212,10 @@ export class Session {
     if (!down || this.paused || this.screen !== 'fight' || f.ai || f.ko) return;
     if (key === 'surge' && f.coach) return;
     if (key === 'surge') f.surgeHeld = true;
-    if (command(this.world, f, key) && key === 'signature') this.signatureCount++;
+    if (command(this.world, f, key)) {
+      manualOrder(this.world, f, key);
+      if (key === 'signature') this.signatureCount++;
+    }
   }
   pit(action: 'wheel' | 'vt' | 'patch' | 'go') {
     if (this.screen !== 'pit' || this.paused) return;
@@ -277,7 +294,22 @@ export class Session {
                 ? 'Fire Signature at full Spirit before wear builds up.'
                 : 'Watch for the flash. Tap Surge to turn their charge around.';
     for (const f of w.fighters) f.echo = 0;
-    if (s.mode !== 'spectator' && !this.showdown)
+    if (owner.ko !== 'flip-out' && owner.ko !== 'ring-out') {
+      if (this.exposedHits >= 2)
+        this.tip =
+          enemy.gear.name +
+          ' caught you exposed ' +
+          this.exposedHits +
+          ' times. Spin before the next charge.';
+      else if (this.unusedSpirit > 3 && !this.signatureCount)
+        this.tip =
+          'Spirit stayed full for ' +
+          Math.floor(this.unusedSpirit) +
+          's. Tap Signature when your rival commits.';
+    }
+    if (this.quick && !this.showdown && !this.practice && this.winner === 0 && s.tier === 1)
+      this.rookieWins++;
+    if (s.mode !== 'spectator' && !this.showdown && !this.practice)
       this.career.endRound(w, this.winner, this.complete, this.ladder.champion);
     this.screen = 'finish';
     this.remaining = 1.85;
@@ -298,8 +330,7 @@ export class Session {
       const before = this.remaining;
       this.remaining -= elapsed;
       for (const f of w.fighters) f.rpm = Math.min(11000, 1000 + 3900 * (2.8 - this.remaining));
-      if (before > 1.95 && this.remaining <= 1.95)
-        w.events.emit('setup', 0, -1, 0, 0, 0, 'Set Up!');
+      if (before > 1.95 && this.remaining <= 1.95) w.events.emit('setup', 0, -1, 0, 0, 0, 'Set Up!');
       if (before > 1.05 && this.remaining <= 1.05) w.events.emit('ready', 0, -1, 0, 0, 0, 'Ready!');
       if (this.remaining <= 1e-6) this.go();
       return;
@@ -340,9 +371,10 @@ export class Session {
     w.time += DT;
     const first = w.events.count;
     stepCombat(w, DT);
+    if (w.fighters[0].spirit >= 100) this.unusedSpirit += DT;
     for (let i = first; i < w.events.count; i++) {
       const e = w.events.slots[i & 255];
-      if (e.type === 'signature' && e.actor === 0) this.signatureCount++;
+      if (e.type === 'impact' && e.target === 0 && e.text === 'PUNISH') this.exposedHits++;
     }
     let alive = 0,
       last = -1;
