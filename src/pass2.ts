@@ -13,6 +13,7 @@ import { GearModel } from './render/gears.ts';
 import { Stadium } from './render/arena.ts';
 import { ContactShadows } from './render/contactShadows.ts';
 import { CameraDirector } from './camera/cameraDirector.ts';
+import { installOpening } from './audio/opening.ts';
 import { CrushAudio } from './audio/crushAudio.ts';
 import { Effects } from './vfx/effects.ts';
 import { ArcadeUI } from './ui/arcade.ts';
@@ -192,6 +193,7 @@ const actions: Actions = {
   mute() {
     this.muted = !this.muted;
     audio.mute(this.muted);
+    opening.mute(this.muted);
     persist();
   },
   camera() {
@@ -251,6 +253,7 @@ try {
 } catch {}
 if (!returning) session.configure({ tier: 1 });
 motion();
+const opening = installOpening(actions.muted, !qa);
 const ui = new ArcadeUI(session, actions, returning);
 installDriveBench(session, actions, () => ui.refreshParts());
 const models: GearModel[] = [];
@@ -325,8 +328,9 @@ function resize() {
 }
 resize();
 window.addEventListener('resize', resize);
-function unlock() {
+function unlock(event: Event) {
   audio.unlock();
+  if (!(event.target instanceof HTMLAudioElement)) opening.unlock();
 }
 window.addEventListener('pointerdown', unlock, true);
 window.addEventListener('pointerup', unlock, true);
@@ -423,6 +427,7 @@ function frame(now: number) {
   }
   wasReplaying = session.replay.playing;
   if (ui.clip.recording && !session.replay.playing) void ui.clip.finish();
+  opening.menu(!demo && (session.screen === 'title' || session.screen === 'garage'));
   const view = ui.exhibit;
   if (view && !ui.viewingRing) {
     ui.update(dt);

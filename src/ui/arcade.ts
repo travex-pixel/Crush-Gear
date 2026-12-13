@@ -175,6 +175,7 @@ export class ArcadeUI {
         e.metaKey ||
         e.altKey ||
         e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLAudioElement ||
         ($('utility') as HTMLDialogElement).open
       )
         return;

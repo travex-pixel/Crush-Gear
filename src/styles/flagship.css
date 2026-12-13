@@ -1456,3 +1456,70 @@ body.low-flash #launchBay * {
   text-align: left;
   flex: 1;
 }
+
+/* The opening player belongs to the title scene only. */
+#home .front-top {
+  z-index: 2;
+}
+#musicKey[aria-expanded='true'],
+#musicKey.playing {
+  color: var(--gold);
+  border-color: currentColor;
+}
+#musicPanel {
+  position: absolute;
+  z-index: 3;
+  pointer-events: auto;
+  top: calc(var(--top) + var(--pad) + 56px);
+  right: calc(var(--right) + var(--edge));
+  width: min(360px, 100vw - var(--left) - var(--right) - 2 * var(--edge));
+  max-height: calc(100% - var(--top) - var(--bottom) - var(--pad) - 68px);
+  overflow: auto;
+  touch-action: pan-y;
+  padding: 12px;
+  background: linear-gradient(140deg, #133153, #041025 74%);
+  border: 1px solid #447699;
+  border-top: 3px solid var(--ice);
+  box-shadow: 0 12px 40px #020613aa;
+}
+#musicPanel header,
+#musicPanel div:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+#musicPanel b {
+  font: italic 900 20px var(--display);
+  text-transform: uppercase;
+}
+#musicPanel a {
+  color: var(--ice);
+  font-size: 14px;
+}
+#musicPanel iframe,
+#openingTrack {
+  margin-top: 8px;
+  width: 100%;
+  border: none;
+  border-radius: 12px;
+  vertical-align: middle;
+}
+#musicPanel p {
+  margin: 9px 0;
+  color: #c4d8ec;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+#musicPanel button {
+  background: var(--steel);
+  border-color: #80cdff70;
+  font-size: 17px;
+  min-height: 44px;
+  flex: 1;
+}
+@media (max-width: 365px) {
+  #pilot span {
+    display: none;
+  }
+}

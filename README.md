@@ -6,6 +6,8 @@
 
 Extract the ZIP and open **Crush-Gear-Smart-Pilot.html** in a WebGL2 browser. This branch has its own build. The public Pages site has a different version.
 
+**Opening music** · Tap the music note on the title screen for the Spotify player or **Choose audio** to remember a local song for future openings. The browser may need a tap to play it. [Opening music setup](AUDIO.md#opening-music)
+
 ![Eagle, Phoenix and Gaiki in the workshop](review/smart/trio.jpg)
 
 To experiment, go to **Garage → Parts & paint → Motor & chassis → Test run**. Practice has no effect on your career record. The optional [GearBuilder importer](GEARBUILDER.md) supports 11 verified stock mappings. The offline download contains the project's built-in machines.

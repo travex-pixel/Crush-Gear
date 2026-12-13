@@ -24,6 +24,9 @@ const css = read(styles).replace(/url\(["']?(?:\.\/)?([^"')]+\.woff2)["']?\)/g, 
   'url("data:font/woff2;base64,' + fs.readFileSync('dist/assets/' + file).toString('base64') + '")',
 );
 const html = page
+  .replace('src="./assets/audio/opening.mp3"', () =>
+    'src="data:audio/mpeg;base64,' + fs.readFileSync('dist/assets/audio/opening.mp3').toString('base64') + '"',
+  )
   .replace(/<script>\s*\/\/ Preserve challenge links[\s\S]*?<\/script>/, '')
   .replace(/<script type="module".*?<\/script>/, () => '<script type="module">' + js + '</script>')
   .replace(/<link rel="modulepreload".*>/g, '')

@@ -31,10 +31,26 @@
         <div class="front-top">
           <button class="pilot" data-do="records" id="pilot"></button>
           <div class="tools">
+            <button id="musicKey" aria-label="Opening music" aria-controls="musicPanel" aria-expanded="false">
+              <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/>
+              </svg>
+            </button>
             <button data-do="guide" aria-label="How to play">?</button
             ><button data-do="options" aria-label="Settings" class="cog"></button>
           </div>
         </div>
+        <aside id="musicPanel" aria-label="Opening music" hidden>
+          <header><b>Opening music</b><a href="https://open.spotify.com/track/7zSNoNgrE1KoF6bhdqrYAx" target="_blank" rel="noopener noreferrer">Open Spotify ↗</a></header>
+          <div id="musicPlayer"></div>
+          <audio id="openingTrack" preload="none" controls hidden></audio>
+          <p id="musicStatus" role="status"></p>
+          <div>
+            <button id="musicChoose">Choose audio</button>
+            <input id="musicInput" type="file" accept="audio/*" hidden />
+            <button id="musicRemove" hidden>Remove</button>
+          </div>
+        </aside>
         <div class="splash">
           <h1 aria-label="Crush Gear Turbo">
             <span class="flight">GEAR FIGHT CIRCUIT</span>
