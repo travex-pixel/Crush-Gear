@@ -17,6 +17,7 @@
     "test:tactics": "node tools/test-tactics.mjs"
   },
   "dependencies": {
+    "fflate": "^0.8.4",
     "postprocessing": "^6.36.0",
     "three": "^0.170.0"
   },

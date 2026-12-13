@@ -528,6 +528,9 @@ if (qa) {
       spirits,
       inspectFixture,
       resumeFixture,
+      get modelIds() {
+        return models.map(m=>m.root.userData.localModel ?? null);
+      },
       get stadium() {
         return stadium;
       },

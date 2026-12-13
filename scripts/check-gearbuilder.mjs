@@ -36,10 +36,12 @@ assert.deepEqual(
   [catalog.eagle.body, catalog.eagle.weapon, catalog.eagle.wheels.NORMAL_BALANCED],
   [1, 66, 46],
 );
+const { kitFor } = await import('../src/render/gearPack.ts');
 const { loadStock } = await import('../src/render/localBuilder.ts');
 let count = 0;
 for (const [id, kit] of Object.entries(catalog)) {
-  for (const swap of id === 'eagle' ? [false] : [true, false])
+  assert.deepEqual(kitFor(id), { body: kit.body, weapon: kit.weapon, wheels: kit.wheels });
+  for (const swap of ['phoenix', 'gaiki'].includes(id) ? [true, false] : [false])
     for (const tyre of Object.keys(kit.wheels)) {
       const model = await loadStock(id, tyre, swap);
       const roller = swap ? id === 'phoenix' : id === 'gaiki';
@@ -64,14 +66,21 @@ for (const [id, kit] of Object.entries(catalog)) {
         );
         model.root.updateMatrixWorld();
         model.root.traverse((n) => assert(n.matrixWorld.elements.every(Number.isFinite)));
-        if (i < 60) positions.add(roller ? front.rotation.x : front.position.z);
+        if (i < 60)
+          positions.add(
+            !['phoenix', 'gaiki', 'eagle'].includes(id)
+              ? model.weapon.nodes.map((n) => n.matrix.elements.join(',')).join('/')
+              : roller
+                ? front.rotation.x
+                : front.position.z,
+          );
       }
       assert(positions.size > 3, 'Expected moving weapon');
       model.dispose();
       count++;
     }
 }
-assert.equal(count, 15);
+assert.equal(count, 39);
 console.log(
   'Verified',
   count,

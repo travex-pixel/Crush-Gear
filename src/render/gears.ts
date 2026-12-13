@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import type { Gear, GearState, VT, Wheel } from '../sim/types.ts';
 import { bankHeight, bankNormal, rimDistance } from '../sim/physics/bowlSdf.ts';
 import { kitMaterial, type MotorUniforms } from './gearGeometry.ts';
-import type { LocalGear, LocalRig } from './localBuilder.ts';
+import { loadStock, type LocalRig } from './localBuilder.ts';
+import { modelSource, supported, type LocalGear } from './gearPack.ts';
 import { castKit, type Mount } from './gearKits.ts';
 
 type Template = {
@@ -54,6 +55,7 @@ export class GearModel {
   explode = 0;
   private local?: LocalRig;
   private requestedTyre?: Wheel;
+  private sourceVersion = -1;
   private chassis: THREE.Mesh;
   readonly root = new THREE.Group();
   private readonly unis: MotorUniforms = {
@@ -132,14 +134,13 @@ export class GearModel {
   }
 
   private async loadLocal(id: LocalGear, wheel: Wheel) {
-    if (!import.meta.env.DEV) return;
+    const version = modelSource.version;
     this.requestedTyre = wheel;
     try {
-      const { loadStock } = await import('./localBuilder.ts');
       const swap =
         id === 'phoenix' ? this.gear.weapon !== 'BEAK_TRIDENT' : this.gear.weapon === 'BEAK_TRIDENT';
       const rig = await loadStock(id, wheel, swap);
-      if (this.disposed || this.requestedTyre !== wheel) {
+      if (this.disposed || this.requestedTyre !== wheel || version !== modelSource.version) {
         rig.dispose();
         return;
       }
@@ -207,12 +208,18 @@ export class GearModel {
       this.previousVT = null;
       this.previousFighter = f;
     }
-    if (
-      import.meta.env.DEV &&
-      import.meta.env.LOCAL_GEARBUILDER &&
-      this.requestedTyre !== f.wheel &&
-      (this.gear.id === 'eagle' || this.gear.id === 'phoenix' || this.gear.id === 'gaiki')
-    )
+    if (this.sourceVersion !== modelSource.version) {
+      this.sourceVersion = modelSource.version;
+      this.requestedTyre = undefined;
+      if (!modelSource.enabled && this.local) {
+        this.local.dispose();
+        this.local = undefined;
+        if (this.rear) this.rear.visible = true;
+        this.chassis.visible = this.front.visible = this.wheels.visible = this.battery.visible = true;
+        delete this.root.userData.localModel;
+      }
+    }
+    if (modelSource.enabled && this.requestedTyre !== f.wheel && supported(this.gear.id))
       void this.loadLocal(this.gear.id, f.wheel);
     this.unis.paint.value = this.paint;
     this.unis.studs.value = f.wheel === 'HIGH_SPEED_SPIKE' ? 1 : 0;

@@ -1,8 +1,14 @@
-# Local model integration
+# GearBuilder in the hackathon build
+
+Open the game and drop an approved GearBuilder v1 ZIP on the title screen or garage. On a phone, open **Settings → GearBuilder → Choose ZIP**. An unpacked checkout also works via **Choose folder**. Select its `game` folder. A success message confirms 11 machines. Close the panel and tap **Battle → Showdown → Fight** to try Phoenix versus Gaiki. **Remove local models** restores the built-in kits.
+
+The ZIP can include a top-level project directory. The importer reads only the 35 verified GLB / PSM / TIM groups under `game/models/BATTLE` and `game/containers/BATTLE`. It never executes scripts or reads the disc program from the selection. It verifies the selected parts against the SHA-256 fingerprint for revision 4c83dca before activation. Other revisions or incomplete archives stay inactive. ZIP size limit is 32 MiB. Use HTTPS, localhost or a browser that supports Web Crypto for downloaded pages. No network upload takes place. A successful import is saved to IndexedDB for the current browser origin when available. Private browsing may keep it for the session only.
+
+## Source and optional local development server
 
 [CGT GearBuilder](https://github.com/bluenoise-paladin-j/CGT_GearBuilder/tree/4c83dca6b914463043397b2214c4c4a4389c8cec) by bluenoise-paladin-j is the source of the developer logic adapted here under the project owner's stated permission. In particular, see `js/data.js` for part tables, `js/rules.js` for stock assembly, `js/english.js` for part labels, `js/gear3d.js` for poses, axle splitting and palettes, and `js/gearmotion.js` for animation speed limits. The wheel and paint menus informed component selection.
 
-GearBuilder’s README attributes the **game directory** to the original PlayStation disc, with Sunrise / Bandai identified as rights holders. Developer permission covers the developer’s own contributions. Redistribution rights for the disc program, art, meshes, motion and textures remain unresolved. No disc files, converted models or material from the video sheets are included here. Production and ordinary development keep the project’s original Three.js castings.
+GearBuilder’s README attributes the **game directory** to the original PlayStation disc, with Sunrise / Bandai identified as rights holders. The project owner reports permission for hackathon use. This build lets the operator supply their own files directly and does not assume public redistribution rights. No disc files, converted models or material from the video sheets are included here. The original Three.js castings remain available for every machine.
 
 For local inspection with a separately authorised GearBuilder checkout at the revision above, use a loopback browser on the same machine.
 
@@ -10,7 +16,7 @@ For local inspection with a separately authorised GearBuilder checkout at the re
 GEARBUILDER_ROOT=/absolute/path/to/CGT_GearBuilder npm run dev -- --host 127.0.0.1
 ```
 
-Choose Eagle, Phoenix or Gaiki in the carousel or garage. The normal kit is displayed while the source pieces load. The live rig replaces it in the same scene, including fights and replays. A successful load sets `GearModel.root.userData.localModel` to the gear ID. Inspect the network for `/__gearbuilder/catalog` and three files per group on first use. Start Vite without that variable to disable the adapter. Use only on a private machine with no proxy or port sharing.
+Choose one of the 11 catalogue matches in the carousel or garage. The normal kit is displayed while the source pieces load. The live rig replaces it in the same scene, including fights and replays. A successful load sets `GearModel.root.userData.localModel` to the gear ID. Inspect the network for `/__gearbuilder/catalog` and three files per group on first use. Start Vite without that variable to disable the adapter. Use only on a private machine with no proxy or port sharing.
 
 ## Stock verification
 
@@ -26,8 +32,8 @@ GearBuilder’s translated names differ from the project brief’s Beak Trident 
 
 ## Technical scope
 
-- `scripts/local-gearbuilder.mjs` runs only in opt-in Vite development. It resolves eleven groups from the local catalogue. Only their converted GLBs, PSM joint files and TIM textures are available through the same-origin, loopback-only middleware. The original executable stays server-side. There is no public asset mount or runtime download.
-- `src/render/localBuilder.ts` reads the layouts of these eleven GLBs directly, packs the TIM palettes into one atlas per group, and batches by joint. It reverses the converter’s axis signs, then maps downward Y and negative forward Z to the game’s positive Y and forward Z. Each axle splits at X zero into independently driven wheels.
+- `scripts/local-gearbuilder.mjs` runs only in opt-in Vite development. It resolves 35 groups from the local catalogue. Only their converted GLBs, PSM joint files and TIM textures are available through the same-origin, loopback-only middleware. The original executable stays server-side. There is no public asset mount or runtime download.
+- `src/render/localBuilder.ts` reads the layouts of the verified GLBs directly, packs the TIM palettes into one atlas per group, and batches by joint. It reverses the converter’s axis signs, then maps downward Y and negative forward Z to the game’s positive Y and forward Z. Each axle splits at X zero into independently driven wheels.
 - Weapon animation interpolates MOTN rotations and offsets between ANDT keys in their joint hierarchy. Eagle drives a single axial blade. Phoenix strokes front and rear blades in opposition. Gaiki rotates a transverse roller. The showroom and simulation provide cosmetic drive speed and recoil. The stock timing of PS1 battles remains unverified.
 - The model scales are tuned to existing ring dimensions. Convex collision proxies remain authoritative for all clients, including procedural builds. The animated tip can extend past the proxy. Stock local body meshes contain no separate slideable VT battery joint. Exploded view separates the shell, tyres and weapon joints. The procedural kit exposes a moving carriage.
 - Geometry and textures are shared per part with last-owner GPU disposal. A fixed set of decoded source groups remains in memory to avoid repeated parsing across rematches. For a new disc revision or extra machines, verify the tables, accessor format, joints, palette layout and side split before extending the allowlist.
@@ -38,7 +44,9 @@ Run the isolated adapter test with Node 24 and a local checkout.
 GEARBUILDER_ROOT=/absolute/path/to/CGT_GearBuilder node --experimental-transform-types scripts/check-gearbuilder.mjs
 ```
 
-This checks blocked requests, 15 combinations across three shells and three wheel sets, including the Phoenix and Gaiki cross-fits, finite joint transforms, moving weapons, four paint settings and tyre heights. Chromium with SwiftShader was also used for independent front, rear, overhead, side and three-quarter inspection. The local Phoenix rig used nine draws and Gaiki eight, each with three stock textures in an isolated model view. These numbers exclude the arena, interface and effects.
+This checks blocked requests, 39 combinations across 11 shells and three wheel sets, including the Phoenix and Gaiki cross-fits, finite joint transforms, moving weapons, four paint settings and tyre heights. Chromium with SwiftShader was also used for independent front, rear, overhead, side and three-quarter inspection. The local Phoenix rig used nine draws and Gaiki eight, each with three stock textures in an isolated model view. These numbers exclude the arena, interface and effects.
+
+Run `npm run build:standalone`, then `GEARBUILDER_ROOT=/absolute/path/to/CGT_GearBuilder node tools/test-gearpack.mjs`. This uses an offline Chromium context with the standalone response, exercises folder selection, reload, removal and ZIP import, rejects corrupted input and checks that both active combatants loaded the expected models. The fixture stays in memory.
 
 ## Stock Eagle alignment
 
@@ -58,7 +66,7 @@ Run `npm run build:standalone` and `node tools/test-eagle.mjs --phoenix` for the
 
 ## Roster cross-check at 4c83dca
 
-These are catalogue numbers for review. Only the three machines in the stock verification table above currently have a local rendering path. Read the nameplates from `js/english.js`, the default assembly from `js/rules.js` and the two-step model tables from `js/data.js`. Never pass a game roster index straight into a GearBuilder part table. For example, roster index 1 selects Phoenix here and body 1 selects Raging Bull there.
+These are catalogue numbers for review. All 11 matches below have local rendering support through the file picker and the optional developer server. Read the nameplates from `js/english.js`, the default assembly from `js/rules.js` and the two-step model tables from `js/data.js`. Never pass a game roster index straight into a GearBuilder part table. For example, roster index 1 selects Phoenix here and body 1 selects Raging Bull there.
 
 | Playable name | Game index | GearBuilder body | Model groups, body / front / wheels |
 | --- | ---: | ---: | --- |

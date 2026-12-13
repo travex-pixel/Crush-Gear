@@ -1,20 +1,24 @@
-// LOCAL DEVELOPMENT ONLY. Adaptation of GearBuilder gear3d.js and gearmotion.js
+// Adaptation of GearBuilder gear3d.js and gearmotion.js
 // by bluenoise-paladin-j (4c83dca). No game data is stored in this source.
 // See GEARBUILDER.md for provenance, configuration, units and limitations.
 import * as T from 'three';
 import type { Wheel } from '../sim/types.ts';
 
-type Stock = { body: number; weapon: number; wheels: Record<Wheel, number> };
-export type LocalGear = 'eagle' | 'phoenix' | 'gaiki';
-type Catalog = Record<LocalGear, Stock>;
-const scales = { eagle: 0.00355, phoenix: 0.00394, gaiki: 0.00473 };
-const bytes = async (file: string) => {
-  const r = await fetch('/__gearbuilder/' + file);
-  if (!r.ok) throw Error('GearBuilder local part unavailable: ' + file);
-  return r.arrayBuffer();
+import { modelSource, kitFor, onPackChange, type LocalGear } from './gearPack.ts';
+const scales = {
+  eagle: 0.00355,
+  phoenix: 0.00394,
+  gaiki: 0.00473,
+  bull: 0.00424,
+  bullet: 0.00368,
+  spartan: 0.00446,
+  phalanx: 0.00391,
+  mirage: 0.00412,
+  phantom: 0.00359,
+  tigeraid: 0.00406,
+  black: 0.00355,
 };
 const json = (buffer: ArrayBuffer) => JSON.parse(new TextDecoder().decode(buffer));
-const stock: Promise<Catalog> = bytes('catalog').then(json);
 
 // PSMT block list. JINT objects use one-based indices, parents are zero-based.
 // The short rotation arc and YXZ order match GearBuilder's poseJoint.
@@ -160,7 +164,9 @@ function geometry(glb: ArrayBuffer, wheel: boolean) {
 }
 
 async function group(id: number, wheels: boolean) {
-  const [glb, psm, tim] = await Promise.all(['glb', 'psm', 'tim'].map((ext) => bytes(id + '.' + ext)));
+  const [glb, psm, tim] = await Promise.all(
+    ['glb', 'psm', 'tim'].map((ext) => modelSource.read(id + '.' + ext)),
+  );
   const { pieces, palettes } = geometry(glb, wheels);
   const materials: T.MeshStandardMaterial[] = [];
   return {
@@ -190,8 +196,16 @@ async function group(id: number, wheels: boolean) {
 }
 type Part = Awaited<ReturnType<typeof group>>;
 const cache = new Map<number, Promise<Part>>();
+onPackChange(() => cache.clear());
 function part(id: number, wheel = false) {
-  if (!cache.has(id)) cache.set(id, group(id, wheel));
+  if (!cache.has(id))
+    cache.set(
+      id,
+      group(id, wheel).catch((error) => {
+        cache.delete(id);
+        throw error;
+      }),
+    );
   return cache.get(id)!;
 }
 
@@ -302,9 +316,9 @@ export class LocalRig {
 }
 
 export async function loadStock(id: LocalGear, tyre: Wheel, swap = false) {
-  const catalog = await stock;
-  const kit = catalog[id];
-  const attachment = !swap || id === 'eagle' ? kit : catalog[id === 'phoenix' ? 'gaiki' : 'phoenix'];
+  const kit = kitFor(id);
+  const attachment =
+    swap && (id === 'phoenix' || id === 'gaiki') ? kitFor(id === 'phoenix' ? 'gaiki' : 'phoenix') : kit;
   const [body, weapon, wheels] = await Promise.all([
     part(kit.body),
     part(attachment.weapon),

@@ -1,3 +1,4 @@
+import { changePack, isServer, modelSource, restorePack } from '../render/gearPack.ts';
 import { ReplayClip } from './replayClip.ts';
 import { pilotPortrait, pilotLine } from './pilots.ts';
 import { customGear, canSwap } from '../sim/game/workshop.ts';
@@ -89,9 +90,7 @@ const modenames: Mode[] = ['singles', 'team', 'royale', 'coach', 'spectator'];
 const grade = (score: number) => (score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 55 ? 'B' : 'C');
 function choices<T extends string>(type: string, labels: Record<T, string>, chosen: T) {
   return (Object.keys(labels) as T[])
-    .map(
-      (k) => `<button aria-pressed="${k === chosen}" data-do="${type}:${k}">${labels[k]}</button>`,
-    )
+    .map((k) => `<button aria-pressed="${k === chosen}" data-do="${type}:${k}">${labels[k]}</button>`)
     .join('');
 }
 export class ArcadeUI {
@@ -134,23 +133,33 @@ export class ArcadeUI {
     if (this.ladder) return this.s.ladder.rival;
     if (this.s.screen === 'title' && this.featured) return 1;
     if (this.s.screen === 'results')
-      return gears.findIndex(
-        (g) => g.id === this.s.world.fighters[Math.max(0, this.s.winner)].gear.id,
-      );
+      return gears.findIndex((g) => g.id === this.s.world.fighters[Math.max(0, this.s.winner)].gear.id);
     return this.s.screen === 'garage' && this.tab === 'rival'
       ? this.s.settings.rival
       : this.s.settings.gear;
   }
   constructor(s: Session, a: Actions, returning = false) {
     this.featured = !returning;
+    void restorePack();
+    // Only intercept local file drops on the title and workshop.
+    const canDrop = (e: DragEvent) =>
+      !isServer &&
+      (s.screen === 'title' || s.screen === 'garage') &&
+      e.dataTransfer?.types.includes('Files');
+    window.addEventListener('dragover', (e) => {
+      if (canDrop(e)) e.preventDefault();
+    });
+    window.addEventListener('drop', (e) => {
+      if (!canDrop(e)) return;
+      e.preventDefault();
+      if (e.dataTransfer?.files.length) void this.installModels(e.dataTransfer.files);
+    });
     $('showName').dataset.do = 'featured';
     this.a = a;
     this.s = s;
     this.deck = new FightDeck(s, a);
     for (const key of ['garage', 'tour', 'spectate'] as const)
-      document
-        .querySelector('[data-do="' + key + '"]')!
-        .insertAdjacentHTML('afterbegin', icons[key]);
+      document.querySelector('[data-do="' + key + '"]')!.insertAdjacentHTML('afterbegin', icons[key]);
     document.querySelector('.cog')!.innerHTML = icons.options;
     document.addEventListener('click', (e) => {
       const element = (e.target as Element).closest<HTMLElement>('[data-do]');
@@ -284,8 +293,7 @@ export class ArcadeUI {
       if (verb === 'pick') ($('utility') as HTMLDialogElement).close();
       const field = this.tab === 'venue' ? 'arena' : this.tab === 'rival' ? 'rival' : 'gear';
       const n = field === 'arena' ? arenas.length : gears.length;
-      const index =
-        verb === 'pick' ? Number(value) : (c[field] + (verb === 'next' ? 1 : n - 1)) % n;
+      const index = verb === 'pick' ? Number(value) : (c[field] + (verb === 'next' ? 1 : n - 1)) % n;
       a.configure({ [field]: index });
       if (this.pick && (index === c.rival || index === 1 || index === 8))
         a.configure({ rival: index === 8 ? 1 : 8 });
@@ -335,7 +343,19 @@ export class ArcadeUI {
       else if (verb === 'lens') a.camera();
       else a.vibrate();
       this.dialog('options');
-    } else if (verb === 'export' || verb === 'import') {
+    } else if (verb === 'models') this.dialog('models');
+    else if (verb === 'choose-zip' || verb === 'choose-folder') {
+      const input = document.createElement('input');
+      input.type = 'file';
+      if (verb === 'choose-zip') input.accept = '.zip,application/zip';
+      else input.setAttribute('webkitdirectory', '');
+      input.onchange = () => {
+        if (input.files?.length) void this.installModels(input.files);
+      };
+      input.click();
+    } else if (verb === 'clear-models') void this.installModels();
+    else if (verb === 'close-models') ($('utility') as HTMLDialogElement).close();
+    else if (verb === 'export' || verb === 'import') {
       const field = $('buildCode') as HTMLInputElement;
       if (verb === 'export') {
         field.value = a.exportCode();
@@ -347,6 +367,25 @@ export class ArcadeUI {
     this.stamp = '';
     this.update(0);
   }
+  private async installModels(selection?: FileList) {
+    if (modelSource.busy) return;
+    this.dialog('models');
+    const msg = $('modelMessage');
+    msg.textContent = selection ? 'Checking local parts…' : 'Restoring built-in machines…';
+    try {
+      const status = await changePack(selection);
+      if (msg.isConnected) {
+        this.dialog('models');
+        $('modelMessage').textContent = status;
+      }
+      this.a.cue('confirm');
+    } catch (error) {
+      msg.textContent =
+        error instanceof Error && error.message.startsWith('Choose')
+          ? error.message
+          : 'Could not verify this pack. Choose the original GearBuilder v1 ZIP or game folder.';
+    }
+  }
   private dialog(kind: string) {
     const dlg = $('utility') as HTMLDialogElement;
     const { s, a } = this,
@@ -355,16 +394,31 @@ export class ArcadeUI {
     if (kind === 'options')
       body =
         '<h2>Settings</h2>' +
+        btn('models', 'GearBuilder · ' + (modelSource.enabled ? 'Active' : 'Import models')) +
         btn('mute', 'Sound · ' + (a.muted ? 'Off' : 'On')) +
-        btn(
-          'lens',
-          'Camera · ' + { FULL: 'Anime', LITE: 'Player', TACTICAL: 'Tactical' }[a.director],
-        ) +
+        btn('lens', 'Camera · ' + { FULL: 'Anime', LITE: 'Player', TACTICAL: 'Tactical' }[a.director]) +
         btn('assist', 'Decision time · ' + (a.assist ? 'Slow on threat' : 'Real time')) +
         btn('reducedMotion', 'Reduce motion · ' + (a.reducedMotion ? 'On' : 'Off')) +
         btn('reducedFlashes', 'Reduce flashes · ' + (a.reducedFlashes ? 'On' : 'Off')) +
         btn('haptic', 'Haptics · ' + (a.haptic ? 'On' : 'Off')) +
         '<p>Haptics require a supported device. P pauses, M mutes and C switches cameras.</p>';
+    if (kind === 'models') {
+      body =
+        '<h2>GearBuilder</h2><small>Machine models</small>' +
+        '<p role="status" id="modelMessage">' +
+        (modelSource.enabled
+          ? '11 stock machines active.'
+          : 'Use your GearBuilder v1 ZIP or select its game folder.') +
+        '</p>' +
+        (isServer
+          ? ''
+          : btn('choose-zip', 'Choose ZIP') +
+            btn('choose-folder', 'Choose folder') +
+            (modelSource.enabled ? btn('clear-models', 'Remove local models') : '')) +
+        '<p>Includes Phoenix, Gaiki and Eagle. Other machines keep their built-in look where no match exists.</p>' +
+        '<p>Files stay on this device. Only import models you have permission to use.</p>' +
+        btn('close-models', 'Done');
+    }
     if (kind === 'guide')
       body =
         '<h2>How to fight</h2><p>Your gear drives itself. Release Launch or Space when the circles meet.</p>' +
@@ -645,15 +699,7 @@ export class ArcadeUI {
     const stamp = scene + '-' + s.world.round;
     if (this.stamp !== stamp) {
       this.stamp = stamp;
-      for (const k of [
-        'home',
-        'paddock',
-        'ladder',
-        'versus',
-        'intermission',
-        'skipReplay',
-        'stopDemo',
-      ])
+      for (const k of ['home', 'paddock', 'ladder', 'versus', 'intermission', 'skipReplay', 'stopDemo'])
         $(k).hidden = true;
       $('intermission').classList.toggle('endcard', scene === 'results');
       document.body.dataset.page = scene;

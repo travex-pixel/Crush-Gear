@@ -12,7 +12,8 @@ export function stockCatalog(program) {
     const entry = word(0x800aebdc, body);
     const weapon = body + 25;
     const chassis = 22 + program.readUInt8(offset(0x800abafc) + body * 22 + 15);
-    if (entry < 23 || entry > 45 || chassis !== expectedChassis) throw Error('Unsupported GearBuilder program');
+    if (entry < 23 || entry > 45 || chassis !== expectedChassis)
+      throw Error('Unsupported GearBuilder program');
     return {
       parts: { body, chassis, weapon, wheel: 49, colour: 0 },
       body: word(0x800af0c0, entry),
@@ -25,7 +26,19 @@ export function stockCatalog(program) {
     };
   }
   // GearBuilder english.js nameplates, indexed by part ID (not by GLB number).
-  return { eagle: stock(0, 23), phoenix: stock(19, 24), gaiki: stock(4, 24) };
+  return {
+    eagle: stock(0, 23),
+    phoenix: stock(19, 24),
+    gaiki: stock(4, 24),
+    bull: stock(1, 23),
+    bullet: stock(20, 24),
+    spartan: stock(2, 23),
+    phalanx: stock(21, 24),
+    mirage: stock(3, 23),
+    phantom: stock(22, 24),
+    tigeraid: stock(7, 23),
+    black: stock(6, 23),
+  };
 }
 
 const localHosts = new Set(['localhost', '127.0.0.1', '::1', '::ffff:127.0.0.1']);
