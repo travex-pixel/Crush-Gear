@@ -128,6 +128,18 @@ try {
   assert.equal(await page.evaluate(() => turbo.session.world.fighters[0].gear.id), id);
   assert.equal(await page.evaluate(() => turbo.session.screen), 'fight');
   await page.screenshot({ path: dir + '/' + id + '-fight.jpg', quality: 95 });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForFunction(() => turbo.renderer.domElement.height > turbo.renderer.domElement.width);
+  const duel = await page.evaluate(() => {
+    const t = turbo;
+    for (let i = 0; i < 10; i++) {
+      for (let j = 0; j < 5; j++) t.session.advance(1 / 60);
+      t.frame(performance.now());
+    }
+    return t.session.world.fighters.map((f) => f.gear.id);
+  });
+  assert.deepEqual(duel, [id, 'gaiki']);
+  await page.screenshot({ path: dir + '/' + id + '-portrait.jpg', quality: 95 });
   assert.deepEqual(faults, []);
   console.log(id, 'title, picker, orientation, reach, wheel mounts and combat passed.');
 } finally {

@@ -249,7 +249,7 @@ export class Showroom {
       vs = view === 'versus',
       result = view === 'victory' || view === 'defeat';
     // Eagle's narrow, long-beaked silhouette reads best from above the nose.
-    const eagle = !vs && gears[index].id === 'eagle';
+    const eagle = !vs && ['eagle', 'black'].includes(gears[index].id);
     const phoenix = !vs && gears[index].id === 'phoenix';
     if (this.last !== view || this.ids[0] !== index) {
       this.last = view;
@@ -289,8 +289,7 @@ export class Showroom {
         : Math.min(width * (home ? 0.565 : 0.548), height * 1.24);
     const aspect = width / height;
     const distance =
-      ((1 + this.split * 0.21) *
-        ((vs ? 3.95 : eagle ? (home ? 2.94 : 3.16) : phoenix ? (home ? 3.13 : 3.28) : 3.88) * height)) /
+      ((1 + this.split * 0.21) * ((vs ? 3.65 : home ? 3.12 : 3.28) * height)) /
       (2 * Math.tan((31 * Math.PI) / 360) * pixels * this.zoom);
     const camera = this.camera;
     camera.position.set(

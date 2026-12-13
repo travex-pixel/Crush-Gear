@@ -6,11 +6,9 @@
 
 Extract the ZIP and open **Crush-Gear-Rivals.html** in a modern WebGL2 browser. No installer or network connection is required. This is a snapshot of the Rivals milestone on the feature branch. The public Pages site has a different build.
 
-<p>
-  <img width="30%" src="review/rivals/select.jpg" alt="Choose Garuda Phoenix and select the gold Showdown opening">
-  <img width="30%" src="review/rivals/beat.jpg" alt="Phoenix and Gaiki meet in the air as the Surge input lands">
-  <img width="30%" src="review/rivals/result.jpg" alt="Rematch or save the aerial showdown from results">
-</p>
+![Garuda Eagle, Garuda Phoenix and Gaiki at the same scale](review/rivals/trio.jpg)
+
+[All 15 machines](review/rivals/roster.jpg) · [Gaiki close-up](review/rivals/gaiki.jpg) · [Overhead comparison](review/rivals/top.jpg) · [Portrait battle](review/rivals/eagle-portrait.jpg)
 
 To see the updated [Garuda Eagle](review/rivals/eagle-home.jpg), select **Battle → 01**. The [stock comparison](GEARBUILDER.md#roster-cross-check-at-4c83dca) lists the confirmed GearBuilder names and model groups. Only the project's own castings ship in this download.
 

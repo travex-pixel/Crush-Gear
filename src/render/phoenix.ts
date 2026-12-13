@@ -1,5 +1,6 @@
 // Garuda Phoenix. Authored against the supplied toy turnarounds and anime still.
 // Coordinates are in ring units, with +Z forward and +Y above the deck.
+import { WHEELBASE } from './modelScale.ts';
 import {
   Casting,
   type Coat,
@@ -416,7 +417,7 @@ export function phoenixChassis(body: Casting, cell: Casting, wheel: Casting, axl
     body.rod(steel, [side * 0.184, 0.438, -0.876], [side * 0.184, 0.438, -0.067], 0.023);
     body.box(graphite, [side * 0.183, 0.408, -0.78], [0.065, 0.109, 0.13]);
   }
-  for (const z of [-0.331, 0.331]) {
+  for (const z of [-WHEELBASE / 2, WHEELBASE / 2]) {
     body.rod(titanium, [-0.496, 0.189, z], [0.496, 0.189, z], 0.094);
     for (const side of [-1, 1]) axles.push({ x: side * 0.481, y: 0.189, z, r: 0.189 });
   }

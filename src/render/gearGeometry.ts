@@ -88,8 +88,10 @@ export class Casting {
     this.jointCenter = center;
   }
   private offset: Vec = [0, 0, 0];
+  private partScale?: Vec;
   // Position a static subassembly before it is batched with the chassis.
-  place(offset: Vec) {
+  place(offset: Vec, scale?: Vec) {
+    this.partScale = scale;
     this.offset = offset;
   }
   private positions: number[] = [];
@@ -98,6 +100,7 @@ export class Casting {
   private finishes: number[] = [];
 
   private write(geometry: THREE.BufferGeometry, coat: Coat) {
+    if (this.partScale) geometry.scale(...this.partScale);
     const source = geometry.index ? geometry.toNonIndexed() : geometry;
     const p = source.getAttribute('position'),
       n = source.getAttribute('normal');

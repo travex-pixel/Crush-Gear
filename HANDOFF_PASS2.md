@@ -1,4 +1,18 @@
-> **Newer review** · [Garuda Phoenix vs Gaiki, recordings, measurements and QA instructions](ANIME_REFERENCE_ANALYSIS.md)
+## Roster scale and Gaiki review
+
+Branch `studio/anime-showdown`, compared with `69ba68a`. [Before](review/rivals/trio-before.jpg) · [After](review/rivals/trio.jpg) · [Overhead](review/rivals/top.jpg) · [Gaiki front](review/rivals/gaiki.jpg) · [Rear](review/rivals/rear.jpg) · [Old roster](review/rivals/roster-before.jpg) · [New roster](review/rivals/roster.jpg) · [Offline game](review/rivals/Crush-Gear-Rivals.zip)
+
+The old shared frame had 1.36 ring units between axles, compared with 0.660 on Eagle and 0.662 on Phoenix. Different showroom distances masked the mismatch. All 15 built-in kits and the [optional GearBuilder adapter](GEARBUILDER.md) now use 0.67. Length and width still vary with overhang, wheel tips and silhouette. In a fixed three-quarter orthographic view the ratio of Gaiki to Eagle in opaque projected area fell from 4.068 / 1.642 (2.48×) to 2.218 / 1.807 (1.23×). This measures pixels visible from one camera angle. No combat stats, hit detection or rules changed.
+
+The built-in models are independent interpretations. Gaiki combines the supplied painted toy’s gold wedge and dark drums with the boxed toy’s cheek plating and horns. Eagle and Black Eagle share the revised cowl, deck and wing roots. The power, aero and rival families have separate model modules. The comparison sheets use the built-in models, without any imported disc assets. Exact decal placement, proportions and colours for the other rivals remain unverified. An imported pack replaces the matching built-in artwork. Remove the pack in Settings to see the new sculpts.
+
+Run `node tools/roster-sheet.mjs /tmp/cg` to generate consistent images and area measurements. Run `npm run test:models` for 15 stock and two workshop assemblies. The checks include finite vertices, axle geometry, size bounds and forward reach in neutral. Animated and imported tips can still move outside the simulation proxy. The optional adapter suite exercised 39 builds over 120 poses each. TypeScript, standalone build, simulation (100 seeded rounds plus repeat runs) and duel studies passed. The primary and /play/ entries use the same compiled code.
+
+[Eagle vs Gaiki](review/rivals/eagle-portrait.jpg) · [Phoenix vs Gaiki](review/rivals/phoenix-portrait.jpg)
+
+The offline Chromium run exercised touch controls at 390×844 and 844×390 with SwiftShader and DPR 2. In a rapid exchange, two contact labels overlapped on the first portrait capture. Close hits now keep the tactical callout visible over a generic damage tick. The separate import run checked folder and ZIP selection, invalid pack rejection, reload, removal and an imported Phoenix vs Gaiki fight (25 draws for the sampled frame). No physical-device performance claim.
+
+> **Earlier review** · [Garuda Phoenix vs Gaiki, recordings, measurements and QA instructions](ANIME_REFERENCE_ANALYSIS.md)
 
 # Gear Fight Circuit · Flagship review
 

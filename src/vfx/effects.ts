@@ -30,6 +30,7 @@ type Note = {
   text: string;
   color: string;
   badge: string;
+  contact: boolean;
 };
 type Mark = { x: number; z: number; tx: number; tz: number; life: number };
 type Pose = { x: number; y: number; z: number; yaw: number };
@@ -76,6 +77,7 @@ export class Effects {
     text: '',
     color: '',
     badge: '',
+    contact: false,
   }));
   private tracks = new Map<number, Track>();
   private particleHead = 0;
@@ -113,9 +115,27 @@ export class Effects {
     this.ink.begin();
     this.world = null;
   }
-  private note(x: number, y: number, z: number, text: string, color: string, life = 0.76, badge = '') {
+  private note(
+    x: number,
+    y: number,
+    z: number,
+    text: string,
+    color: string,
+    life = 0.76,
+    badge = '',
+    contact = false,
+  ) {
+    // Consecutive hits at the same spot read as a single exchange. Keep the
+    // tactical result visible if it is followed by a generic damage tick.
+    if (contact) {
+      for (const n of this.notes) {
+        if (!n.contact || n.life <= 0 || (n.x - x) ** 2 + (n.z - z) ** 2 > 4) continue;
+        if ((text === 'DIRECT HIT' || text === 'STRIKE') && n.life > 0.28) return;
+        n.life = 0;
+      }
+    }
     const slot = this.notes[this.noteHead++ % this.notes.length];
-    Object.assign(slot, { x, y, z, text, color, max: life, life, badge });
+    Object.assign(slot, { x, y, z, text, color, max: life, life, badge, contact });
   }
   private spray(e: SimEvent, blue: boolean, n: number, amp: number) {
     const f = this.world?.fighters.find((f) => f.id === e.actor);
@@ -205,6 +225,8 @@ export class Effects {
             ['DIRECT HIT', 'COUNTER RAM', 'SIDE SHRED', 'PUNISH'].includes(e.text) ? e.text : 'STRIKE',
             '#ffe5ae',
             0.58,
+            '',
+            true,
           );
         break;
       }
@@ -559,8 +581,7 @@ export class Effects {
     const leftWing = !!cue(f) && w > 1.4 * h;
     const width = Math.min(w * (leftWing ? 0.52 : 0.92), 680),
       height = Math.min(width * 0.22, clamp(h * (leftWing ? 0.13 : 0.16), 56, 124));
-    const x =
-        (leftWing ? 0.02 * w : (w - width) / 2) + (1 - inOut) * w * (u < 0.5 || leftWing ? -1 : 1),
+    const x = (leftWing ? 0.02 * w : (w - width) / 2) + (1 - inOut) * w * (u < 0.5 || leftWing ? -1 : 1),
       y = h * (w < h ? 0.19 : 0.23);
     const color = '#' + f.gear.accent.toString(16).padStart(6, '0');
     c.save();

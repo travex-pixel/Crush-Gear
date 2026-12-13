@@ -1,5 +1,6 @@
 // Opt-in integration test. No downloads, network listener or output assets.
 import assert from 'node:assert/strict';
+import { WHEELBASE } from '../src/render/modelScale.ts';
 import { localGearBuilder } from './local-gearbuilder.mjs';
 const plugin = localGearBuilder(process.env.GEARBUILDER_ROOT);
 assert(plugin, 'Set GEARBUILDER_ROOT to your local GearBuilder checkout.');
@@ -47,6 +48,9 @@ for (const [id, kit] of Object.entries(catalog)) {
       const roller = swap ? id === 'phoenix' : id === 'gaiki';
       model.root.updateMatrixWorld();
       assert.equal(model.wheels.nodes.length, 4);
+      const [frontAxle, , rearAxle] = model.wheels.nodes;
+      const span = (rearAxle.position.z - frontAxle.position.z) * model.root.scale.x;
+      assert(Math.abs(span - WHEELBASE) < 1e-6, id + ' axle spacing');
       for (const wheel of model.wheels.nodes) {
         wheel.geometry.computeBoundingBox();
         const radius = wheel.geometry.boundingBox.max.y;

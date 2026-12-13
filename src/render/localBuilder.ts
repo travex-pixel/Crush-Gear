@@ -5,19 +5,7 @@ import * as T from 'three';
 import type { Wheel } from '../sim/types.ts';
 
 import { modelSource, kitFor, onPackChange, type LocalGear } from './gearPack.ts';
-const scales = {
-  eagle: 0.00355,
-  phoenix: 0.00394,
-  gaiki: 0.00473,
-  bull: 0.00424,
-  bullet: 0.00368,
-  spartan: 0.00446,
-  phalanx: 0.00391,
-  mirage: 0.00412,
-  phantom: 0.00359,
-  tigeraid: 0.00406,
-  black: 0.00355,
-};
+import { WHEELBASE } from './modelScale.ts';
 const json = (buffer: ArrayBuffer) => JSON.parse(new TextDecoder().decode(buffer));
 
 // PSMT block list. JINT objects use one-based indices, parents are zero-based.
@@ -270,11 +258,15 @@ export class LocalRig {
     this.wheels = new Assembly(wheels, true);
     this.root.add(this.body.root, this.weapon.root, this.wheels.root);
     this.root.name = 'GearBuilder local model';
-    this.scale = scales[id];
+    // Group dimensions are in the same source units. Measuring the axle span
+    // avoids scaling a small-bodied machine up to match a long sword tip.
+    const [front, , rear] = this.wheels.nodes;
+    const spacing = rear.position.z - front.position.z;
+    if (!(spacing > 0)) throw Error('Invalid axle spacing for ' + id);
+    this.scale = WHEELBASE / spacing;
     this.root.scale.set(this.scale, -this.scale, -this.scale);
     // Gaiki's larger rear tyres pitch the nose down. Solve for both
     // axle heights on the deck instead of stretching the wheels to fit.
-    const [front, , rear] = this.wheels.nodes;
     front.geometry.computeBoundingBox();
     rear.geometry.computeBoundingBox();
     const r0 = front.geometry.boundingBox!.max.y,

@@ -1,6 +1,7 @@
 // Original Garuda Eagle casting based on the supplied three-quarter reference.
 // The mask, shoulder plates and tail markings are solid geometry. No external
 // texture, model file or runtime catalogue is required by the public build.
+import { WHEELBASE } from './modelScale.ts';
 import { Casting, graphite, recess, titanium, gold, type Coat, type Vec } from './gearGeometry.ts';
 import type { Kit } from './gearKits.ts';
 
@@ -100,7 +101,16 @@ function sword(c: Casting) {
   ]);
 }
 
-function helmet(c: Casting) {
+const day = { blue, sky, navy, white, red, yellow };
+const night: typeof day = {
+  blue: [0x192d54, 0.29, 0.34],
+  sky: [0x177dec, 0.27, 0.32],
+  navy: [0x080f1f, 0.36, 0.28],
+  white: [0x567699, 0.31, 0.32],
+  red: [0xeac253, 0.22, 0.51],
+  yellow: [0xffb220, 0.27, 0.49],
+};
+function helmet(c: Casting, { blue, sky, navy, white, red }: typeof day) {
   // Raised beak with a dark undercut. White brow surrounds a swept
   // cobalt crown. The paired side markings follow the inclined cheek.
   c.shell(recess, [
@@ -178,7 +188,7 @@ function helmet(c: Casting) {
   }
 }
 
-function plumage(c: Casting) {
+function plumage(c: Casting, { blue, sky, navy, red, yellow }: typeof day) {
   // Short transverse winglets above the axles. Keep the gap to the
   // vertical tail feathers open so the deck remains visible from above.
   c.paired(sky, [
@@ -202,7 +212,7 @@ function plumage(c: Casting) {
       );
     c.jewel(red, [s * 0.546, 0.43, -0.09], [0.025, 0.014, 0.026]);
     for (let i = 0; i < 2; i++) {
-      const x = 0.23 + i * 0.059;
+      const x = 0.285 + i * 0.071;
       const z = i * 0.375;
       const point = (y: number, along: number, layer = 0): Vec => [
         s * (x + (y - 0.33) * 0.155 + layer),
@@ -211,8 +221,8 @@ function plumage(c: Casting) {
       ];
       const a = point(0.332, 0.036),
         b = point(0.382, -0.46),
-        d = point(0.74, -0.731),
-        e = point(0.633, -0.274);
+        d = point(0.813, -0.731),
+        e = point(0.675, -0.274);
       c.panel(blue, [a, b, d, e]);
       c.panel(navy, [a, point(0.5, -0.424), point(0.631, -0.888), b]);
       c.panel(yellow, [
@@ -233,13 +243,15 @@ function plumage(c: Casting) {
     }
   }
 }
-export function eagleKit(): Kit {
+export function eagleKit(dark = false): Kit {
+  const palette = dark ? night : day;
+  const { blue, navy } = palette;
   const body = new Casting(),
     front = new Casting(),
     cell = new Casting(),
     wheel = new Casting();
-  const stations = [-0.337, 0.323];
-  const axles = stations.flatMap((z) => [-1, 1].map((s) => ({ x: s * 0.491, y: radius, z, r: radius })));
+  const stations = [-WHEELBASE / 2, WHEELBASE / 2];
+  const axles = stations.flatMap((z) => [-1, 1].map((s) => ({ x: s * 0.521, y: radius, z, r: radius })));
   body.shell(graphite, [
     [-0.875, 0, 0.233, 0.106, 0.309],
     [-0.55, 0, 0.315, 0.039, 0.373],
@@ -267,11 +279,63 @@ export function eagleKit(): Kit {
   for (const x of [-0.09, -0.045, 0, 0.045, 0.09])
     body.box(titanium, [x, 0.32, -0.939], [0.018, 0.065, 0.018]);
   body.rod([0x206377, 0.31, 0.6], [-0.293, 0.156, -0.89], [0.293, 0.156, -0.89], 0.049, 0.049, 8);
-  body.place([0, 0.103, -0.122]);
-  helmet(body);
+  body.place([0, 0.103, -0.122], [1.21, 1.065, 1]);
+  helmet(body, palette);
   body.place([0, 0, 0]);
-  plumage(body);
+  // Swept roots tie the rear feathers into the deck, leaving daylight
+  // between the leading winglets and the drums.
+  body.paired(navy, [
+    [-1.124, 0.442, 0.006, 0.562, 0.61],
+    [-0.652, 0.342, 0.116, 0.305, 0.56],
+    [-0.17, 0.36, 0.114, 0.321, 0.473],
+    [0.272, 0.32, 0.061, 0.33, 0.423],
+  ]);
+  body.paired(blue, [
+    [-1.224, 0.462, 0.007, 0.645, 0.668],
+    [-0.73, 0.402, 0.095, 0.401, 0.585],
+    [-0.319, 0.381, 0.092, 0.398, 0.54],
+    [0.12, 0.327, 0.064, 0.39, 0.448],
+  ]);
+  body.paired(palette.sky, [
+    [-0.838, 0.473, 0.007, 0.55, 0.563],
+    [-0.541, 0.47, 0.018, 0.478, 0.51],
+    [-0.18, 0.452, 0.007, 0.447, 0.466],
+  ]);
+  body.paired(palette.white, [
+    [-0.242, 0.403, 0.017, 0.45, 0.587],
+    [0.012, 0.39, 0.052, 0.426, 0.581],
+    [0.312, 0.322, 0.046, 0.39, 0.494],
+    [0.52, 0.239, 0.009, 0.408, 0.427],
+  ]);
+  // High-contrast flight marks on the outboard faces of the twin fins.
+  body.paired(palette.yellow, [
+    [-1.128, 0.469, 0.004, 0.618, 0.642],
+    [-0.917, 0.487, 0.013, 0.535, 0.6],
+    [-0.786, 0.493, 0.012, 0.526, 0.581],
+    [-0.666, 0.499, 0.003, 0.505, 0.521],
+  ]);
+  body.paired(palette.yellow, [
+    [-0.765, 0.502, 0.005, 0.513, 0.528],
+    [-0.611, 0.496, 0.009, 0.466, 0.526],
+    [-0.312, 0.477, 0.006, 0.453, 0.502],
+    [-0.129, 0.443, 0.003, 0.442, 0.45],
+  ]);
+  plumage(body, palette);
+  if (dark) {
+    body.paired(blue, [
+      [-1.147, 0.5, 0.008, 0.454, 0.5],
+      [-0.74, 0.421, 0.112, 0.392, 0.552],
+      [-0.19, 0.384, 0.119, 0.383, 0.466],
+      [0.059, 0.331, 0.053, 0.39, 0.441],
+    ]);
+    body.paired(gold, [
+      [-1.065, 0.484, 0.005, 0.489, 0.521],
+      [-0.748, 0.439, 0.044, 0.524, 0.561],
+      [-0.311, 0.405, 0.019, 0.464, 0.497],
+    ]);
+  }
   sword(front);
+  wheel.place([0, 0, 0], [1.115, 1, 1]);
   drums(wheel);
   return { body, front, cell, wheel, axles, frontPivot: [0, 0.194, 0.48] };
 }

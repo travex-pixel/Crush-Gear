@@ -125,7 +125,8 @@ export class GearModel {
     }
     chassis.name = gear.chassis || gear.name;
     this.front.name = gear.weapon;
-    this.battery.name = gear.id === 'eagle' ? 'Deck insert' : 'VT battery carriage';
+    this.battery.name =
+      gear.id === 'eagle' || gear.id === 'black' ? 'Deck insert' : 'VT battery carriage';
     this.wheels.name = 'Four independent roller hubs';
     this.root.name = gear.name;
     this.root.add(this.carrier);
@@ -257,7 +258,7 @@ export class GearModel {
     const u = this.slideTime - 1;
     this.slide =
       this.slideFrom + (this.slideTo - this.slideFrom) * (1 + 2.70158 * u * u * u + 1.70158 * u * u);
-    const eagle = this.gear.id === 'eagle';
+    const eagle = this.gear.id === 'eagle' || this.gear.id === 'black';
     this.battery.position.z = -0.76 + (eagle ? 0 : this.slide);
     this.battery.position.y =
       0.815 +
