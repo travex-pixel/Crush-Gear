@@ -1,8 +1,10 @@
-// Stock Eagle visual regression. Uses the packaged offline game with no
+// Stock Eagle and Phoenix visual regression. Uses the packaged offline game with no
 // GearBuilder checkout, mock textures or external requests.
 import { chromium } from 'playwright';
 import { existsSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
+const phoenix = process.argv.includes('--phoenix');
+const id = phoenix ? 'phoenix' : 'eagle';
 const dir = '.playwright-artifacts';
 mkdirSync(dir, { recursive: true });
 const browser = await chromium.launch({
@@ -18,7 +20,7 @@ try {
     deviceScaleFactor: 2,
     reducedMotion: 'reduce',
   });
-  const url = 'http://127.0.0.1:5174/eagle.html?qa=journey';
+  const url = `http://127.0.0.1:5174/${id}.html?qa=journey`;
   const faults = [];
   page.setDefaultTimeout(90000);
   page.on('request', (r) => {
@@ -33,14 +35,14 @@ try {
   );
   await page.goto(url);
   await page.waitForFunction(() => window.turbo);
-  await page.evaluate(async () => {
+  await page.evaluate(async (gear) => {
     turbo.renderer.setAnimationLoop(null);
     await document.fonts.ready;
     // Start on the same machine as the player's returning title screen.
     turbo.ui.featured = false;
-    turbo.actions.configure({ gear: 0, rival: 8 });
+    turbo.actions.configure({ gear, rival: 8 });
     turbo.ui.stamp = '';
-  });
+  }, Number(phoenix));
   async function frame(name) {
     const data = await page.evaluate(() => {
       const t = turbo;
@@ -62,9 +64,9 @@ try {
     });
     console.log(name, data);
     assert.ok(data[1] > 0 && data[1] < 35);
-    assert.equal(data[2], 'Garuda Eagle');
+    assert.equal(data[2], phoenix ? 'Garuda Phoenix' : 'Garuda Eagle');
     assert.equal(data[3], false);
-    await page.screenshot({ path: dir + '/eagle-' + name + '.jpg', quality: 95 });
+    await page.screenshot({ path: dir + '/' + id + '-' + name + '.jpg', quality: 95 });
   }
   await frame('home');
   const stock = await page.evaluate(() => {
@@ -76,10 +78,30 @@ try {
       m.template.mounts.every((a) => a.r === a.y),
     ];
   });
-  assert.ok(Math.abs(stock[0] - 1.53) < 0.001);
+  assert.ok(Math.abs(stock[0] - (phoenix ? 1.47 : 1.53)) < 0.001);
   assert.equal(stock[1], 4);
   assert.equal(stock[3], true);
   assert.ok(stock[2] > 0.3);
+  if (phoenix) {
+    assert.ok(stock[2] > 0.5);
+    const stroke = await page.evaluate(() => {
+      const t = turbo.showroom;
+      const m = t.models[0];
+      const sample = (split) => {
+        m.explode = split;
+        for (let i = 0; i < 16; i++) m.update(t.pose.fighters[0], 1 / 60);
+        return [m.front.position.z - m.template.frontAt[2], m.rear.position.z];
+      };
+      const seated = sample(0),
+        apart = sample(1);
+      sample(0);
+      return [seated, apart, m.rear.name];
+    });
+    assert.equal(stroke[2], 'REAR_WING_BLADE');
+    assert.ok(stroke[1][0] - stroke[0][0] > 0.45);
+    assert.ok(stroke[0][1] - stroke[1][1] > 0.45);
+    assert.ok(Math.abs(stroke[0][0] + stroke[0][1]) < 1e-6);
+  }
   await page.tap('#quickBattle');
   // A returning player must retain their machine through the picker.
   await frame('picker');
@@ -103,11 +125,11 @@ try {
     for (let i = 0; i < 31; i++) t.session.advance(1 / 60);
     t.frame(performance.now());
   });
-  assert.equal(await page.evaluate(() => turbo.session.world.fighters[0].gear.id), 'eagle');
+  assert.equal(await page.evaluate(() => turbo.session.world.fighters[0].gear.id), id);
   assert.equal(await page.evaluate(() => turbo.session.screen), 'fight');
-  await page.screenshot({ path: dir + '/eagle-fight.jpg', quality: 95 });
+  await page.screenshot({ path: dir + '/' + id + '-fight.jpg', quality: 95 });
   assert.deepEqual(faults, []);
-  console.log('Eagle title, picker, orientation, reach, wheel mounts and combat passed.');
+  console.log(id, 'title, picker, orientation, reach, wheel mounts and combat passed.');
 } finally {
   await browser.close();
 }

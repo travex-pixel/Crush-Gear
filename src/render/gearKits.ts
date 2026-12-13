@@ -1,3 +1,4 @@
+import { phoenixChassis, trident } from './phoenix.ts';
 import { eagleKit } from './eagle.ts';
 import { Color } from 'three';
 import type { Gear } from '../sim/types.ts';
@@ -19,6 +20,7 @@ export type Mount = { x: number; y: number; z: number; r: number };
 export interface Kit {
   body: Casting;
   front: Casting;
+  rear?: Casting;
   cell: Casting;
   wheel: Casting;
   axles: Mount[];
@@ -137,16 +139,7 @@ function wheelKit(c: Casting, p: Paint, white: boolean, armoured: boolean, id: s
   }
   tube(gold, half + 0.028, half + 0.074, 0.076, 0.067, 8);
   tube(p.main, half + 0.074, half + 0.089, 0.05, 0.04, 6);
-  if (id === 'phoenix') {
-    // Twin crowns of staggered rotating teeth outside the white drums.
-    tube(gold, 0.193, 0.284, 0.164, 0.133, 10);
-    tube(recess, 0.284, 0.29, 0.106, 0.093, 10);
-    for (let i = 0; i < 6; i++) {
-      const y = Math.sin((i * PI) / 3),
-        z = Math.cos((i * PI) / 3);
-      c.rod(gold, [0.213, 0.126 * y, 0.126 * z], [0.432, 0.162 * y, 0.162 * z], 0.061, 0.004, 5);
-    }
-  } else if (id === 'gaiki') {
+  if (id === 'gaiki') {
     for (let i = 0; i < 8; i++) {
       const y = Math.sin((i * PI) / 4),
         z = Math.cos((i * PI) / 4);
@@ -229,10 +222,8 @@ function headOptics(c: Casting, p: Paint, x: number, y: number, z: number) {
   }
 }
 
-function raptor(c: Casting, p: Paint, id: string) {
-  const phoenix = id === 'phoenix',
-    black = id === 'black';
-  const stripe = black ? titanium : ivory;
+function blackRaptor(c: Casting, p: Paint) {
+  const stripe = titanium;
   c.shell(recess, [
     [-0.83, 0, 0.295, 0.34, 0.53],
     [-0.47, 0, 0.46, 0.33, 0.66],
@@ -282,10 +273,9 @@ function raptor(c: Casting, p: Paint, id: string) {
   c.jewel(gold, [0, 0.927, -0.08], [0.128, 0.064, 0.173]);
   c.jewel(p.optic, [0, 0.952, -0.08], [0.109, 0.061, 0.15]);
 
-  // Swept feathers fork in both height and plan. Phoenix has longer outboard
-  // primaries and a staggered additional blade, rather than a recolored body.
-  const span = phoenix ? 1.11 : 0.958,
-    tail = phoenix ? -1.46 : -1.28;
+  // Swept feathers fork in both height and plan.
+  const span = 0.958,
+    tail = -1.28;
   c.paired(recess, [
     [tail, span, 0.023, 0.49, 0.58],
     [-0.8, 0.68, 0.23, 0.37, 0.54],
@@ -327,18 +317,11 @@ function raptor(c: Casting, p: Paint, id: string) {
     [-0.939, 0.471, 0.027, 0.852, 0.913],
     [-0.69, 0.408, 0.02, 0.752, 0.819],
   ]);
-  if (phoenix)
-    c.paired(p.pin, [
-      [-1.58, 0.779, 0.012, 0.847, 0.904],
-      [-1.04, 0.659, 0.053, 0.665, 0.887],
-      [-0.6, 0.509, 0.063, 0.592, 0.761],
-    ]);
-  if (black)
-    c.paired(p.pin, [
-      [-1.34, 0.91, 0.01, 0.56, 0.605],
-      [-0.9, 0.89, 0.033, 0.45, 0.601],
-      [-0.55, 0.73, 0.079, 0.42, 0.54],
-    ]);
+  c.paired(p.pin, [
+    [-1.34, 0.91, 0.01, 0.56, 0.605],
+    [-0.9, 0.89, 0.033, 0.45, 0.601],
+    [-0.55, 0.73, 0.079, 0.42, 0.54],
+  ]);
   for (const side of [-1, 1]) {
     for (let i = 0; i < 4; i++)
       c.box(
@@ -351,52 +334,6 @@ function raptor(c: Casting, p: Paint, id: string) {
     c.rod(gold, [side * 0.323, 0.453, -1.051], [side * 0.329, 0.459, -1.151], 0.145, 0.124);
     c.rod(recess, [side * 0.328, 0.458, -1.145], [side * 0.33, 0.459, -1.16], 0.099, 0.09, 18);
   }
-}
-
-// Independent premium castings for the public kit. Layered colour breaks
-// preserve the eyes, forehead ridge and blade on small screens.
-function phoenixCrest(c: Casting, p: Paint) {
-  c.shell(ivory, [
-    [-0.39, 0, 0.035, 0.82, 1.14],
-    [-0.04, 0, 0.169, 0.86, 1.118],
-    [0.29, 0, 0.18, 0.806, 1.012],
-    [0.74, 0, 0.053, 0.58, 0.732],
-    [1.17, 0, 0.012, 0.318, 0.427],
-  ]);
-  c.paired(steel, [
-    [-0.83, 0.196, 0.01, 1.12, 1.208],
-    [-0.346, 0.12, 0.09, 0.88, 1.129],
-    [0.152, 0.117, 0.063, 0.905, 1.046],
-    [0.42, 0.017, 0.013, 0.799, 0.88],
-  ]);
-  c.paired(ivory, [
-    [-0.3, 0.268, 0.032, 0.83, 0.91],
-    [0.025, 0.313, 0.123, 0.701, 0.963],
-    [0.378, 0.258, 0.112, 0.592, 0.853],
-    [0.675, 0.168, 0.049, 0.505, 0.674],
-  ]);
-  c.paired(p.optic, [
-    [-0.187, 0.344, 0.025, 0.85, 0.934],
-    [0.086, 0.409, 0.051, 0.78, 0.907],
-    [0.48, 0.28, 0.022, 0.693, 0.732],
-  ]);
-  c.paired(gold, [
-    [-0.902, 0.729, 0.016, 0.757, 0.841],
-    [-0.492, 0.572, 0.057, 0.723, 0.846],
-    [-0.239, 0.512, 0.027, 0.659, 0.777],
-    [0.369, 0.357, 0.036, 0.572, 0.678],
-  ]);
-  for (const sign of [-1, 1]) {
-    for (let i = 0; i < 3; i++)
-      c.box(
-        recess,
-        [sign * (0.418 - 0.028 * i), 0.702 - 0.021 * i, 0.145 + 0.093 * i],
-        [0.032, 0.107, 0.053],
-        [-0.32, sign * 0.27, sign * 0.32],
-      );
-    c.jewel(green, [sign * 0.403, 0.45, 0.925], [0.061, 0.079, 0.117]);
-  }
-  c.jewel(gold, [0, 0.799, 0.651], [0.083, 0.051, 0.147]);
 }
 
 function dragonCrest(c: Casting, p: Paint) {
@@ -797,7 +734,6 @@ function horns(c: Casting, p: Paint, quake: boolean) {
 function makeFront(c: Casting, p: Paint, kind: string) {
   switch (kind) {
     case 'BEAK_SWORD':
-    case 'BEAK_TRIDENT':
       c.paired(p.trim, [
         [-0.36, 0.385, 0.105, -0.041, 0.161],
         [-0.12, 0.328, 0.158, -0.077, 0.202],
@@ -814,11 +750,7 @@ function makeFront(c: Casting, p: Paint, kind: string) {
         [0.12, 0, 0.212, -0.123, 0.12],
         [0.302, 0, 0.099, -0.075, 0.067],
       ]);
-      blade(c, p, 0, 0.171, kind === 'BEAK_TRIDENT' ? 0.68 : 0.74, 0.146);
-      if (kind === 'BEAK_TRIDENT') {
-        blade(c, p, 0.17, 0.052, 0.557, 0.085, 0.124);
-        blade(c, p, -0.17, 0.052, 0.557, 0.085, -0.124);
-      }
+      blade(c, p, 0, 0.171, 0.74, 0.146);
       break;
     case 'RUMBLE_HORN':
     case 'QUAKE_HORN':
@@ -949,18 +881,6 @@ function rearWeapon(c: Casting, p: Paint, kind: string) {
       c.rod(i % 2 ? p.main : graphite, chain[i], chain[i + 1], 0.109 - i * 0.018, 0.095 - i * 0.02, 8);
     c.jewel(steel, [0, 0.799, -1.48], [0.097, 0.069, 0.194]);
     c.joint();
-  } else if (kind === 'REAR_WING_BLADE') {
-    c.joint([0, 0.511, -0.94], [3, 0, 0]);
-    c.paired(steel, [
-      [-1.54, 0.72, 0.023, 0.493, 0.547],
-      [-1.195, 0.429, 0.104, 0.459, 0.568],
-      [-0.945, 0.236, 0.069, 0.445, 0.521],
-    ]);
-    c.paired(gold, [
-      [-1.4, 0.598, 0.014, 0.524, 0.565],
-      [-1.08, 0.328, 0.041, 0.512, 0.573],
-    ]);
-    c.joint();
   } else {
     c.box(graphite, [0, 0.3, -1.075], [0.806, 0.143, 0.145]);
     for (const s of [-1, 1]) c.box(titanium, [s * 0.305, 0.31, -1.15], [0.105, 0.085, 0.025]);
@@ -974,29 +894,37 @@ export function castKit(gear: Gear): Kit {
     front = new Casting(),
     wheel = new Casting(),
     cell = new Casting();
-  const wing = ['phoenix', 'black'].includes(gear.id),
+  const wing = gear.id === 'black',
     heavy = ['bull', 'bullet', 'fenrer', 'gaiki'].includes(gear.id);
   const axles: Mount[] = [];
-  for (const z of [-0.695, 0.665])
-    for (const sign of [-1, 1]) axles.push({ x: sign * (heavy ? 0.814 : 0.757), y: 0.315, z, r: 0.315 });
-  underframe(body, p, axles);
-  if (wing) raptor(body, p, gear.id);
-  else if (gear.id === 'bull' || gear.id === 'bullet') bull(body, p, gear.id === 'bullet');
-  else if (gear.id === 'spartan' || gear.id === 'phalanx') centurion(body, p, gear.id === 'phalanx');
-  else if (['mirage', 'phantom', 'mach', 'fenrer'].includes(gear.id)) racing(body, p, gear.id);
-  else guardian(body, p, gear.id);
-  if (gear.id === 'phoenix') phoenixCrest(body, p);
-  if (gear.id === 'gaiki') dragonCrest(body, p);
-  // Exposed aft slide-way, latch stops and two hard mounting contacts.
-  body.box(recess, [0, 0.709, -0.785], [0.44, 0.118, 0.978]);
-  for (const s of [-1, 1]) {
-    body.rod(titanium, [s * 0.197, 0.73, -1.28], [s * 0.197, 0.88, -0.28], 0.028);
-    body.box(gold, [s * 0.195, 0.738, -1.265], [0.075, 0.083, 0.082]);
-    body.box(graphite, [s * 0.192, 0.876, -0.291], [0.065, 0.071, 0.075]);
+  if (gear.id === 'phoenix') phoenixChassis(body, cell, wheel, axles);
+  else {
+    for (const z of [-0.695, 0.665])
+      for (const sign of [-1, 1])
+        axles.push({ x: sign * (heavy ? 0.814 : 0.757), y: 0.315, z, r: 0.315 });
+    underframe(body, p, axles);
+    if (wing) blackRaptor(body, p);
+    else if (gear.id === 'bull' || gear.id === 'bullet') bull(body, p, gear.id === 'bullet');
+    else if (gear.id === 'spartan' || gear.id === 'phalanx') centurion(body, p, gear.id === 'phalanx');
+    else if (['mirage', 'phantom', 'mach', 'fenrer'].includes(gear.id)) racing(body, p, gear.id);
+    else guardian(body, p, gear.id);
+    if (gear.id === 'gaiki') dragonCrest(body, p);
+    // Exposed aft slide-way, latch stops and two hard mounting contacts.
+    body.box(recess, [0, 0.709, -0.785], [0.44, 0.118, 0.978]);
+    for (const s of [-1, 1]) {
+      body.rod(titanium, [s * 0.197, 0.73, -1.28], [s * 0.197, 0.88, -0.28], 0.028);
+      body.box(gold, [s * 0.195, 0.738, -1.265], [0.075, 0.083, 0.082]);
+      body.box(graphite, [s * 0.192, 0.876, -0.291], [0.065, 0.071, 0.075]);
+    }
+    batteryKit(cell, p, gear);
+    wheelKit(wheel, p, wing, heavy, gear.id);
   }
-  rearWeapon(body, p, gear.rear);
-  batteryKit(cell, p, gear);
-  wheelKit(wheel, p, wing, heavy, gear.id);
+  if (gear.weapon === 'BEAK_TRIDENT') {
+    const rear = new Casting();
+    trident(front, rear);
+    return { body, front, rear, cell, wheel, axles, frontPivot: [0, 0.2, 0.5] };
+  }
+  if (gear.id !== 'phoenix') rearWeapon(body, p, gear.rear);
   makeFront(front, p, gear.weapon);
   return { body, front, cell, wheel, axles, frontPivot: [0, 0.31, 0.88] };
 }

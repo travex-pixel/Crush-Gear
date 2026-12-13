@@ -122,3 +122,9 @@ Use `npm run build:standalone` to produce `dist/Crush-Gear-Showdown.html`. It em
 The cloud browser blocked direct file navigation. An offline Chromium context received only the single HTML response through a local Playwright route. A scripted check with `?qa=journey` tapped Battle and Fight in portrait, released on the perfect window, exercised keyboard commands and advanced three matches at fixed ticks to results in 33.4, 35.25 and 36.22 simulated seconds. Both sides recorded wins. The run also opened the spectator fixture with zero page errors or failed requests. This verifies the packaged content independently of a file manager's launch behaviour.
 
 The separate [offline first-run check](tools/test-standalone.mjs) also passed without a query string, QA hooks or manual simulation steps. Run `node tools/test-standalone.mjs` after the standalone build. It checks for accidental external requests, taps through to Phoenix versus Gaiki, uses Space at launch and verifies all four live buttons.
+
+### Garuda Phoenix visual comparison
+
+The later user-supplied anime still and painted toy turnaround add a closer view of the face, flanks and rear. The red eye, three black slots, white forehead and blue and gold side panels are visible in both. The toy angles clarify the individual silver drums, four gold claws, recessed green lens and low rear blade. The gold is brighter on the painted toy. The new public model uses the toy for side and rear shapes and the still for contrast. It has no new footage or timing claims.
+
+[GearBuilder verification](GEARBUILDER.md#stock-phoenix-alignment) confirms the stock IDs and explains the independent model. Compare the public [mobile title](review/rivals/phoenix-home.jpg), [selection](review/rivals/phoenix-wide.jpg), [opening exchange](review/rivals/phoenix-fight.jpg) and [aerial duel](review/rivals/beat.jpg). Recheck the trident stroke rate, wheel phase under load and weapon contact timing against future footage.

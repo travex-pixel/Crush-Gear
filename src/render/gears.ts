@@ -10,6 +10,7 @@ import { castKit, type Mount } from './gearKits.ts';
 type Template = {
   body: THREE.BufferGeometry;
   front: THREE.BufferGeometry;
+  rear?: THREE.BufferGeometry;
   cell: THREE.BufferGeometry;
   wheel: THREE.BufferGeometry;
   mounts: Mount[];
@@ -24,6 +25,7 @@ function acquire(gear: Gear): Template {
     template = {
       body: kit.body.geometry(),
       front: kit.front.geometry(),
+      rear: kit.rear?.geometry(),
       cell: kit.cell.geometry(),
       wheel: kit.wheel.geometry(),
       mounts: kit.axles,
@@ -38,6 +40,7 @@ function acquire(gear: Gear): Template {
 function release(gear: Gear, template: Template) {
   if (--template.uses > 0) return;
   for (const shape of [template.body, template.cell, template.wheel, template.front]) shape.dispose();
+  template.rear?.dispose();
   templates.delete(gear);
 }
 
@@ -66,6 +69,7 @@ export class GearModel {
   private readonly carrier = new THREE.Group();
   private readonly wheelTransform = new THREE.Object3D();
   private readonly front: THREE.Mesh;
+  private readonly rear?: THREE.Mesh;
   private readonly battery: THREE.Mesh;
   private readonly wheels: THREE.InstancedMesh;
   private readonly template: Template;
@@ -102,12 +106,17 @@ export class GearModel {
     const chassis = (this.chassis = new THREE.Mesh(t.body, this.material));
     this.front = new THREE.Mesh(t.front, this.material);
     this.front.position.fromArray(t.frontAt);
+    if (t.rear) {
+      this.rear = new THREE.Mesh(t.rear, this.material);
+      this.rear.name = gear.rear;
+    }
     this.battery = new THREE.Mesh(t.cell, this.material);
     this.battery.position.set(0, 0.815, -0.76);
     this.wheels = new THREE.InstancedMesh(t.wheel, this.material, t.mounts.length);
     this.wheels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.wheels.frustumCulled = false;
-    for (const item of [chassis, this.front, this.battery, this.wheels]) {
+    for (const item of [chassis, this.front, this.rear, this.battery, this.wheels]) {
+      if (!item) continue;
       item.castShadow = true;
       item.receiveShadow = true;
       this.carrier.add(item);
@@ -137,6 +146,7 @@ export class GearModel {
       this.local?.dispose();
       this.local = rig;
       this.carrier.add(rig.root);
+      if (this.rear) this.rear.visible = false;
       this.chassis.visible = this.front.visible = this.wheels.visible = this.battery.visible = false;
       this.root.userData.localModel = id;
     } catch (error) {
@@ -294,22 +304,29 @@ export class GearModel {
     if (grounded && !flipped) this.liftToDeck(f, width);
 
     const cocked = f.telegraph > 0.01 || f.phase === 'WINDUP';
-    const travel = eagle
+    const travel = this.rear
       ? cocked
-        ? -0.11
+        ? -0.081
         : peak || f.snap > 0
           ? 0
-          : -0.026 + 0.026 * Math.min(1, rpm * 6) * Math.sin(this.motorClock)
-      : cocked
-        ? -0.114
-        : peak
-          ? 0.122
-          : f.snap > 0
-            ? 0.06
-            : 0;
+          : -0.03 + 0.03 * Math.min(1, rpm * 6) * Math.sin(this.motorClock)
+      : eagle
+        ? cocked
+          ? -0.11
+          : peak || f.snap > 0
+            ? 0
+            : -0.026 + 0.026 * Math.min(1, rpm * 6) * Math.sin(this.motorClock)
+        : cocked
+          ? -0.114
+          : peak
+            ? 0.122
+            : f.snap > 0
+              ? 0.06
+              : 0;
     this.front.position.z +=
       (this.template.frontAt[2] + this.explode * 0.55 + travel - this.shock - this.front.position.z) *
       suspension;
+    if (this.rear) this.rear.position.z = this.template.frontAt[2] - this.front.position.z;
     this.front.rotation.x += ((cocked ? -0.088 : peak ? 0.061 : 0) - this.front.rotation.x) * suspension;
     const free =
       (flipped || !grounded || (f.timer === 0 && rpm > 0) ? 23 * rpm : 0) + (f.clash > 0 ? 12 * rpm : 0);

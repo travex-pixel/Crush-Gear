@@ -65,6 +65,15 @@ try {
   assert.equal(await page.evaluate(() => turbo.session.career.book.matches), 0);
   assert.match(await page.innerText('[data-do=best]'), /aerial showdown/i);
   await page.setViewportSize({ width: 844, height: 390 });
+  // This harness disables the render loop. Wait for resize to reset the
+  // WebGL buffer before drawing the winning machine in landscape.
+  await page.waitForFunction(() => {
+    const view = turbo.renderer.domElement;
+    return view.width > view.height && innerWidth === 844;
+  });
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
   await draw(0, 'landscape');
   await tap('best');
   assert.equal((await draw(95, 'best'))[0], 'SUPER_CLASH_AERIAL');

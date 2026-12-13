@@ -253,3 +253,10 @@ A	review/flagship/watch-portrait.jpg
 A	review/flagship/zenith.jpg
 A	review/flagship/zenithwide.jpg
 ```
+
+### Phoenix model follow-up
+
+- See [stock alignment and verification commands](GEARBUILDER.md#stock-phoenix-alignment) and [rendered evidence](ANIME_REFERENCE_ANALYSIS.md#garuda-phoenix-visual-comparison). The same public kit drives the showroom and fights. Simulation, saves and moves are unchanged.
+- The new kit in `src/render/phoenix.ts` uses five moving or fixed assemblies, including one instanced set of four wheels. `gearKits.ts` routes swapped assemblies, `gears.ts` manages blade strokes and geometry lifetime, and `showroom.ts` sets the starting view. The public model totals 11,380 triangles including all four wheels.
+- A recording and rematch run exposed a stale ring-out badge. The replay exit in `src/pass2.ts` now drops the backing bitmap. The orientation check in `tools/test-rivalry-ui.mjs` waits for the canvas resize before sampling the stopped render loop. The pixel assertion is unchanged. The recording, replay, rematch and follow-up duel passed on rerun. `tools/test-eagle.mjs --phoenix` checks both trident joints and mobile presentation.
+- TypeScript, standalone build with Pages route checks, simulation, duel, direction, tactics and local adapter checks passed. Sampled Chromium software renders used nine draws on the Phoenix title and twenty during the aerial showdown. These counts do not establish a device frame rate.

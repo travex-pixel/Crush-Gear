@@ -48,6 +48,14 @@ The playable build uses a new original casting in `src/render/eagle.ts` based on
 
 Run `npm run build:standalone` followed by `node tools/test-eagle.mjs` to verify the offline title, selection and a live opening in emulated mobile viewports. Newly opened games feature Phoenix by default. Select 01 in Battle to play as Eagle.
 
+## Stock Phoenix alignment
+
+The local stock build for Garuda Phoenix uses body 19, VT chassis 24, part 44 and wheel set 49. Comparing it with the previous public build from the same camera showed the source of the discrepancy. The previous public Phoenix shared the Black Garuda body construction and had a short three-point nose and large tyres. The local rig has a raised visor, narrow chassis, prominent central blade and silver drums with long gold claws. These features also appear in the supplied anime still and painted toy photos.
+
+The public model in `src/render/phoenix.ts` is an original interpretation of those user-provided images. It uses layered side plates, separate red visor and vent inlays, a gold brow, four independently rotating claw drums, coloured front and rear shields, a recessed VT slide and two reciprocating blades. The paired blades travel with the workshop swap. Their motion follows the opposing strokes observed in the local rig. The movement timing, hidden frame, battery, decals and proportions are estimates. The front tip reaches 1.47 ring units at full extension in its level pose. The simulation's existing convex contact profile continues to govern hits, including lateral contacts near the decorative claw tips.
+
+Run `npm run build:standalone` and `node tools/test-eagle.mjs --phoenix` for the public model. The test checks the mobile title, picker, orientation change, blade reach, opposite joint travel in exploded view, four axles and entry into combat without external requests. Use `node tools/test-rivalry-ui.mjs` to exercise the Phoenix versus Gaiki showdown and replay. The screenshots in `review/rivals/phoenix-*.jpg` show the public build in Chromium with software WebGL at 390×844 and 844×390 CSS pixels with a device scale factor of two. These tests emulate phone dimensions.
+
 ## Roster cross-check at 4c83dca
 
 These are catalogue numbers for review. Only the three machines in the stock verification table above currently have a local rendering path. Read the nameplates from `js/english.js`, the default assembly from `js/rules.js` and the two-step model tables from `js/data.js`. Never pass a game roster index straight into a GearBuilder part table. For example, roster index 1 selects Phoenix here and body 1 selects Raging Bull there.

@@ -382,7 +382,10 @@ function frame(now: number) {
     // A recording can leave a shared canvas backing buffer in the browser.
     // Drop its pixels before the next match, even if the next effects pass
     // has no visible ink (e.g. the first off-screen frame of a callout).
-    overlay.width = overlay.width;
+    // Same-size assignments can reuse a recorded surface. Explicitly
+    // release the old bitmap once per replay before restoring its width.
+    overlay.width = 0;
+    overlay.width = canvas.width;
     // Repeated highlights must start with a clean lens and audio bed.
     audio.stop();
     fx.reset();
