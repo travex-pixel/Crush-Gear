@@ -56,6 +56,8 @@ export interface GearState {
   rim: number;
   saveUsed: boolean;
   telegraph: number;
+  opening: number;
+  championship: boolean;
   cooldown: number;
   counter: number;
   snap: number;
@@ -90,6 +92,8 @@ export interface World {
   random: () => number;
 }
 export interface Settings {
+  paint?: number;
+  swap?: boolean;
   mode: Mode;
   gear: number;
   rival: number;

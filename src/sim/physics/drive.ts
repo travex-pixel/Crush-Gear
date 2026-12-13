@@ -35,17 +35,6 @@ export function drive(w: World, f: GearState, dt: number) {
   const m = mechanics(f),
     rpmLimit = 19200 + (f.gear.speed - 10) * 250;
   const floor = bankHeight(f.x, f.z);
-  if (m.eject) {
-    f.x += f.vx * dt;
-    f.z += f.vz * dt;
-    f.y += f.vy * dt;
-    f.vy -= 12 * dt;
-    if (rimDistance(f.x, f.z) < -0.18) {
-      m.eject = false;
-      defeat(w, f, 'ring-out');
-    }
-    return;
-  }
   if (f.rim > 0) {
     f.rim -= dt / Math.max(0.08, w.scale);
     f.y += f.vy * dt;
@@ -106,7 +95,7 @@ export function drive(w: World, f: GearState, dt: number) {
   }
   let throttle = m.drive * move;
   if (tipped) {
-    throttle = held || m.recoveryDrive > 0 ? 0.4 : 0.025;
+    throttle = held || m.recoveryDrive > 0 ? (f.gear.id === 'phoenix' ? 0.66 : 0.4) : 0.025;
     const spine = Math.max(-4, Math.min(4, f.x));
     const towardBlock = w.arena.block && Math.hypot(f.x, f.z) < 5.4;
     aim = towardBlock
@@ -155,6 +144,22 @@ export function drive(w: World, f: GearState, dt: number) {
       radius = Math.hypot(dx, f.z) || 1;
     const tangentSpeed = Math.abs(f.vx * f.z - f.vz * dx) / radius;
     if (tangentSpeed > 3) f.spirit = clamp(f.spirit + dt * Math.min(2.4, tangentSpeed * 0.19), 0, 100);
+  }
+  // The championship rail can catch low skids and upturned hubs. It
+  // redirects along the bank. A flying blow, heavy outward launch, or worn
+  // tyres still clears it, and only a rear-mounted claw can save the gear.
+  if (f.championship && inside < 0.46 && inside > -0.18 && f.y - floor < 0.88) {
+    const dx = f.x - clamp(f.x, -4, 4),
+      len = Math.hypot(dx, f.z);
+    const nx = dx / len,
+      nz = f.z / len,
+      speed = nx * f.vx + nz * f.vz;
+    const catchSpeed = (12 - f.wheelDamage * 0.045) * Math.sqrt(grip);
+    if (speed > 0.8 && (speed < catchSpeed || m.breachRisk <= 0)) {
+      f.vx -= nx * speed * 1.5;
+      f.vz -= nz * speed * 1.5;
+      if (speed > 2) w.events.emit('grind', f.id, -1, f.x, f.z, speed, 'RAIL RIDE');
+    }
   }
   if (inside < 2.6 && inside > -0.18 && !f.inverted && f.airborne <= 0 && m.breachRisk <= 0) {
     const radialX = f.x - clamp(f.x, -4, 4),

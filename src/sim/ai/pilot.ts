@@ -1,4 +1,5 @@
 import type { GearState, World, Command } from '../types.ts';
+import { DODGE_WINDOW, cue } from '../combat/choreography.ts';
 import { mechanics, target } from '../combat/state.ts';
 import { clamp } from '../physics/math.ts';
 import { rimDistance } from '../physics/bowlSdf.ts';
@@ -31,7 +32,7 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
     enemy.stun > 0.08 ||
     enemy.rim > 0 ||
     enemy.phase === 'RECOVERY' ||
-    mechanics(enemy).exposedUntil > w.time;
+    enemy.opening > 0;
   const rim = rimDistance(f.x + f.vx * 0.28, f.z + f.vz * 0.28);
   const between = nx * forwardX + nz * forwardZ;
   const lead = tier * 0.045 + (trait === 'striker' ? 0.07 : 0);
@@ -39,7 +40,13 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
     tz = enemy.z + enemy.vz * lead;
   let throttle = 1;
   f.draft = Math.max(0, f.draft - 0.08);
-  if (trait === 'flanker' || trait === 'stealth' || trait === 'spinner' || trait === 'vault') {
+  // Phoenix takes a wide line against the rollers, cuts the corner at the
+  // last moment, then commits head-on when an opening has been earned.
+  if (f.championship && trait === 'striker' && !enemyWeak && dist > 3.8 && between < -0.5) {
+    const flank = Math.min(2.8, (dist - 3.8) * (0.44 + m.style * 0.32));
+    tx -= nz * flank * m.side;
+    tz += nx * flank * m.side;
+  } else if (trait === 'flanker' || trait === 'stealth' || trait === 'spinner' || trait === 'vault') {
     const sweep = dist > 4 ? Math.min(3.8, dist * 0.32) : 0.32;
     tx -= nz * sweep * m.side;
     tz += nx * sweep * m.side;
@@ -137,9 +144,10 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
     return;
   }
   if (f.phase || f.stun > 0) return;
-  if (enemy.telegraph > 0 && dist < 4.8 && m.nextReaction <= w.time) {
+  if (enemy.telegraph > 0 && !enemy.phase && dist < 4.8 && m.nextReaction <= w.time) {
     m.nextReaction = w.time + 0.52;
-    if (reads && w.random() < 0.14 + tier * 0.12 && m.snapCooldown <= 0) {
+    const ambush = f.championship && trait === 'ambush' && between < -0.74;
+    if (reads && w.random() < (ambush ? 0.34 : 0.14) + tier * 0.12 && m.snapCooldown <= 0) {
       dispatch(w, f, 'surge');
       return;
     }
@@ -151,26 +159,50 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
   }
   // React once, early in the committed phase. Flankers favour the sidestep,
   // while heavy pilots would rather gamble on an aerial clash.
-  if (enemy.phase === 'APEX' && dist < 8 && m.nextReaction <= w.time && m.slipReady <= w.time) {
+  if (
+    enemy.phase === 'APEX' &&
+    (!cue(enemy) || enemy.phaseTime <= DODGE_WINDOW) &&
+    dist < 8 &&
+    m.nextReaction <= w.time &&
+    m.slipReady <= w.time
+  ) {
     m.nextReaction = w.time + 0.65;
-    const agile = trait === 'flanker' || trait === 'stealth' || trait === 'draft';
+    const agile =
+      (f.championship && trait === 'striker') ||
+      trait === 'flanker' ||
+      trait === 'stealth' ||
+      trait === 'draft';
     if (reads && w.random() < (agile ? 0.72 : trait === 'heavy' ? 0.13 : 0.36)) {
       dispatch(w, f, 'spin');
       return;
     }
   }
-  if (f.spirit >= 100 && f.battery > 26 && dist < 8 && reads && !f.inverted && m.wakeUntil < w.time) {
+  if (
+    f.spirit >= 100 &&
+    f.damage < 81 &&
+    f.battery > 26 &&
+    dist < 8 &&
+    reads &&
+    !f.inverted &&
+    m.wakeUntil < w.time
+  ) {
     // Some pilots hold charge for an opening. Opposing callouts are a reason
     // to evade; only the most daring rivals commit to an aerial super-clash.
     const challenge = Math.abs(mechanics(enemy).lastSignature - w.time) < 0.9;
-    const probability = enemyWeak ? 0.75 : challenge ? 0.12 : 0.07 + tier * 0.013 + m.style * 0.08;
+    const probability = enemyWeak
+      ? 0.75
+      : challenge
+        ? f.championship
+          ? 0.32
+          : 0.12
+        : 0.07 + tier * 0.013 + m.style * 0.08;
     if (w.random() < probability) {
       dispatch(w, f, 'signature');
       return;
     }
   }
   m.holdPlan -= 0.1;
-  if (m.holdPlan > 0) return;
+  if (m.holdPlan > 0 && !(f.championship && enemy.opening > 0 && f.cooldown <= 0)) return;
   m.holdPlan = 0.6 + (4 - tier) * 0.18 + w.random() * 0.42;
   const defensive =
     enemy.telegraph > 0 ||

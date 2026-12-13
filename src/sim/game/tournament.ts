@@ -1,3 +1,4 @@
+import { canSwap } from './workshop.ts';
 import { gears } from '../data/gears.ts';
 import { arenas } from '../data/arenas.ts';
 import type { Settings } from '../types.ts';
@@ -33,6 +34,8 @@ export class Ladder {
 
 export const defaults: Settings = {
   gear: 0,
+  swap:false,
+  paint:0,
   rival: 8,
   mode: 'singles',
   arena: 0,
@@ -48,6 +51,8 @@ export function validBuild(s: Settings) {
     s &&
     Number.isInteger(s.gear) &&
     !!gears[s.gear] &&
+    (s.paint === undefined || [0,1,2,3].includes(s.paint)) &&
+    (s.swap === undefined || s.swap === false || (s.swap === true && canSwap(gears[s.gear]))) &&
     Number.isInteger(s.rival) &&
     !!gears[s.rival] &&
     Number.isInteger(s.arena) &&

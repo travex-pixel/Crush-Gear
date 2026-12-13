@@ -11,6 +11,7 @@ export interface MotorState {
   holdPlan: number;
   brake: number;
   ram: number;
+  baitedUntil: number;
   evasion: number;
   hitUntil: number;
   hazardUntil: number;
@@ -36,7 +37,11 @@ export interface MotorState {
   round: number;
   initialVT: string;
   snapCooldown: number;
-  eject: boolean;
+  startX: number;
+  startZ: number;
+  startY: number;
+  beatHit: boolean;
+  impulse: number;
   awakened: boolean;
   breachRisk: number;
   nextReaction: number;
@@ -45,7 +50,6 @@ export interface MotorState {
   lastImpact: number;
   braceUntil: number;
   slipReady: number;
-  exposedUntil: number;
 }
 const states = new WeakMap<GearState, MotorState>();
 export function mechanics(f: GearState): MotorState {
@@ -65,6 +69,7 @@ export function resetMechanics(w: World, f: GearState) {
     holdPlan: 0,
     brake: 0,
     ram: 0,
+    baitedUntil: 0,
     evasion: 0,
     hitUntil: -99,
     hazardUntil: -99,
@@ -90,7 +95,11 @@ export function resetMechanics(w: World, f: GearState) {
     round: w.round,
     initialVT: f.vt,
     snapCooldown: 0,
-    eject: false,
+    startX: 0,
+    startZ: 0,
+    startY: 0,
+    beatHit: false,
+    impulse: 0,
     awakened: false,
     breachRisk: 0,
     nextReaction: 0,
@@ -99,7 +108,6 @@ export function resetMechanics(w: World, f: GearState) {
     lastImpact: 0,
     braceUntil: 0,
     slipReady: 0,
-    exposedUntil: 0,
   };
   states.set(f, state);
   return state;

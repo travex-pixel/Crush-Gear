@@ -1,3 +1,4 @@
+import { customGear } from './workshop.ts';
 import { Career } from './career.ts';
 import { Highlight } from './highlight.ts';
 import { command, resetCombat, stepCombat } from '../combatResolver.ts';
@@ -42,12 +43,16 @@ export class Session {
 
   constructor(seed = 42) {
     this.seed = seed;
-    this.world = createWorld([0, 8], 0, seed);
+    this.world = createWorld([1, 8], 0, seed);
     this.home();
   }
   configure(patch: Partial<Settings>) {
     const next = { ...this.settings, ...patch };
     if (!gears[next.gear]) return false;
+    if(next.gear!==this.settings.gear){
+      next.swap=patch.swap??false;
+      next.paint=patch.paint??0;
+    }
     if (next.gear !== this.settings.gear && patch.move === undefined) next.move = 0;
     if (!gears[next.gear].tornado && next.launch === 'tornado') next.launch = 'center';
     if (!validBuild(next)) return false;
@@ -67,7 +72,7 @@ export class Session {
   }
   home() {
     this.screen = 'title';
-    this.replace([0, 8], 0);
+    this.replace([1, 8], 0);
     this.demoDelay = 0;
     resetCombat(this.world);
     this.go();
@@ -77,6 +82,7 @@ export class Session {
     const s = this.settings;
     this.replace([s.gear], s.arena);
     const f = this.world.fighters[0];
+    f.gear = customGear(f.gear, s.swap);
     f.x = 4;
     f.z = f.yaw = 0;
     f.rpm = 1800;
@@ -106,6 +112,7 @@ export class Session {
     this.replace(roster(s, index), s.arena, index);
     const w = this.world;
     this.screen = 'launch';
+    if(index===1 || s.mode!=='team') w.fighters[0].gear=customGear(w.fighters[0].gear,s.swap);
     this.replay.reset(w);
     this.remaining = 2.8;
     this.clock = 90;
