@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "node scripts/build-pages.mjs",
     "preview": "vite preview --port 4173",
+    "build:standalone": "npm run build && node scripts/standalone.mjs",
     "test:duel": "node tools/test-duel.ts --study",
     "test:sim": "node tools/test-sim.ts && node tools/test-workshop.ts",
     "test:legacy": "node tools/sim-test.mjs",
@@ -22,6 +23,7 @@
   "devDependencies": {
     "@types/node": "^24.19.5",
     "@types/three": "^0.170.0",
+    "esbuild": "^0.25.12",
     "playwright": "^1.50.0",
     "typescript": "^5.9.3",
     "vite": "^6.0.0"
