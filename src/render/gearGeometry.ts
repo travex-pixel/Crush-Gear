@@ -87,6 +87,11 @@ export class Casting {
     this.jointAxis = axis;
     this.jointCenter = center;
   }
+  private offset: Vec = [0, 0, 0];
+  // Position a static subassembly before it is batched with the chassis.
+  place(offset: Vec) {
+    this.offset = offset;
+  }
   private positions: number[] = [];
   private normals: number[] = [];
   private colors: number[] = [];
@@ -98,7 +103,11 @@ export class Casting {
       n = source.getAttribute('normal');
     const c = new THREE.Color(coat[0]);
     for (let i = 0; i < p.count; i++) {
-      this.positions.push(p.getX(i), p.getY(i), p.getZ(i));
+      this.positions.push(
+        p.getX(i) + this.offset[0],
+        p.getY(i) + this.offset[1],
+        p.getZ(i) + this.offset[2],
+      );
       this.normals.push(n.getX(i), n.getY(i), n.getZ(i));
       this.colors.push(c.r, c.g, c.b);
       this.axles.push(...this.jointAxis);
@@ -130,6 +139,18 @@ export class Casting {
     g.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
     g.computeVertexNormals();
     this.write(g, coat);
+  }
+
+  // A thin cut plate with independent outward normals on each face.
+  panel(coat: Coat, points: Vec[]) {
+    const faces: number[] = [];
+    for (let i = 2; i < points.length; i++) {
+      const a = points[0],
+        b = points[i - 1],
+        c = points[i];
+      faces.push(...a, ...b, ...c, ...a, ...c, ...b);
+    }
+    this.triangles(faces, coat);
   }
 
   shell(coat: Coat, rows: Section[]) {

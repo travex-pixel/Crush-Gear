@@ -12,6 +12,8 @@ Extract the ZIP and open **Crush-Gear-Rivals.html** in a modern WebGL2 browser. 
   <img width="30%" src="review/rivals/result.jpg" alt="Rematch or save the aerial showdown from results">
 </p>
 
+To see the updated [Garuda Eagle](review/rivals/eagle-home.jpg), select **Battle → 01**. The [stock comparison](GEARBUILDER.md#roster-cross-check-at-4c83dca) lists the confirmed GearBuilder names and model groups. Only the project's own castings ship in this download.
+
 ## First fight
 
 1. Choose **Battle → Showdown → Clash now**. For a normal fight with progression, keep **Standard** selected.

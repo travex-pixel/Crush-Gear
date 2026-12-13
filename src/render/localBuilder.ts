@@ -5,7 +5,9 @@ import * as T from 'three';
 import type { Wheel } from '../sim/types.ts';
 
 type Stock = { body: number; weapon: number; wheels: Record<Wheel, number> };
-type Catalog = Record<'phoenix' | 'gaiki', Stock>;
+export type LocalGear = 'eagle' | 'phoenix' | 'gaiki';
+type Catalog = Record<LocalGear, Stock>;
+const scales = { eagle: 0.00355, phoenix: 0.00394, gaiki: 0.00473 };
 const bytes = async (file: string) => {
   const r = await fetch('/__gearbuilder/' + file);
   if (!r.ok) throw Error('GearBuilder local part unavailable: ' + file);
@@ -93,7 +95,7 @@ interface GLB {
   accessors: { componentType: number; bufferView: number; count: number }[];
   bufferViews: { byteOffset: number }[];
 }
-// GearBuilder's eight converted GLBs use contiguous float32 positions, normals,
+// GearBuilder's selected GLBs use contiguous float32 positions, normals,
 // texcoords and uint32 indices. Ignore the embedded PNG copies. The TIM is the
 // source of truth for all four paint presets, including stock.
 function geometry(glb: ArrayBuffer, wheel: boolean) {
@@ -247,14 +249,14 @@ export class LocalRig {
     weapon: Part,
     wheels: Part,
     readonly tyre: Wheel,
-    phoenix: boolean,
+    id: LocalGear,
   ) {
     this.body = new Assembly(body);
     this.weapon = new Assembly(weapon);
     this.wheels = new Assembly(wheels, true);
     this.root.add(this.body.root, this.weapon.root, this.wheels.root);
     this.root.name = 'GearBuilder local model';
-    this.scale = phoenix ? 0.00394 : 0.00473;
+    this.scale = scales[id];
     this.root.scale.set(this.scale, -this.scale, -this.scale);
     // Gaiki's larger rear tyres pitch the nose down. Solve for both
     // axle heights on the deck instead of stretching the wheels to fit.
@@ -299,12 +301,14 @@ export class LocalRig {
   }
 }
 
-export async function loadStock(id: keyof Catalog, tyre: Wheel, trident: boolean) {
-  const kit = (await stock)[id];
+export async function loadStock(id: LocalGear, tyre: Wheel, swap = false) {
+  const catalog = await stock;
+  const kit = catalog[id];
+  const attachment = !swap || id === 'eagle' ? kit : catalog[id === 'phoenix' ? 'gaiki' : 'phoenix'];
   const [body, weapon, wheels] = await Promise.all([
     part(kit.body),
-    part((await stock)[trident ? 'phoenix' : 'gaiki'].weapon),
+    part(attachment.weapon),
     part(kit.wheels[tyre], true),
   ]);
-  return new LocalRig(body, weapon, wheels, tyre, id === 'phoenix');
+  return new LocalRig(body, weapon, wheels, tyre, id);
 }

@@ -31,12 +31,18 @@ globalThis.fetch = async (url, site = 'same-origin') =>
 assert.equal((await fetch('/__gearbuilder/catalog', 'cross-site')).status, 404);
 assert.equal((await fetch('/__gearbuilder/disc/SLPS_034.53')).status, 404);
 const catalog = await (await fetch('/__gearbuilder/catalog')).json();
+assert.deepEqual(catalog.eagle.parts, { body: 0, chassis: 23, weapon: 25, wheel: 49, colour: 0 });
+assert.deepEqual(
+  [catalog.eagle.body, catalog.eagle.weapon, catalog.eagle.wheels.NORMAL_BALANCED],
+  [1, 66, 46],
+);
 const { loadStock } = await import('../src/render/localBuilder.ts');
 let count = 0;
 for (const [id, kit] of Object.entries(catalog)) {
-  for (const trident of [true, false])
+  for (const swap of id === 'eagle' ? [false] : [true, false])
     for (const tyre of Object.keys(kit.wheels)) {
-      const model = await loadStock(id, tyre, trident);
+      const model = await loadStock(id, tyre, swap);
+      const roller = swap ? id === 'phoenix' : id === 'gaiki';
       model.root.updateMatrixWorld();
       assert.equal(model.wheels.nodes.length, 4);
       for (const wheel of model.wheels.nodes) {
@@ -58,14 +64,14 @@ for (const [id, kit] of Object.entries(catalog)) {
         );
         model.root.updateMatrixWorld();
         model.root.traverse((n) => assert(n.matrixWorld.elements.every(Number.isFinite)));
-        if (i < 60) positions.add(trident ? front.position.z : front.rotation.x);
+        if (i < 60) positions.add(roller ? front.rotation.x : front.position.z);
       }
       assert(positions.size > 3, 'Expected moving weapon');
       model.dispose();
       count++;
     }
 }
-assert.equal(count, 12);
+assert.equal(count, 15);
 console.log(
   'Verified',
   count,

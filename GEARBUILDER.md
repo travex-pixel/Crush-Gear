@@ -10,7 +10,7 @@ For local inspection with a separately authorised GearBuilder checkout at the re
 GEARBUILDER_ROOT=/absolute/path/to/CGT_GearBuilder npm run dev -- --host 127.0.0.1
 ```
 
-Choose Phoenix or Gaiki in the carousel or garage. The normal kit is displayed while the source pieces load. The live rig replaces it in the same scene, including fights and replays. A successful load sets `GearModel.root.userData.localModel` to the gear ID. Inspect the network for `/__gearbuilder/catalog` and three files per group on first use. Start Vite without that variable to disable the adapter. Use only on a private machine with no proxy or port sharing.
+Choose Eagle, Phoenix or Gaiki in the carousel or garage. The normal kit is displayed while the source pieces load. The live rig replaces it in the same scene, including fights and replays. A successful load sets `GearModel.root.userData.localModel` to the gear ID. Inspect the network for `/__gearbuilder/catalog` and three files per group on first use. Start Vite without that variable to disable the adapter. Use only on a private machine with no proxy or port sharing.
 
 ## Stock verification
 
@@ -18,6 +18,7 @@ GearBuilder’s zero-based nameplate IDs and its runtime lookup against SLPS_034
 
 | Machine | Body | Chassis | Front assembly | Wheels | GLB groups, body / weapon / wheels |
 |---|---|---|---|---|---|
+| Garuda Eagle | 0 | 23 Normal | 25 Peak Sword | 49 Normal | 001 / 066 / 046 |
 | Garuda Phoenix | 19 | 24 VT | 44 Peak Trident | 49 Normal | 011 / 073 / 050 |
 | Gaiki | 4 | 24 VT | 29 Dragon Claw | 49 Normal | 015 / 077 / 052 |
 
@@ -25,9 +26,9 @@ GearBuilder’s translated names differ from the project brief’s Beak Trident 
 
 ## Technical scope
 
-- `scripts/local-gearbuilder.mjs` runs only in opt-in Vite development. It resolves eight groups from the local catalogue. Only their converted GLBs, PSM joint files and TIM textures are available through the same-origin, loopback-only middleware. The original executable stays server-side. There is no public asset mount or runtime download.
-- `src/render/localBuilder.ts` reads the layouts of these eight GLBs directly, packs the TIM palettes into one atlas per group, and batches by joint. It reverses the converter’s axis signs, then maps downward Y and negative forward Z to the game’s positive Y and forward Z. Each axle splits at X zero into independently driven wheels.
-- Weapon animation interpolates MOTN rotations and offsets between ANDT keys in their joint hierarchy. Phoenix strokes front and rear blades in opposition. Gaiki rotates a transverse roller. The showroom and simulation provide cosmetic drive speed and recoil. The stock timing of PS1 battles remains unverified.
+- `scripts/local-gearbuilder.mjs` runs only in opt-in Vite development. It resolves eleven groups from the local catalogue. Only their converted GLBs, PSM joint files and TIM textures are available through the same-origin, loopback-only middleware. The original executable stays server-side. There is no public asset mount or runtime download.
+- `src/render/localBuilder.ts` reads the layouts of these eleven GLBs directly, packs the TIM palettes into one atlas per group, and batches by joint. It reverses the converter’s axis signs, then maps downward Y and negative forward Z to the game’s positive Y and forward Z. Each axle splits at X zero into independently driven wheels.
+- Weapon animation interpolates MOTN rotations and offsets between ANDT keys in their joint hierarchy. Eagle drives a single axial blade. Phoenix strokes front and rear blades in opposition. Gaiki rotates a transverse roller. The showroom and simulation provide cosmetic drive speed and recoil. The stock timing of PS1 battles remains unverified.
 - The model scales are tuned to existing ring dimensions. Convex collision proxies remain authoritative for all clients, including procedural builds. The animated tip can extend past the proxy. Stock local body meshes contain no separate slideable VT battery joint. Exploded view separates the shell, tyres and weapon joints. The procedural kit exposes a moving carriage.
 - Geometry and textures are shared per part with last-owner GPU disposal. A fixed set of decoded source groups remains in memory to avoid repeated parsing across rematches. For a new disc revision or extra machines, verify the tables, accessor format, joints, palette layout and side split before extending the allowlist.
 
@@ -37,4 +38,32 @@ Run the isolated adapter test with Node 24 and a local checkout.
 GEARBUILDER_ROOT=/absolute/path/to/CGT_GearBuilder node --experimental-transform-types scripts/check-gearbuilder.mjs
 ```
 
-This checks blocked requests, 12 combinations across both shells, both assemblies and three wheel sets, finite joint transforms, moving weapons, four paint settings and tyre heights. Chromium with SwiftShader was also used for independent front, rear, overhead, side and three-quarter inspection. The local Phoenix rig used nine draws and Gaiki eight, each with three stock textures in an isolated model view. These numbers exclude the arena, interface and effects.
+This checks blocked requests, 15 combinations across three shells and three wheel sets, including the Phoenix and Gaiki cross-fits, finite joint transforms, moving weapons, four paint settings and tyre heights. Chromium with SwiftShader was also used for independent front, rear, overhead, side and three-quarter inspection. The local Phoenix rig used nine draws and Gaiki eight, each with three stock textures in an isolated model view. These numbers exclude the arena, interface and effects.
+
+## Stock Eagle alignment
+
+The supplied three-quarter image matches the stock Eagle silhouette. The game ID `eagle` maps to GearBuilder body 0. The Yuuya variant (5), Black Garuda Eagle (6) and Phoenix (19) have separate stock entries. Part 25 is translated as Peak Sword in GearBuilder and called Beak Sword here. Part 49 means that body's own wheel set. A common rim for all machines loses this distinction.
+
+The playable build uses a new original casting in `src/render/eagle.ts` based on the supplied image. It replaces the shared raptor body, six-spoke wheels and short front assembly. The title, picker, workshop, combat and replays use the same kit. The higher three-quarter starting view is specific to Eagle. The model has a fixed deck insert because the stock chassis is Normal. Dash and Spin retain their game controls. The sword's maximum forward extent is 1.53 ring units at rest orientation, matching the existing forward collision proxy. The decorative guards, rear detailing and exact animation timings are interpretations. The adapter remains development-only. No disc graphics or screenshots from the local source rig are included.
+
+Run `npm run build:standalone` followed by `node tools/test-eagle.mjs` to verify the offline title, selection and a live opening in emulated mobile viewports. Newly opened games feature Phoenix by default. Select 01 in Battle to play as Eagle.
+
+## Roster cross-check at 4c83dca
+
+These are catalogue numbers for review. Only the three machines in the stock verification table above currently have a local rendering path. Read the nameplates from `js/english.js`, the default assembly from `js/rules.js` and the two-step model tables from `js/data.js`. Never pass a game roster index straight into a GearBuilder part table. For example, roster index 1 selects Phoenix here and body 1 selects Raging Bull there.
+
+| Playable name | Game index | GearBuilder body | Model groups, body / front / wheels |
+| --- | ---: | ---: | --- |
+| Garuda Eagle | 0 | 0 | 001 / 066 / 046 |
+| Garuda Phoenix | 1 | 19 | 011 / 073 / 050 |
+| Raging Bull | 2 | 1 | 009 / 071 / 049 |
+| Raging Bullet | 3 | 20 | 039 / 088 / 059 |
+| Dino Spartan | 4 | 2 | 005 / 067 / 047 |
+| Dino Phalanx | 5 | 21 | 037 / 087 / 058 |
+| Shooting Mirage | 6 | 3 | 007 / 070 / 048 |
+| Shooting Phantom | 7 | 22 | 043 / 091 / 061 |
+| Gaiki | 8 | 4 | 015 / 077 / 052 |
+| Tigeraid (Tiger Raid in GearBuilder) | 10 | 7 | 013 / 075 / 051 |
+| Black Garuda Eagle | 12 | 6 | 045 / 093 / 062 |
+
+No direct nameplate match was found in this revision for Gougetsu Reishiki, Mach Turbo, Stealth Jiraiya or Beo Fenrer. Treat translated aliases and cross-series equivalents as unverified. A catalogue match alone does not verify a machine's animation, appearance, stats or move ownership.

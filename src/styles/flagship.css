@@ -895,6 +895,10 @@ button.ignite:after {
       #041226 100%
     );
   }
+  /* Keep silver noses and blades lit down to the edge of the plinth. */
+  #home {
+    background: linear-gradient(#000b20, transparent 24%, transparent 60%, #020e26e8 69%, #041226);
+  }
   .splash {
     inset: calc(var(--top) + 8%) 0 calc(var(--bottom) + 7%);
     width: auto;

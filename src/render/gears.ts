@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Gear, GearState, VT, Wheel } from '../sim/types.ts';
 import { bankHeight, bankNormal, rimDistance } from '../sim/physics/bowlSdf.ts';
 import { kitMaterial, type MotorUniforms } from './gearGeometry.ts';
-import type { LocalRig } from './localBuilder.ts';
+import type { LocalGear, LocalRig } from './localBuilder.ts';
 import { castKit, type Mount } from './gearKits.ts';
 
 type Template = {
@@ -114,7 +114,7 @@ export class GearModel {
     }
     chassis.name = gear.chassis || gear.name;
     this.front.name = gear.weapon;
-    this.battery.name = 'VT battery carriage';
+    this.battery.name = gear.id === 'eagle' ? 'Deck insert' : 'VT battery carriage';
     this.wheels.name = 'Four independent roller hubs';
     this.root.name = gear.name;
     this.root.add(this.carrier);
@@ -122,12 +122,14 @@ export class GearModel {
     this.positionWheels(0, 0, 0, 0, 1);
   }
 
-  private async loadLocal(id: 'phoenix' | 'gaiki', wheel: Wheel) {
+  private async loadLocal(id: LocalGear, wheel: Wheel) {
     if (!import.meta.env.DEV) return;
     this.requestedTyre = wheel;
     try {
       const { loadStock } = await import('./localBuilder.ts');
-      const rig = await loadStock(id, wheel, this.gear.weapon === 'BEAK_TRIDENT');
+      const swap =
+        id === 'phoenix' ? this.gear.weapon !== 'BEAK_TRIDENT' : this.gear.weapon === 'BEAK_TRIDENT';
+      const rig = await loadStock(id, wheel, swap);
       if (this.disposed || this.requestedTyre !== wheel) {
         rig.dispose();
         return;
@@ -199,7 +201,7 @@ export class GearModel {
       import.meta.env.DEV &&
       import.meta.env.LOCAL_GEARBUILDER &&
       this.requestedTyre !== f.wheel &&
-      (this.gear.id === 'phoenix' || this.gear.id === 'gaiki')
+      (this.gear.id === 'eagle' || this.gear.id === 'phoenix' || this.gear.id === 'gaiki')
     )
       void this.loadLocal(this.gear.id, f.wheel);
     this.unis.paint.value = this.paint;
@@ -238,9 +240,12 @@ export class GearModel {
     const u = this.slideTime - 1;
     this.slide =
       this.slideFrom + (this.slideTo - this.slideFrom) * (1 + 2.70158 * u * u * u + 1.70158 * u * u);
-    this.battery.position.z = -0.76 + this.slide;
+    const eagle = this.gear.id === 'eagle';
+    this.battery.position.z = -0.76 + (eagle ? 0 : this.slide);
     this.battery.position.y =
-      0.815 + this.explode * 0.61 + this.slide * 0.18 + Math.sin(this.slideTime * Math.PI) * 0.031;
+      0.815 +
+      this.explode * 0.61 +
+      (eagle ? 0 : this.slide * 0.18 + Math.sin(this.slideTime * Math.PI) * 0.031);
 
     const exiting = f.rim > 0 || f.ko === 'ring-out';
     const flipped = f.inverted > 0 || f.ko === 'flip-out';
@@ -269,8 +274,7 @@ export class GearModel {
       this.ringPitch += d * (3.5 + Math.min(5, Math.abs(speed) * 0.25));
       this.ringRoll += d * (side < 0 ? -5.2 : 5.2);
     } else if (!exiting) {
-      this.ringPitch =
-        Math.atan2(Math.sin(this.ringPitch), Math.cos(this.ringPitch)) * Math.exp(-9 * d);
+      this.ringPitch = Math.atan2(Math.sin(this.ringPitch), Math.cos(this.ringPitch)) * Math.exp(-9 * d);
       this.ringRoll = Math.atan2(Math.sin(this.ringRoll), Math.cos(this.ringRoll)) * Math.exp(-9 * d);
     }
     this.fallTime = f.ko === 'ring-out' ? Math.min(1.18, this.fallTime + d) : 0;
@@ -290,15 +294,25 @@ export class GearModel {
     if (grounded && !flipped) this.liftToDeck(f, width);
 
     const cocked = f.telegraph > 0.01 || f.phase === 'WINDUP';
-    const travel = cocked ? -0.114 : peak ? 0.122 : f.snap > 0 ? 0.06 : 0;
+    const travel = eagle
+      ? cocked
+        ? -0.11
+        : peak || f.snap > 0
+          ? 0
+          : -0.026 + 0.026 * Math.min(1, rpm * 6) * Math.sin(this.motorClock)
+      : cocked
+        ? -0.114
+        : peak
+          ? 0.122
+          : f.snap > 0
+            ? 0.06
+            : 0;
     this.front.position.z +=
       (this.template.frontAt[2] + this.explode * 0.55 + travel - this.shock - this.front.position.z) *
       suspension;
-    this.front.rotation.x +=
-      ((cocked ? -0.088 : peak ? 0.061 : 0) - this.front.rotation.x) * suspension;
+    this.front.rotation.x += ((cocked ? -0.088 : peak ? 0.061 : 0) - this.front.rotation.x) * suspension;
     const free =
-      (flipped || !grounded || (f.timer === 0 && rpm > 0) ? 23 * rpm : 0) +
-      (f.clash > 0 ? 12 * rpm : 0);
+      (flipped || !grounded || (f.timer === 0 && rpm > 0) ? 23 * rpm : 0) + (f.clash > 0 ? 12 * rpm : 0);
     this.positionWheels(d, speed, turn, free, width);
     this.local?.update(
       d,

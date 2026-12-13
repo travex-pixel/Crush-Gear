@@ -1,0 +1,277 @@
+// Original Garuda Eagle casting based on the supplied three-quarter reference.
+// The mask, shoulder plates and tail markings are solid geometry. No external
+// texture, model file or runtime catalogue is required by the public build.
+import { Casting, graphite, recess, titanium, gold, type Coat, type Vec } from './gearGeometry.ts';
+import type { Kit } from './gearKits.ts';
+
+const blue: Coat = [0x1244d4, 0.26, 0.31];
+const sky: Coat = [0x679eee, 0.27, 0.29];
+const navy: Coat = [0x0b1c5a, 0.34, 0.27];
+const white: Coat = [0xf7fbff, 0.33, 0.19];
+const silver: Coat = [0xe1e8f2, 0.28, 0.56];
+const edge: Coat = [0xf6fbff, 0.24, 0.39, 0.08];
+const red: Coat = [0xc40835, 0.29, 0.23];
+const yellow: Coat = [0xffb51f, 0.29, 0.43, 0.07];
+const radius = 0.194;
+
+function drums(c: Casting) {
+  // Outward is +X. The eccentric dogs turn with the four individual axles.
+  const band = (m: Coat, a: number, b: number, r: number, end = r, sides = 16) =>
+    c.rod(m, [a, 0, 0], [b, 0, 0], r, end, sides);
+  band(graphite, -0.153, -0.1, 0.137);
+  band(silver, -0.114, -0.097, 0.172, radius);
+  band(silver, -0.097, 0.092, radius);
+  band(edge, 0.092, 0.114, radius, 0.175);
+  band(silver, 0.114, 0.125, 0.175, 0.161, 10);
+  c.ring(titanium, [0.126, 0, 0], 0.136, 0.007, 'x', 20);
+  band(titanium, 0.125, 0.133, 0.055, 0.047, 8);
+  band(recess, 0.133, 0.135, 0.033, 0.029, 8);
+  c.rod(edge, [0.113, 0.105, 0], [0.264, 0.105, 0], 0.058, 0.049, 6);
+  c.rod(silver, [0.264, 0.105, 0], [0.311, 0.105, 0], 0.049, 0.006, 6);
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6;
+    const point = (r: number): Vec => [0, Math.cos(a) * r, Math.sin(a) * r];
+    c.rod([0x95adce, 0.32, 0.7, -1], point(0.18), point(radius + 0.025), 0.018, 0.009, 5);
+  }
+}
+
+function sword(c: Casting) {
+  // Local z=0 is the drive yoke. The point reaches the simulation's
+  // forward support distance of 1.53 at full extension.
+  c.box(gold, [0, 0, -0.12], [0.6, 0.112, 0.29]);
+  c.shell(yellow, [
+    [-0.28, 0, 0.198, -0.071, 0.083],
+    [-0.03, 0, 0.204, -0.055, 0.092],
+    [0.06, 0, 0.098, -0.048, 0.052],
+  ]);
+  c.box(yellow, [0, 0.042, 0.012], [0.54, 0.126, 0.117]);
+  c.box(gold, [0, 0.08, -0.106], [0.391, 0.074, 0.189]);
+  c.rod(yellow, [-0.212, 0.11, -0.083], [0.212, 0.11, -0.083], 0.03, 0.03, 8);
+  for (const side of [-1, 1]) {
+    c.place([0, 0, 0]);
+    c.rod(yellow, [0.256 * side, 0.025, -0.16], [0.23 * side, 0.067, 0.108], 0.056, 0.035, 6);
+    c.box(gold, [0.215 * side, 0.018, 0.065], [0.113, 0.122, 0.085]);
+    c.place([0, 0, 0.118]);
+    const face = (m: Coat, x: number, size: number) => {
+      const p = (y: number, z: number): Vec => [
+        side * (x - z * size * 0.16 - y * size * 0.24),
+        y * size,
+        z * size,
+      ];
+      c.panel(m, [p(0, 0.283), p(-0.138, -0.07), p(-0.092, -0.193), p(0.082, -0.193), p(0.158, -0.05)]);
+    };
+    const hull = (x: number, y: number, z: number): Vec => [side * (x - z * 0.16 - y * 0.24), y, z];
+    c.panel(silver, [
+      hull(0.212, 0, 0.283),
+      hull(0.302, 0, 0.283),
+      hull(0.302, 0.158, -0.05),
+      hull(0.212, 0.158, -0.05),
+    ]);
+    c.panel(titanium, [
+      hull(0.212, 0, 0.283),
+      hull(0.302, 0, 0.283),
+      hull(0.302, -0.138, -0.07),
+      hull(0.212, -0.138, -0.07),
+    ]);
+    face(silver, 0.212, 1);
+    face(graphite, 0.294, 1.07);
+    face(silver, 0.307, 1);
+    face(red, 0.316, 0.73);
+    c.rod(gold, [0.28 * side, 0, 0], [0.324 * side, 0, 0], 0.04, 0.034, 8);
+    c.jewel([0x04aa86, 0.2, 0.41, 0.22], [0.33 * side, 0, 0], [0.018, 0.025, 0.025]);
+  }
+  c.place([0, 0, 0]);
+  c.shell(titanium, [
+    [-0.12, 0, 0.104, -0.06, 0.019],
+    [0.1, 0, 0.115, -0.048, 0.023],
+    [0.175, 0, 0.09, -0.029, 0.026],
+  ]);
+  c.shell(edge, [
+    [-0.04, 0, 0.074, -0.033, 0.034, 0.31],
+    [0.095, 0, 0.108, -0.032, 0.04, 0.45],
+    [0.18, 0, 0.093, -0.026, 0.038, 0.52],
+    [0.847, 0, 0.087, -0.021, 0.028, 0.48],
+    [1.05, 0, 0.003, -0.002, 0.005, 0.4],
+  ]);
+  c.panel(silver, [
+    [-0.026, 0.042, 0.16],
+    [0.026, 0.042, 0.16],
+    [0, 0.028, 0.9],
+  ]);
+}
+
+function helmet(c: Casting) {
+  // Raised beak with a dark undercut. White brow surrounds a swept
+  // cobalt crown. The paired side markings follow the inclined cheek.
+  c.shell(recess, [
+    [-0.13, 0, 0.254, 0.31, 0.56],
+    [0.27, 0, 0.25, 0.249, 0.569],
+    [0.612, 0, 0.158, 0.286, 0.467],
+    [0.8, 0, 0.019, 0.302, 0.364],
+  ]);
+  c.shell(white, [
+    [-0.153, 0, 0.246, 0.411, 0.646, 0.87],
+    [0.039, 0, 0.322, 0.356, 0.648, 0.84],
+    [0.358, 0, 0.277, 0.312, 0.594, 0.84],
+    [0.655, 0, 0.166, 0.309, 0.493, 0.71],
+    [0.928, 0, 0.007, 0.32, 0.329],
+  ]);
+  c.shell(blue, [
+    [-0.252, 0, 0.022, 0.593, 0.826],
+    [-0.153, 0, 0.177, 0.578, 0.796],
+    [0.015, 0, 0.253, 0.557, 0.765],
+    [0.269, 0, 0.228, 0.527, 0.704],
+    [0.493, 0, 0.156, 0.464, 0.607],
+    [0.64, 0, 0.007, 0.45, 0.514],
+  ]);
+  c.paired(white, [
+    [-0.242, 0.026, 0.019, 0.779, 0.827],
+    [-0.127, 0.152, 0.029, 0.721, 0.808],
+    [0.07, 0.209, 0.033, 0.639, 0.719],
+    [0.275, 0.213, 0.024, 0.572, 0.667],
+    [0.496, 0.148, 0.027, 0.52, 0.608],
+    [0.652, 0.003, 0.016, 0.461, 0.521],
+  ]);
+  c.shell(sky, [
+    [0.619, 0, 0.071, 0.486, 0.523],
+    [0.839, 0, 0.004, 0.364, 0.389],
+  ]);
+  c.jewel(red, [0, 0.462, 0.74], [0.017, 0.013, 0.024]);
+  for (const s of [-1, 1]) {
+    const patch = (m: Coat, ...points: Vec[]) =>
+      c.panel(
+        m,
+        points.map(([x, y, z]) => [s * x, y, z]),
+      );
+    patch(
+      recess,
+      [0.329, 0.586, 0.015],
+      [0.296, 0.518, 0.293],
+      [0.269, 0.427, 0.43],
+      [0.177, 0.338, 0.68],
+      [0.276, 0.35, 0.4],
+      [0.316, 0.39, 0.127],
+    );
+    patch(
+      navy,
+      [0.293, 0.558, 0.318],
+      [0.278, 0.541, 0.396],
+      [0.253, 0.428, 0.507],
+      [0.273, 0.432, 0.426],
+    );
+    patch(
+      navy,
+      [0.271, 0.535, 0.438],
+      [0.248, 0.516, 0.506],
+      [0.208, 0.431, 0.614],
+      [0.126, 0.383, 0.78],
+      [0.224, 0.399, 0.598],
+    );
+    patch(
+      white,
+      [0.147, 0.743, 0.128],
+      [0.122, 0.754, 0.102],
+      [0.101, 0.732, 0.216],
+      [0.141, 0.692, 0.38],
+      [0.16, 0.693, 0.338],
+    );
+  }
+}
+
+function plumage(c: Casting) {
+  // Short transverse winglets above the axles. Keep the gap to the
+  // vertical tail feathers open so the deck remains visible from above.
+  c.paired(sky, [
+    [-0.15, 0.436, 0.186, 0.352, 0.432],
+    [-0.064, 0.443, 0.182, 0.351, 0.429],
+    [0.162, 0.314, 0.067, 0.36, 0.387],
+  ]);
+  for (const s of [-1, 1]) {
+    const decal = (m: Coat, ...points: Vec[]) =>
+      c.panel(
+        m,
+        points.map(([x, y, z]) => [s * x, y, z]),
+      );
+    for (const x of [0.309, 0.39])
+      decal(
+        navy,
+        [x, 0.437, -0.144],
+        [x + 0.05, 0.437, -0.144],
+        [x + 0.017, 0.404, 0.094],
+        [x - 0.027, 0.392, 0.127],
+      );
+    c.jewel(red, [s * 0.546, 0.43, -0.09], [0.025, 0.014, 0.026]);
+    for (let i = 0; i < 2; i++) {
+      const x = 0.23 + i * 0.059;
+      const z = i * 0.375;
+      const point = (y: number, along: number, layer = 0): Vec => [
+        s * (x + (y - 0.33) * 0.155 + layer),
+        y,
+        along - z,
+      ];
+      const a = point(0.332, 0.036),
+        b = point(0.382, -0.46),
+        d = point(0.74, -0.731),
+        e = point(0.633, -0.274);
+      c.panel(blue, [a, b, d, e]);
+      c.panel(navy, [a, point(0.5, -0.424), point(0.631, -0.888), b]);
+      c.panel(yellow, [
+        point(0.371, -0.092, 0.008),
+        point(0.407, -0.437, 0.008),
+        point(0.536, -0.586, 0.008),
+        point(0.494, -0.36, 0.008),
+      ]);
+      c.panel(yellow, [
+        point(0.518, -0.466, 0.009),
+        point(0.675, -0.607, 0.009),
+        point(0.586, -0.405, 0.009),
+        point(0.523, -0.337, 0.009),
+      ]);
+      c.rod(sky, e, d, 0.011, 0.004, 5);
+      c.rod(navy, b, d, 0.019, 0.002, 5);
+      c.rod(blue, a, e, 0.025, 0.013, 5);
+    }
+  }
+}
+export function eagleKit(): Kit {
+  const body = new Casting(),
+    front = new Casting(),
+    cell = new Casting(),
+    wheel = new Casting();
+  const stations = [-0.337, 0.323];
+  const axles = stations.flatMap((z) => [-1, 1].map((s) => ({ x: s * 0.491, y: radius, z, r: radius })));
+  body.shell(graphite, [
+    [-0.875, 0, 0.233, 0.106, 0.309],
+    [-0.55, 0, 0.315, 0.039, 0.373],
+    [0.285, 0, 0.316, 0.032, 0.31],
+    [0.445, 0, 0.235, 0.065, 0.219],
+  ]);
+  body.shell(blue, [
+    [-0.919, 0, 0.193, 0.22, 0.452],
+    [-0.645, 0, 0.297, 0.212, 0.487],
+    [0.099, 0, 0.308, 0.306, 0.49],
+  ]);
+  for (const z of stations) body.rod(titanium, [-0.52, radius, z], [0.52, radius, z], 0.068);
+  for (const s of [-1, 1]) {
+    body.rod(gold, [0.239 * s, 0.32, 0.244], [0.209 * s, 0.204, 0.413], 0.045);
+    body.rod(titanium, [0.275 * s, 0.363, 0.05], [0.275 * s, 0.363, -0.83], 0.024);
+  }
+  // Fixed normal chassis, with a detachable cross-braced deck insert.
+  cell.box(recess, [0, -0.31, 0.324], [0.366, 0.092, 0.666]);
+  for (const s of [-1, 1]) {
+    cell.box(graphite, [0.174 * s, -0.25, 0.324], [0.025, 0.046, 0.653]);
+    for (const z of [0.023, 0.315])
+      cell.rod(titanium, [0.157 * s, -0.262, z], [-0.157 * s, -0.262, z + 0.285], 0.014, 0.014, 5);
+  }
+  body.box(navy, [0, 0.32, -0.92], [0.272, 0.099, 0.021]);
+  for (const x of [-0.09, -0.045, 0, 0.045, 0.09])
+    body.box(titanium, [x, 0.32, -0.939], [0.018, 0.065, 0.018]);
+  body.rod([0x206377, 0.31, 0.6], [-0.293, 0.156, -0.89], [0.293, 0.156, -0.89], 0.049, 0.049, 8);
+  body.place([0, 0.103, -0.122]);
+  helmet(body);
+  body.place([0, 0, 0]);
+  plumage(body);
+  sword(front);
+  drums(wheel);
+  return { body, front, cell, wheel, axles, frontPivot: [0, 0.194, 0.48] };
+}

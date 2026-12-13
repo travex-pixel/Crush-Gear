@@ -1,3 +1,4 @@
+import { eagleKit } from './eagle.ts';
 import { Color } from 'three';
 import type { Gear } from '../sim/types.ts';
 import {
@@ -24,8 +25,6 @@ export interface Kit {
   frontPivot: Vec;
 }
 type Paint = { main: Coat; light: Coat; trim: Coat; optic: Coat; pin: Coat };
-const BLUE: Coat = [0x1744b9, 0.28, 0.34],
-  SKY: Coat = [0x3274cf, 0.31, 0.28];
 const green: Coat = [0x08a55a, 0.16, 0.4, 0.16];
 const PI = Math.PI,
   TAU = 2 * PI;
@@ -48,15 +47,14 @@ function palettes(gear: Gear): Paint {
       optic: [0xff1236, 0.21, 0.4, 0.19],
       pin: gold,
     };
-  const isEagle = gear.id === 'eagle';
   const c = new Color(gear.color);
   const highlight = c.clone().lerp(new Color(0xf6f0d8), 0.18).getHex();
   return {
-    main: isEagle ? BLUE : enamel(gear.color),
-    light: isEagle ? SKY : enamel(highlight),
-    trim: isEagle ? ivory : enamel(gear.accent),
-    optic: isEagle ? green : [gear.accent, 0.2, 0.41, 0.21],
-    pin: isEagle ? gold : [gear.accent, 0.29, 0.48],
+    main: enamel(gear.color),
+    light: enamel(highlight),
+    trim: enamel(gear.accent),
+    optic: [gear.accent, 0.2, 0.41, 0.21],
+    pin: [gear.accent, 0.29, 0.48],
   };
 }
 
@@ -970,17 +968,17 @@ function rearWeapon(c: Casting, p: Paint, kind: string) {
 }
 
 export function castKit(gear: Gear): Kit {
+  if (gear.id === 'eagle') return eagleKit();
   const p = palettes(gear),
     body = new Casting(),
     front = new Casting(),
     wheel = new Casting(),
     cell = new Casting();
-  const wing = ['eagle', 'phoenix', 'black'].includes(gear.id),
+  const wing = ['phoenix', 'black'].includes(gear.id),
     heavy = ['bull', 'bullet', 'fenrer', 'gaiki'].includes(gear.id);
   const axles: Mount[] = [];
   for (const z of [-0.695, 0.665])
-    for (const sign of [-1, 1])
-      axles.push({ x: sign * (heavy ? 0.814 : 0.757), y: 0.315, z, r: 0.315 });
+    for (const sign of [-1, 1]) axles.push({ x: sign * (heavy ? 0.814 : 0.757), y: 0.315, z, r: 0.315 });
   underframe(body, p, axles);
   if (wing) raptor(body, p, gear.id);
   else if (gear.id === 'bull' || gear.id === 'bullet') bull(body, p, gear.id === 'bullet');
