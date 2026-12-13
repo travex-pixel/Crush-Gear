@@ -983,6 +983,38 @@ export class CrushAudio {
         if (e.text === 'Shining Sword Breaker') this.cue('swordHit', pan);
         if (e.text === 'King of the Dragon Fighters' || e.text === 'Multi-Dragon')
           this.cue('dragonHit', pan);
+        // The first layer carries the struck component, the shared transient
+        // below carries momentum. Never play an extra layer for a wall scrape.
+        if (e.targetPart === 'wheel')
+          this.note({
+            kind: 'noise',
+            pitch: 2900,
+            end: 530,
+            length: 0.115,
+            level: 0.032 * severity,
+            pan,
+          });
+        else if (e.targetPart === 'front')
+          this.note({
+            pitch: 1330,
+            end: 720,
+            fm: 1910,
+            index: 920,
+            length: 0.16,
+            level: 0.032 * severity,
+            pan,
+          });
+        else if (e.targetPart === 'rear')
+          this.note({
+            kind: 'triangle',
+            pitch: 330,
+            end: 72,
+            length: 0.095,
+            level: 0.064 * severity,
+            pan,
+          });
+        else if (e.targetPart === 'chassis')
+          this.note({ pitch: 134, end: 42, length: 0.118, level: 0.083 * severity, pan });
         this.ping(e.text === 'PUNISH' ? 1 : severity, pan);
         this.heat = Math.max(this.heat, 0.15 + 0.48 * severity);
         break;

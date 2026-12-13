@@ -9,6 +9,9 @@ import { canSidestep, surgeLabel } from '../sim/combatResolver.ts';
 import { challengeRemaining, signatureCanDuel } from '../sim/combat/challenge.ts';
 import { signatureCost } from '../sim/combat/signatures.ts';
 import { asset, BADGES } from '../render/assetManifest.ts';
+import { Guidance } from './guidance.ts';
+import { suggestion } from '../sim/game/guidance.ts';
+import { intentLabel } from '../sim/ai/pilot.ts';
 import '../styles/fightDeck.css';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -168,6 +171,7 @@ export class FightDeck {
   private detailDelay = 0;
   private surge = '';
   private armed = false;
+  readonly guide = new Guidance();
 
   constructor(s: Session, a: Actions) {
     this.s = s;
@@ -234,9 +238,15 @@ export class FightDeck {
       };
     });
     this.bay.innerHTML = `<div id="launchPrompt" aria-live="polite"><b id="setupCall"></b><i class="launch-track" aria-hidden="true"></i></div>
+  <div id="rookieBrief" hidden><span>Your gear drives itself. <strong>Time the lit move!</strong></span><button id="skipGuide">Skip guide</button></div>
   <div class="launch-inputs">${lines.map(([id, name, path]) => `<button data-do="line-${id}">${svg(path)}${name}</button>`).join('')}
   <button id="releaseGear" aria-label="Launch, release on gold" aria-keyshortcuts="Space"><i></i><span>Launch<small>Release on gold</small></span></button></div>`;
     $('launchPrompt').prepend(asset(BADGES.perfectLaunch));
+    $('skipGuide').onclick = () => {
+      a.cue('back');
+      if (s.guided) a.toggle('guidance');
+      visible($('rookieBrief'), false);
+    };
     this.lines = this.bay.querySelectorAll('button[data-do]');
     for (const line of this.lines)
       line.onclick = () => {
@@ -302,6 +312,7 @@ export class FightDeck {
       return;
     this.held.set(source, key);
     this.buttons[commands.indexOf(key)].classList.add('pressed');
+    if (this.s.guided) this.guide.input(key, suggestion(this.s.world));
     this.a.command(key, true);
     this.detailDelay = 0;
     this.unseen.delete(key);
@@ -354,6 +365,7 @@ export class FightDeck {
     if (perfect) this.locked = true;
     visible(bay, !go || (perfect && !f.phase && s.world.time < 0.94));
     if (bay.hidden) return;
+    visible($('rookieBrief'), s.guided && !go && !f.ai);
     visible(bay.lastElementChild as HTMLElement, !go && !f.ai);
     const track = bay.querySelector<HTMLElement>('.launch-track')!;
     visible(track, !f.ai && !go && !this.locked);
@@ -398,6 +410,13 @@ export class FightDeck {
     if (!f) return;
     const mine = !f.ai && !f.ko;
     const rival = s.world.fighters[e.target];
+    if (s.guided && !s.replay.playing) {
+      const praise = this.guide.acknowledge(e);
+      if (praise) {
+        this.say(praise, 3, 1);
+        return;
+      }
+    }
     if (e.type === 'signature') {
       this.say(f.gear.fighter.split(' ')[0] + ' · ' + e.text + '!', 3, 1.25);
     } else if (e.type === 'impact' && e.text === 'COUNTER RAM') {
@@ -454,6 +473,15 @@ export class FightDeck {
             : beat < 0.43
               ? 'Hold Surge · Tap on gold'
               : 'Hold Surge · Push!';
+      } else if (pilot && s.guided) {
+        const tip = suggestion(w);
+        if (tip) {
+          cue = tip.key;
+          line = this.guide.line(tip);
+          fraction = tip.duration ? tip.seconds / tip.duration : 1;
+        } else if (performance.now() < this.eventUntil) line = this.eventLabel;
+        else if (!f.phase && f.battery < 20) line = 'Low battery · Conserve power';
+        else if (!f.phase && !f.stun && !f.airborne) line = 'Smart pilot · ' + intentLabel(f);
       } else if (pilot && context === 'CLASH!') {
         cue = 'surge';
         fraction = f.clash / mechanics(f).clashTime;
@@ -514,9 +542,17 @@ export class FightDeck {
         line = 'Both charged · Tap Signature on gold';
       } else if (performance.now() < this.eventUntil) line = this.eventLabel;
       else if (!f.phase && pilot && f.battery < 20) line = 'Low battery · Conserve power';
-      else if (!f.phase && pilot && w.time > 1 && w.time < 4.5 && this.unseen.has('dash'))
+      else if (
+        this.a.guidance &&
+        !f.phase &&
+        pilot &&
+        w.time > 1 &&
+        w.time < 4.5 &&
+        this.unseen.has('dash')
+      )
         line = 'Dash to ram · Spin to deflect';
       else if (
+        this.a.guidance &&
         !f.phase &&
         pilot &&
         w.time > 5 &&
@@ -527,6 +563,9 @@ export class FightDeck {
         line = 'Tap Surge to snap toward your rival';
     }
     // Clear expired instructions, including the live region for screen readers.
+    const highlight = s.guided ? (cue === 'beat' ? 'surge' : cue) : '';
+    for (let i = 0; i < this.buttons.length; i++)
+      this.buttons[i].classList.toggle('suggested', commands[i] === highlight);
     text(t.firstElementChild!, line);
     attr(t, 'data-cue', cue);
     t.classList.toggle('on', !!line);
@@ -545,7 +584,11 @@ export class FightDeck {
       lock
         ? 'Pressure'
         : s.quick
-          ? 'Quick battle'
+          ? s.practice
+            ? 'Practice'
+            : s.settings.tier === 1
+              ? 'Rookie'
+              : 'Quick battle'
           : w.round === 4
             ? 'Sudden death'
             : 'Round ' + w.round,
@@ -611,7 +654,7 @@ export class FightDeck {
     this.bothPrimed = both;
     const signature = this.buttons[3];
     attr(signature, 'data-duel', this.challenge > 0 ? 'answer' : both ? 'primed' : '');
-    if (ready && !this.armed && !both && !this.challenge) {
+    if (!this.s.guided && ready && !this.armed && !both && !this.challenge) {
       this.say(risk ? 'Signature ready · Wear risk!' : '100% Spirit · Tap Signature', 2);
     }
     // Losing control to a lock and regaining it isn't a fresh charge.
@@ -644,10 +687,11 @@ export class FightDeck {
       text(b.querySelector('small')!, cd > 0 ? cd.toFixed(1) + ' s' : hint);
       b.classList.toggle(
         'armed',
-        (i === 0 && this.opening) ||
-          (i === 1 && canEvade) ||
-          (i === 2 && situational) ||
-          (i === 3 && ready),
+        !this.s.guided &&
+          ((i === 0 && this.opening) ||
+            (i === 1 && canEvade) ||
+            (i === 2 && situational) ||
+            (i === 3 && ready)),
       );
       b.classList.toggle('warn', i === 3 && risk);
       attr(
@@ -674,6 +718,7 @@ export class FightDeck {
     if (w !== this.world) {
       this.clearInput();
       this.world = w;
+      this.guide.input();
       if (this.board.classList.contains('clean-feed') && s.settings.mode !== 'spectator')
         $('cleanBtn').click();
       this.armed = this.locked = this.expanded = false;
@@ -684,6 +729,7 @@ export class FightDeck {
       this.surge = '';
       this.detailDelay = 0;
     }
+    this.board.classList.toggle('guided', s.guided);
     visible(this.board, true);
     const playing = s.screen === 'fight' && !f.ai && !f.ko;
     this.board.classList.toggle('during-launch', s.screen === 'launch' && !f.ai);

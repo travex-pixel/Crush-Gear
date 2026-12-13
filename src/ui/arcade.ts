@@ -1,7 +1,7 @@
 import { changePack, isServer, modelSource, restorePack } from '../render/gearPack.ts';
 import { ReplayClip } from './replayClip.ts';
 import { pilotPortrait, pilotLine } from './pilots.ts';
-import { customGear, canSwap } from '../sim/game/workshop.ts';
+import { assemble, canSwap } from '../sim/game/workshop.ts';
 import { gears } from '../sim/data/gears.ts';
 import { arenas } from '../sim/data/arenas.ts';
 import { stages } from '../sim/game/tournament.ts';
@@ -13,6 +13,7 @@ import type { Actions } from './actions.ts';
 import { asset } from '../render/assetManifest.ts';
 import type { Exhibit } from '../render/showroom.ts';
 import { FightDeck } from './fightDeck.ts';
+import '../styles/guidance.css';
 
 const $ = (id: string) => document.getElementById(id)!;
 const icon = (path: string) =>
@@ -52,7 +53,7 @@ const wheels = {
   WIDE_GRIP: 'Wide grip',
 };
 const biases = { BALANCED: 'Balanced', FRONT_DASH: 'Dash', REAR_SPIN: 'Spin' };
-const level = ['Rookie', 'Club', 'Ace', 'Champion'];
+const level = ['Rookie', 'Club', 'Champion', 'World class'];
 const countLabel = (n: number, noun: string) => n + ' ' + noun + (n === 1 ? '' : 's');
 const num = (v: number) => String(v).padStart(2, '0');
 const tone = (v: number) => '#' + v.toString(16).padStart(6, '0');
@@ -257,6 +258,7 @@ export class ArcadeUI {
     const [verb, value] = action.split(':');
     const { a, s } = this,
       c = s.settings;
+    if (verb === 'tune-drive') return;
     this.idle = 0;
     if (!['enter', 'again', 'enter-tour', 'preview', 'mute'].includes(verb))
       a.cue(verb === 'home' ? 'back' : 'move');
@@ -281,7 +283,16 @@ export class ArcadeUI {
     else if (verb === 'paint') a.configure({ paint: Number(value) });
     else if (verb === 'kit') a.configure({ swap: value === 'swap' });
     else if (verb === 'stock')
-      a.configure({ paint: 0, swap: false, wheel: 'NORMAL_BALANCED', vt: 'BALANCED', move: 0 });
+      a.configure({
+        paint: 0,
+        swap: false,
+        motor: 'stock',
+        frame: 'stock',
+        decal: 'stock',
+        wheel: 'NORMAL_BALANCED',
+        vt: 'BALANCED',
+        move: 0,
+      });
     else if (verb === 'tune') {
       this.pick = false;
       this.tab = 'tune';
@@ -303,6 +314,14 @@ export class ArcadeUI {
     } else if (verb === 'enter') a.start(c.mode, this.pick, false, this.pick && this.exhibition);
     else if (verb === 'enter-tour') a.start('tournament');
     else if (verb === 'skip') this.intro = 0;
+    else if (verb === 'practice' || verb === 'replay-guide' || (verb === 'again' && s.practice)) {
+      if (verb === 'replay-guide') this.deck.guide.reset();
+      const keepSkipped = verb === 'again' && !a.guidance;
+      ($('utility') as HTMLDialogElement).close();
+      a.practice();
+      if (keepSkipped) a.toggle('guidance');
+    } else if (verb === 'graduate') a.graduate();
+    else if (verb === 'skip-guidance') a.toggle('guidance');
     else if (verb === 'again') a.start(c.mode, s.quick, true, s.showdown);
     else if (verb === 'challenger') {
       let next = (c.rival + 1) % gears.length;
@@ -310,7 +329,7 @@ export class ArcadeUI {
       a.configure({
         rival: next,
         arena: (c.arena + 1) % arenas.length,
-        tier: Math.min(4, c.tier + (s.winner === 0 ? 1 : 0)),
+        tier: s.quick && c.tier === 1 ? 1 : Math.min(4, c.tier + (s.winner === 0 ? 1 : 0)),
       });
       a.start(c.mode, s.quick);
     } else if (verb === 'preview') {
@@ -335,7 +354,12 @@ export class ArcadeUI {
     else if (verb === 'mode') a.configure({ mode: value as Mode });
     else if (verb === 'level') a.configure({ tier: Number(value) });
     else if (verb === 'speed') a.configure({ speed: Number(value) });
-    else if (verb === 'reducedMotion' || verb === 'reducedFlashes' || verb === 'assist') {
+    else if (
+      verb === 'reducedMotion' ||
+      verb === 'reducedFlashes' ||
+      verb === 'assist' ||
+      verb === 'guidance'
+    ) {
       a.toggle(verb);
       this.dialog('options');
     } else if (verb === 'mute' || verb === 'lens' || verb === 'haptic') {
@@ -397,6 +421,7 @@ export class ArcadeUI {
         btn('models', 'GearBuilder · ' + (modelSource.enabled ? 'Active' : 'Import models')) +
         btn('mute', 'Sound · ' + (a.muted ? 'Off' : 'On')) +
         btn('lens', 'Camera · ' + { FULL: 'Anime', LITE: 'Player', TACTICAL: 'Tactical' }[a.director]) +
+        btn('guidance', 'Rookie guide · ' + (a.guidance ? 'On' : 'Off')) +
         btn('assist', 'Decision time · ' + (a.assist ? 'Slow on threat' : 'Real time')) +
         btn('reducedMotion', 'Reduce motion · ' + (a.reducedMotion ? 'On' : 'Off')) +
         btn('reducedFlashes', 'Reduce flashes · ' + (a.reducedFlashes ? 'On' : 'Off')) +
@@ -421,7 +446,7 @@ export class ArcadeUI {
     }
     if (kind === 'guide')
       body =
-        '<h2>How to fight</h2><p>Your gear drives itself. Release Launch or Space when the circles meet.</p>' +
+        '<h2>How to fight</h2><p>Your gear drives itself. Release Launch or Space on gold, then time the highlighted move.</p>' +
         [
           'Q / 1 · Dash into an opening',
           'W / 2 · Spin just before a charge',
@@ -430,7 +455,11 @@ export class ArcadeUI {
         ]
           .map((x) => '<b>' + x + '</b>')
           .join('') +
-        '<p>Force a ring-out, break their chassis or keep them flipped for five seconds.</p>';
+        '<p>Force a ring-out, break their chassis or keep them flipped for five seconds.</p>' +
+        '<small>Rookie guide · ' +
+        this.deck.guide.count +
+        ' / 4 moves tried</small>' +
+        btn('replay-guide', 'Replay guide · Free practice');
     if (kind === 'codes')
       body =
         '<h2>Build codes</h2><input id="buildCode" aria-label="Build code" placeholder="Paste a build code"><p id="codeMsg">Share your tuning and match settings.</p>' +
@@ -498,7 +527,7 @@ export class ArcadeUI {
     const rival = this.tab === 'rival',
       venue = this.tab === 'venue',
       index = this.hero;
-    const gear = customGear(gears[index], !rival && cfg.swap),
+    const gear = rival ? gears[index] : assemble(gears[index], cfg),
       arena = arenas[cfg.arena],
       role = roles[gear.personality];
     const rivalry =
@@ -530,7 +559,7 @@ export class ArcadeUI {
         : this.pick
           ? this.exhibition
             ? 'Showdown / Unranked'
-            : 'Quick battle / One round'
+            : 'Quick battle / ' + level[cfg.tier - 1]
           : modes[cfg.mode] + ' / Setup',
     );
     const lineup = [-2, -1, 0, 1, 2]
@@ -549,19 +578,21 @@ export class ArcadeUI {
     const owner = gears[cfg.gear];
     const profile = this.exhibition
       ? 'Open in mid-air. Hold Surge, then tap again on gold.'
-      : venue
-        ? [
-            'A clean oval with room to learn',
-            'Ride the bank under the blazing crest',
-            'Dodge the moving bar and rising bumpers',
-            'Use the pyramid to right a flipped gear',
-            'Corner speed strips and a central ramp',
-          ][id]
-        : gear.id === 'phoenix'
-          ? 'Slip past the charge with Spin. Dash into the flank.'
-          : gear.id === 'gaiki'
-            ? 'Hold the centre. Surge just as they charge.'
-            : role[1];
+      : this.pick && cfg.tier === 1 && this.a.guidance
+        ? 'Your gear drives itself. Tap the highlighted move.'
+        : venue
+          ? [
+              'A clean oval with room to learn',
+              'Ride the bank under the blazing crest',
+              'Dodge the moving bar and rising bumpers',
+              'Use the pyramid to right a flipped gear',
+              'Corner speed strips and a central ramp',
+            ][id]
+          : gear.id === 'phoenix'
+            ? 'Slip past the charge with Spin. Dash into the flank.'
+            : gear.id === 'gaiki'
+              ? 'Hold the centre. Surge just as they charge.'
+              : role[1];
     const block = `<div class="idplate"><span>${venue ? 'VENUE ' + num(id + 1) : [gear.code, gear.team].filter(Boolean).join(' &nbsp; / &nbsp; ')}</span><h2>${name}</h2>
  <b>${venue ? '' : gear.fighter + ' &nbsp; · &nbsp; ' + role[0]}</b></div>
  <div class="benchStats">${venue ? '' : stats.map(([k, v]) => `<label>${k}<i style="--fill:${v * 100}%"></i></label>`).join('')}</div>
@@ -575,18 +606,19 @@ export class ArcadeUI {
         icons.next,
       'preview-btn',
     );
+    const tuned = cfg.swap || gear !== gears[index] || (cfg.decal && cfg.decal !== 'stock') || cfg.paint;
     const panes = {
       parts: `<div class="settings-pane parts-pane">
  <div>${btn('explode', this.split ? 'Assemble' : 'Explode')}${btn('stock', 'Restore stock')}</div>
- <small>${name} · ${cfg.swap ? 'Experimental' : 'Stock kit'}</small>
+ <small>${name} · ${tuned ? 'Custom kit' : 'Stock kit'}</small>
  ${
    canSwap(gear)
-     ? `<div>${choices('kit', { stock: gear.id === 'phoenix' ? 'Trident + wing' : 'Dragon claw', swap: gear.id === 'phoenix' ? 'Dragon claw' : 'Trident + wing' }, cfg.swap ? 'swap' : 'stock')}</div>
+     ? `<div>${choices('kit', { stock: gear.id === 'phoenix' ? 'Trident + wing' : 'Wedge rollers', swap: gear.id === 'phoenix' ? 'Wedge rollers' : 'Trident + wing' }, cfg.swap ? 'swap' : 'stock')}</div>
  <p>${!cfg.swap ? 'Swap the weapon assembly to test a hybrid.' : gear.id === 'phoenix' ? '+9% power · −9% speed · no rim save' : '+9% speed · −9% power · rim save'}</p>`
      : '<p>' + gear.weapon.replaceAll('_', ' ') + '</p>'
  }
  <small>Paint</small><div>${choices('paint', { '0': 'Factory', '1': 'I', '2': 'II', '3': 'III' }, String(cfg.paint ?? 0))}</div>
- <div>${btn('tab:tune', 'Wheels & VT')}${btn('codes', 'Build code')}</div></div>`,
+ <div>${btn('tab:tune', 'Wheels & VT')}${btn('tune-drive', 'Motor & chassis')}${btn('codes', 'Build code')}</div></div>`,
       gear: block + preview,
       rival: block + preview,
       venue: block,
@@ -667,16 +699,51 @@ export class ArcadeUI {
       cup = s.settings.mode === 'tournament';
     const victor = s.world.fighters[s.winner]?.gear;
     const prize = gears[c.acquired];
+    const rookie = s.quick && !s.showdown && !s.practice && s.settings.tier === 1;
+    const eligible = rookie && win && s.rookieWins >= 3;
+    const secondary = cup
+      ? btn(win ? 'again' : 'tour', win ? 'Fight again' : 'Ladder')
+      : s.practice
+        ? btn('quick', 'Battle')
+        : eligible
+          ? btn('graduate', 'Play Club')
+          : s.quick && !s.showdown && !win
+            ? btn('practice', 'Practice')
+            : btn('challenger', 'Next rival');
+    const result = watch
+      ? 'Broadcast complete'
+      : s.showdown
+        ? 'Showdown · Unranked'
+        : s.practice && win
+          ? this.deck.guide.count + ' / 4 moves tried · Ready for battle'
+          : s.practice || (!win && s.quick)
+            ? s.tip
+            : cup
+              ? s.ladder.points + ' cup points'
+              : prize
+                ? prize.name + ' build unlocked'
+                : c.earned.length
+                  ? c.earned.join(' · ')
+                  : win
+                    ? countLabel(b.wins, 'win') + ' · ' + b.bestStreak + ' best streak'
+                    : s.tip;
+    const summary = s.practice
+      ? 'Practice · Unranked'
+      : eligible
+        ? 'Club challenge ready'
+        : rookie && win
+          ? s.rookieWins + ' / 3 wins to Club'
+          : s.wins.slice(0, s.world.fighters.length).join(' – ');
     const title = s.winner < 0 ? 'Draw' : watch ? 'Winner' : win ? 'Victory' : 'Defeat';
     $('intermissionBody').innerHTML =
-      `<div class="result-copy"><small>${s.reason.replaceAll('-', ' ')} · ${s.wins.slice(0, s.world.fighters.length).join(' – ')}</small><h2>${title}</h2>
+      `<div class="result-copy"><small>${s.reason.replaceAll('-', ' ')} · ${summary}</small><h2>${title}</h2>
  <h3>${victor?.name || 'Time up'}</h3>
  ${s.winner < 0 ? '' : `<aside class="reaction">${pilotPortrait(watch ? victor!.id : s.world.fighters[0].gear.id, watch || win ? 'win' : 'hurt')}<i>${pilotLine(watch ? victor!.id : s.world.fighters[0].gear.id, watch || win ? 'win' : 'loss')}</i></aside>`}
- ${watch || s.showdown ? '' : `<div class="rating"><b>${grade(c.rating)}</b><span>${c.rating} / 100 &nbsp; · &nbsp; ${b.streak} streak<br>${countLabel(c.counters, 'counter')} &nbsp; · &nbsp; ${countLabel(c.locks, 'lock')} won</span></div>`}
- <p>${watch ? 'Broadcast complete' : s.showdown ? 'Showdown · Unranked' : cup ? s.ladder.points + ' cup points' : prize ? prize.name + ' build unlocked' : c.earned.length ? c.earned.join(' · ') : win ? countLabel(b.wins, 'win') + ' · ' + b.bestStreak + ' best streak' : s.tip}</p></div>
+ ${watch || s.showdown || s.practice ? '' : `<div class="rating"><b>${grade(c.rating)}</b><span>${c.rating} / 100 &nbsp; · &nbsp; ${b.streak} streak<br>${countLabel(c.counters, 'counter')} &nbsp; · &nbsp; ${countLabel(c.locks, 'lock')} won</span></div>`}
+ <p>${result}</p></div>
  ${primary(cup && win ? 'tour' : 'again', cup && win ? 'Next round' : 'Rematch')}
  <div class="highlight-keys"><button data-do="best"><small>▶ Best play</small><b>${s.replay.label || s.reason}</b></button><span id="clipKeys">${this.clip.controls()}</span></div>
- <div class="result-keys">${cup ? btn(win ? 'again' : 'tour', win ? 'Fight again' : 'Ladder') : btn('challenger', 'Next rival')}${btn('watch', 'Replay')}${btn('garage', 'Garage')}${btn('home', 'Home')}</div>`;
+ <div class="result-keys">${secondary}${btn('watch', 'Replay')}${btn('garage', 'Garage')}${btn('home', 'Home')}</div>`;
   }
   event(e: SimEvent) {
     this.deck.event(e);
@@ -733,6 +800,7 @@ export class ArcadeUI {
           $('intermissionBody').innerHTML =
             '<h2>Paused</h2>' +
             primary('resume', 'Resume') +
+            (s.guided ? btn('skip-guidance', 'Skip guide') : '') +
             btn('options', 'Settings') +
             btn('home', 'Leave match');
       }

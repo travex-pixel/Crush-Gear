@@ -1,22 +1,13 @@
 // The supplied painted Gaiki has a gold nose and smoke-chrome drums.
 // Use that finish with the stepped helmet and cheek pattern of the boxed toy.
-import {
-  Casting,
-  graphite,
-  titanium,
-  steel,
-  gold,
-  rubber,
-  type Coat,
-  type Vec,
-} from './gearGeometry.ts';
+import { Casting, graphite, titanium, steel, gold, type Coat, type Vec } from './gearGeometry.ts';
 
 const armour: Coat = [0xf2a727, 0.29, 0.35];
 const gilt: Coat = [0xffc142, 0.275, 0.62, 0.065];
 const bevel: Coat = [0xffda76, 0.27, 0.48, 0.035];
 const bronze: Coat = [0xab5614, 0.38, 0.59];
 const black: Coat = [0x0b0e17, 0.25, 0.42];
-const smoke: Coat = [0x34353c, 0.28, 0.69];
+const smoke: Coat = [0x363340, 0.28, 0.69];
 const chrome: Coat = [0xebeff8, 0.26, 0.63];
 const red: Coat = [0xcd0c26, 0.2, 0.45, 0.06];
 const ruby: Coat = [0xf82737, 0.21, 0.4, 0.1];
@@ -50,15 +41,15 @@ function face(c: Casting) {
   ]);
   // Faceted silver diadem edged in gold.
   c.shell(gilt, [
-    [0.256, 0, 0.224, 0.68, 0.71],
-    [0.384, 0, 0.263, 0.594, 0.737],
-    [0.651, 0, 0.159, 0.463, 0.609],
+    [0.27, 0, 0.186, 0.68, 0.784],
+    [0.384, 0, 0.263, 0.594, 0.776],
+    [0.651, 0, 0.159, 0.463, 0.636],
     [0.743, 0, 0.048, 0.451, 0.522],
   ]);
   c.shell(steel, [
-    [0.283, 0, 0.219, 0.675, 0.71],
-    [0.394, 0, 0.25, 0.61, 0.731],
-    [0.609, 0, 0.17, 0.498, 0.632],
+    [0.298, 0, 0.184, 0.675, 0.789],
+    [0.394, 0, 0.25, 0.61, 0.781],
+    [0.609, 0, 0.17, 0.498, 0.667],
     [0.729, 0, 0.039, 0.477, 0.528],
   ]);
   c.shell(gilt, [
@@ -75,9 +66,9 @@ function face(c: Casting) {
   for (const side of [-1, 1]) {
     const at = (x: number, y: number, z: number): Vec => [side * x, y, z];
     for (const [x, y, z] of [
-      [0.174, 0.721, 0.41],
-      [0.113, 0.636, 0.585],
-      [0.048, 0.546, 0.698],
+      [0.174, 0.766, 0.41],
+      [0.113, 0.67, 0.585],
+      [0.048, 0.554, 0.698],
     ]) {
       c.rod(bronze, at(x - 0.012, y - 0.02, z - 0.012), at(x, y, z), 0.038, 0.036, 10);
       c.rod(bevel, at(x, y, z), at(x + 0.006, y + 0.012, z + 0.008), 0.033, 0.026, 10);
@@ -107,27 +98,42 @@ function face(c: Casting) {
       c.panel(black, [
         cheek(a, lip(a)),
         cheek(b, lip(b)),
-        cheek(b, lip(b) + 0.124),
-        cheek(a, lip(a) + 0.124),
+        cheek(b, lip(b) + 0.157),
+        cheek(a, lip(a) + 0.157),
       ]);
       c.panel(steel, [
-        cheek(a, lip(a) + 0.124),
-        cheek(b, lip(b) + 0.124),
+        cheek(a, lip(a) + 0.157),
+        cheek(b, lip(b) + 0.157),
         at(0.321 - b * 0.25, 0.81 - b * 0.25, b),
         at(0.321 - a * 0.25, 0.81 - a * 0.25, a),
       ]);
     }
-    // Coiled gold eye motif, raised clear of the black band.
-    const eye = cheek(0.192, 0.581, 0.017);
-    c.rod(gilt, [eye[0] - 0.035 * side, eye[1], eye[2]], eye, 0.042, 0.042, 14);
-    c.rod(black, eye, [eye[0] + 0.004 * side, eye[1] + 0.003, eye[2] - 0.006], 0.025, 0.021, 12);
+    // Box-art scrolls follow the sloping cheek rather than projecting
+    // onto a vertical card. Taper both the curl and the trailing tongue.
+    const eye = (angle: number, border: number) => {
+      const t = angle / (Math.PI * 2.25);
+      const r = 0.012 + 0.048 * t + border * (0.008 + 0.004 * t);
+      const z = 0.216 + Math.cos(angle + Math.PI * 0.96) * 1.65 * r;
+      return cheek(z, 0.639 - 0.231 * z + Math.sin(angle + Math.PI * 0.96) * r, 0.011);
+    };
+    for (let i = 0; i < 20; i++) {
+      const a = (i * Math.PI * 2.25) / 20;
+      const b = ((i + 1) * Math.PI * 2.25) / 20;
+      c.panel(gilt, [eye(a, 1), eye(a, -1), eye(b, -1), eye(b, 1)]);
+    }
     c.panel(gilt, [
-      cheek(0.179, 0.55, 0.018),
-      cheek(0.318, 0.505, 0.018),
-      cheek(0.438, 0.518, 0.018),
-      cheek(0.302, 0.523, 0.018),
+      cheek(0.124, 0.567, 0.012),
+      cheek(0.229, 0.53, 0.012),
+      cheek(0.398, 0.503, 0.012),
+      cheek(0.306, 0.528, 0.012),
     ]);
-    c.rod(bevel, at(0.361, 0.669, 0.047), at(0.19, 0.44, 0.599), 0.019, 0.012, 8);
+    c.panel(bevel, [cheek(0.306, 0.528, 0.012), cheek(0.398, 0.503, 0.012), cheek(0.503, 0.52, 0.012)]);
+    c.panel(gilt, [
+      cheek(0.072, 0.673, 0.011),
+      cheek(0.224, 0.655, 0.011),
+      cheek(0.362, 0.607, 0.011),
+      cheek(0.211, 0.665, 0.011),
+    ]);
   }
   // Thin red horns with a longitudinal highlight and gold mounting cuffs.
   c.paired(red, [
@@ -148,7 +154,7 @@ function face(c: Casting) {
   ]);
 }
 
-export function gaikiBody(c: Casting) {
+export function gaikiBody(c: Casting, hasRear: boolean) {
   c.shell(smoke, [
     [-0.976, 0, 0.203, 0.198, 0.437],
     [-0.731, 0, 0.297, 0.168, 0.533],
@@ -160,6 +166,19 @@ export function gaikiBody(c: Casting) {
     [-0.992, 0, 0.257, 0.197, 0.406],
     [-0.825, 0, 0.252, 0.229, 0.491],
   ]);
+  // Ridge above the motor and a short armoured backstop. Leave the
+  // underside free when the workshop mounts a sliding rear weapon.
+  if (!hasRear) {
+    c.shell(smoke, [
+      [-1.186, 0, 0.139, 0.167, 0.278],
+      [-1.124, 0, 0.254, 0.128, 0.352],
+      [-0.94, 0, 0.279, 0.157, 0.379],
+    ]);
+    for (const x of [-0.178, 0, 0.178]) {
+      c.rod(graphite, [x, 0.227, -1.121], [x, 0.227, -1.18], 0.093, 0.072, 8);
+      c.rod(titanium, [x, 0.227, -1.177], [x, 0.227, -1.247], 0.062, 0.015, 8);
+    }
+  }
   // Arrow-shaped crown with a long white metal edge on either side.
   c.shell(armour, [
     [-1.232, 0, 0.052, 0.735, 0.751],
@@ -192,9 +211,7 @@ export function gaikiBody(c: Casting) {
     for (let i = 0; i < 3; i++)
       c.box(black, [s * 0.344, 0.565, -0.304 - i * 0.094], [0.015, 0.142, 0.062], [0.24, 0, 0]);
     c.box(steel, [s * 0.285, 0.224, -0.844], [0.115, 0.066, 0.194]);
-    c.rod(graphite, [s * 0.181, 0.248, -0.946], [s * 0.181, 0.248, -1.038], 0.092, 0.098, 12);
-    c.rod(titanium, [s * 0.181, 0.248, -1.039], [s * 0.181, 0.248, -1.089], 0.067, 0.043, 10);
-    c.jewel(steel, [s * 0.077, 0.275, -1.05], [0.055, 0.095, 0.033]);
+    c.rod(steel, [s * 0.128, 0.3, -1.009], [s * 0.128, 0.638, -0.948], 0.033, 0.03, 8);
     // Red roundels sit just behind the rear wheel on individual gimbals.
     c.rod(bronze, [s * 0.374, 0.511, -0.561], [s * 0.557, 0.533, -0.581], 0.091, 0.103, 14);
     c.rod(chrome, [s * 0.553, 0.533, -0.581], [s * 0.647, 0.545, -0.597], 0.096, 0.074, 14);
@@ -225,6 +242,35 @@ export function gaikiBody(c: Casting) {
     [-0.493, 0.464, 0.033, 0.6, 0.644],
     [-0.224, 0.358, 0.013, 0.512, 0.552],
   ]);
+  // Underlapping scale and embossed gold channel on each shoulder.
+  c.paired(bronze, [
+    [-1.095, 0.391, 0.016, 0.512, 0.55],
+    [-0.896, 0.449, 0.084, 0.457, 0.598],
+    [-0.651, 0.466, 0.097, 0.419, 0.539],
+    [-0.434, 0.339, 0.082, 0.46, 0.509],
+  ]);
+  c.paired(gilt, [
+    [-1.14, 0.429, 0.006, 0.532, 0.547],
+    [-0.914, 0.448, 0.103, 0.494, 0.58],
+    [-0.683, 0.472, 0.086, 0.458, 0.505],
+    [-0.556, 0.449, 0.052, 0.451, 0.493],
+  ]);
+  for (const s of [-1, 1]) {
+    const inlay = (x: number, y: number, z: number): Vec => [s * x, y, z];
+    c.panel(bronze, [
+      inlay(0.417, 0.759, -0.758),
+      inlay(0.477, 0.759, -0.758),
+      inlay(0.453, 0.727, -0.617),
+      inlay(0.386, 0.727, -0.617),
+    ]);
+    c.panel(bevel, [
+      inlay(0.423, 0.763, -0.747),
+      inlay(0.466, 0.763, -0.747),
+      inlay(0.446, 0.733, -0.629),
+      inlay(0.396, 0.733, -0.629),
+    ]);
+    c.rod(gilt, inlay(0.33, 0.656, -0.344), inlay(0.398, 0.763, -0.84), 0.011, 0.018, 6);
+  }
   face(c);
 }
 
@@ -254,6 +300,16 @@ export function dragonRollers(c: Casting) {
     [0.328, 0, 0.126, 0.062, 0.083],
     [0.412, 0, 0.063, 0.026, 0.065],
     [0.677, 0, 0.004, -0.056, -0.026],
+  ]);
+  c.paired(ruby, [
+    [0.19, 0.052, 0.008, 0.078, 0.093],
+    [0.295, 0.121, 0.028, 0.055, 0.089],
+    [0.421, 0.066, 0.007, 0.041, 0.065],
+  ]);
+  c.paired(bevel, [
+    [0.424, 0.143, 0.014, 0.001, 0.043],
+    [0.528, 0.111, 0.021, -0.022, 0.012],
+    [0.854, 0.008, 0.001, -0.139, -0.122],
   ]);
   c.rod(graphite, [-0.601, -0.032, 0.376], [0.601, -0.032, 0.376], 0.067);
   for (const s of [-1, 1]) {

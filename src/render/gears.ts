@@ -51,6 +51,7 @@ const TAU = 2 * Math.PI;
 
 export class GearModel {
   // Workshop settings are per instance, never written to shared geometry.
+  decal = 0;
   paint = 0;
   explode = 0;
   private local?: LocalRig;
@@ -59,6 +60,7 @@ export class GearModel {
   private chassis: THREE.Mesh;
   readonly root = new THREE.Group();
   private readonly unis: MotorUniforms = {
+    decal: { value: 0 },
     paint: { value: 0 },
     motorAngle: { value: 0 },
     damage: { value: 0 },
@@ -222,6 +224,7 @@ export class GearModel {
     }
     if (modelSource.enabled && this.requestedTyre !== f.wheel && supported(this.gear.id))
       void this.loadLocal(this.gear.id, f.wheel);
+    this.unis.decal.value = this.decal;
     this.unis.paint.value = this.paint;
     this.unis.studs.value = f.wheel === 'HIGH_SPEED_SPIKE' ? 1 : 0;
     this.unis.stance.value = f.vt === 'REAR_SPIN' ? 1 : f.vt === 'FRONT_DASH' ? -1 : 0;
@@ -268,7 +271,8 @@ export class GearModel {
     const exiting = f.rim > 0 || f.ko === 'ring-out';
     const flipped = f.inverted > 0 || f.ko === 'flip-out';
     const grounded = f.y - bankHeight(f.x, f.z) < 0.13 && !exiting;
-    if (f.vt === 'REAR_SPIN' && !flipped && !f.ko) this.spinYaw = (this.spinYaw + f.spin * d) % TAU;
+    if (f.spinYaw !== undefined) this.spinYaw = f.spinYaw;
+    else if (f.vt === 'REAR_SPIN' && !flipped && !f.ko) this.spinYaw = (this.spinYaw + f.spin * d) % TAU;
     else this.spinYaw = Math.atan2(Math.sin(this.spinYaw), Math.cos(this.spinYaw)) * Math.exp(-14 * d);
     bankNormal(f.x, f.z, this.contactNormal);
     const normal = this.contactNormal,

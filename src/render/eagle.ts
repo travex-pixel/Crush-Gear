@@ -15,16 +15,17 @@ const red: Coat = [0xc40835, 0.29, 0.23];
 const yellow: Coat = [0xffb51f, 0.29, 0.43, 0.07];
 const radius = 0.194;
 
-function drums(c: Casting) {
+function drums(c: Casting, dark: boolean) {
+  const barrel = dark ? graphite : silver;
   // Outward is +X. The eccentric dogs turn with the four individual axles.
   const band = (m: Coat, a: number, b: number, r: number, end = r, sides = 16) =>
     c.rod(m, [a, 0, 0], [b, 0, 0], r, end, sides);
   band(graphite, -0.153, -0.1, 0.137);
   band(silver, -0.114, -0.097, 0.172, radius);
-  band(silver, -0.097, 0.092, radius);
-  band(edge, 0.092, 0.114, radius, 0.175);
-  band(silver, 0.114, 0.125, 0.175, 0.161, 10);
-  c.ring(titanium, [0.126, 0, 0], 0.136, 0.007, 'x', 20);
+  band(barrel, -0.097, 0.092, radius);
+  band(dark ? gold : edge, 0.092, 0.114, radius, 0.175);
+  band(barrel, 0.114, 0.125, 0.175, 0.161, 10);
+  c.ring(dark ? gold : titanium, [0.126, 0, 0], 0.136, 0.007, 'x', 20);
   band(titanium, 0.125, 0.133, 0.055, 0.047, 8);
   band(recess, 0.133, 0.135, 0.033, 0.029, 8);
   c.rod(edge, [0.113, 0.105, 0], [0.264, 0.105, 0], 0.058, 0.049, 6);
@@ -36,7 +37,7 @@ function drums(c: Casting) {
   }
 }
 
-function sword(c: Casting) {
+function sword(c: Casting, dark: boolean) {
   // Local z=0 is the drive yoke. The point reaches the simulation's
   // forward support distance of 1.53 at full extension.
   c.box(gold, [0, 0, -0.12], [0.6, 0.112, 0.29]);
@@ -46,6 +47,8 @@ function sword(c: Casting) {
     [0.06, 0, 0.098, -0.048, 0.052],
   ]);
   c.box(yellow, [0, 0.042, 0.012], [0.54, 0.126, 0.117]);
+  c.ring(gold, [0, 0.107, 0.018], 0.044, 0.009, 'y', 10);
+  c.jewel(dark ? [0x25e3e0, 0.24, 0.43, 0.2] : red, [0, 0.112, 0.018], [0.038, 0.016, 0.031]);
   c.box(gold, [0, 0.08, -0.106], [0.391, 0.074, 0.189]);
   c.rod(yellow, [-0.212, 0.11, -0.083], [0.212, 0.11, -0.083], 0.03, 0.03, 8);
   for (const side of [-1, 1]) {
@@ -76,8 +79,8 @@ function sword(c: Casting) {
     ]);
     face(silver, 0.212, 1);
     face(graphite, 0.294, 1.07);
-    face(silver, 0.307, 1);
-    face(red, 0.316, 0.73);
+    face(dark ? graphite : silver, 0.307, 1);
+    face(dark ? night.crown : red, 0.316, 0.73);
     c.rod(gold, [0.28 * side, 0, 0], [0.324 * side, 0, 0], 0.04, 0.034, 8);
     c.jewel([0x04aa86, 0.2, 0.41, 0.22], [0.33 * side, 0, 0], [0.018, 0.025, 0.025]);
   }
@@ -101,16 +104,19 @@ function sword(c: Casting) {
   ]);
 }
 
-const day = { blue, sky, navy, white, red, yellow };
+const day = { blue, sky, navy, white, red, yellow, crown: blue, vent: navy, nose: sky };
 const night: typeof day = {
-  blue: [0x192d54, 0.29, 0.34],
-  sky: [0x177dec, 0.27, 0.32],
+  blue: [0x121e37, 0.29, 0.34],
+  crown: [0xad0a28, 0.24, 0.29],
+  sky: [0x667386, 0.27, 0.32],
+  vent: red,
+  nose: yellow,
   navy: [0x080f1f, 0.36, 0.28],
-  white: [0x567699, 0.31, 0.32],
+  white: [0x435677, 0.31, 0.32],
   red: [0xeac253, 0.22, 0.51],
   yellow: [0xffb220, 0.27, 0.49],
 };
-function helmet(c: Casting, { blue, sky, navy, white, red }: typeof day) {
+function helmet(c: Casting, { crown, vent, nose, white, red }: typeof day) {
   // Raised beak with a dark undercut. White brow surrounds a swept
   // cobalt crown. The paired side markings follow the inclined cheek.
   c.shell(recess, [
@@ -126,7 +132,7 @@ function helmet(c: Casting, { blue, sky, navy, white, red }: typeof day) {
     [0.655, 0, 0.166, 0.309, 0.493, 0.71],
     [0.928, 0, 0.007, 0.32, 0.329],
   ]);
-  c.shell(blue, [
+  c.shell(crown, [
     [-0.252, 0, 0.022, 0.593, 0.826],
     [-0.153, 0, 0.177, 0.578, 0.796],
     [0.015, 0, 0.253, 0.557, 0.765],
@@ -142,7 +148,7 @@ function helmet(c: Casting, { blue, sky, navy, white, red }: typeof day) {
     [0.496, 0.148, 0.027, 0.52, 0.608],
     [0.652, 0.003, 0.016, 0.461, 0.521],
   ]);
-  c.shell(sky, [
+  c.shell(nose, [
     [0.619, 0, 0.071, 0.486, 0.523],
     [0.839, 0, 0.004, 0.364, 0.389],
   ]);
@@ -163,14 +169,14 @@ function helmet(c: Casting, { blue, sky, navy, white, red }: typeof day) {
       [0.316, 0.39, 0.127],
     );
     patch(
-      navy,
+      vent,
       [0.293, 0.558, 0.318],
       [0.278, 0.541, 0.396],
       [0.253, 0.428, 0.507],
       [0.273, 0.432, 0.426],
     );
     patch(
-      navy,
+      vent,
       [0.271, 0.535, 0.438],
       [0.248, 0.516, 0.506],
       [0.208, 0.431, 0.614],
@@ -188,7 +194,7 @@ function helmet(c: Casting, { blue, sky, navy, white, red }: typeof day) {
   }
 }
 
-function plumage(c: Casting, { blue, sky, navy, red, yellow }: typeof day) {
+function plumage(c: Casting, { blue, sky, navy, red, yellow }: typeof day, dark: boolean) {
   // Short transverse winglets above the axles. Keep the gap to the
   // vertical tail feathers open so the deck remains visible from above.
   c.paired(sky, [
@@ -204,42 +210,70 @@ function plumage(c: Casting, { blue, sky, navy, red, yellow }: typeof day) {
       );
     for (const x of [0.309, 0.39])
       decal(
-        navy,
+        dark ? night.crown : navy,
         [x, 0.437, -0.144],
         [x + 0.05, 0.437, -0.144],
         [x + 0.017, 0.404, 0.094],
         [x - 0.027, 0.392, 0.127],
       );
     c.jewel(red, [s * 0.546, 0.43, -0.09], [0.025, 0.014, 0.026]);
+    // Two independently folded feathers. The stagger leaves both gold
+    // flight marks readable from the front and keeps their tips separate.
     for (let i = 0; i < 2; i++) {
-      const x = 0.285 + i * 0.071;
-      const z = i * 0.375;
-      const point = (y: number, along: number, layer = 0): Vec => [
-        s * (x + (y - 0.33) * 0.155 + layer),
-        y,
-        along - z,
+      const point = (z: number, y: number, layer = 0): Vec => [
+        s * (0.426 + 0.035 * i - z * 0.071 - (y - 0.4) * 0.172 + layer),
+        y + i * 0.057,
+        z - i * 0.409,
       ];
-      const a = point(0.332, 0.036),
-        b = point(0.382, -0.46),
-        d = point(0.813, -0.731),
-        e = point(0.675, -0.274);
-      c.panel(blue, [a, b, d, e]);
-      c.panel(navy, [a, point(0.5, -0.424), point(0.631, -0.888), b]);
+      const profile = [
+        [-0.094, 0.399],
+        [-0.116, 0.56],
+        [-0.208, 0.69],
+        [-0.619, 0.817],
+        [-0.591, 0.683],
+        [-0.815, 0.696],
+        [-0.554, 0.461],
+      ];
+      const outside = profile.map(([z, y]) => point(z, y));
+      const inside = profile.map(([z, y]) => point(z, y, -0.078));
+      // Split at the notch so the valley in the folded edge stays open.
+      for (const face of [outside, inside]) {
+        c.panel(blue, [face[0], face[1], face[2], face[3], face[4]]);
+        c.panel(blue, [face[0], face[4], face[5], face[6]]);
+      }
+      for (let j = 0; j < profile.length; j++) {
+        const k = (j + 1) % profile.length;
+        c.panel(j < 3 ? blue : navy, [outside[j], outside[k], inside[k], inside[j]]);
+      }
+      c.rod(sky, outside[2], outside[3], 0.009, 0.003, 5);
+      c.rod(navy, outside[5], outside[6], 0.012, 0.009, 5);
       c.panel(yellow, [
-        point(0.371, -0.092, 0.008),
-        point(0.407, -0.437, 0.008),
-        point(0.536, -0.586, 0.008),
-        point(0.494, -0.36, 0.008),
+        point(-0.177, 0.462, 0.005),
+        point(-0.236, 0.63, 0.005),
+        point(-0.551, 0.748, 0.005),
+        point(-0.48, 0.573, 0.005),
       ]);
       c.panel(yellow, [
-        point(0.518, -0.466, 0.009),
-        point(0.675, -0.607, 0.009),
-        point(0.586, -0.405, 0.009),
-        point(0.523, -0.337, 0.009),
+        point(-0.134, 0.419, 0.006),
+        point(-0.29, 0.54, 0.006),
+        point(-0.578, 0.635, 0.006),
+        point(-0.499, 0.533, 0.006),
       ]);
-      c.rod(sky, e, d, 0.011, 0.004, 5);
-      c.rod(navy, b, d, 0.019, 0.002, 5);
-      c.rod(blue, a, e, 0.025, 0.013, 5);
+      // Negative-space barbs cut into the stepped feather insignia.
+      for (const y of [0.58, 0.637]) {
+        c.panel(blue, [
+          point(-0.54, y + 0.054, 0.011),
+          point(-0.346, y - 0.043, 0.011),
+          point(-0.54, y + 0.015, 0.011),
+        ]);
+      }
+      if (dark)
+        c.panel(night.crown, [
+          point(-0.202, 0.479, 0.008),
+          point(-0.25, 0.612, 0.008),
+          point(-0.524, 0.716, 0.008),
+          point(-0.455, 0.588, 0.008),
+        ]);
     }
   }
 }
@@ -279,7 +313,7 @@ export function eagleKit(dark = false): Kit {
   for (const x of [-0.09, -0.045, 0, 0.045, 0.09])
     body.box(titanium, [x, 0.32, -0.939], [0.018, 0.065, 0.018]);
   body.rod([0x206377, 0.31, 0.6], [-0.293, 0.156, -0.89], [0.293, 0.156, -0.89], 0.049, 0.049, 8);
-  body.place([0, 0.103, -0.122], [1.21, 1.065, 1]);
+  body.place([0, 0.101, -0.11], [1.18, 0.965, 0.99]);
   helmet(body, palette);
   body.place([0, 0, 0]);
   // Swept roots tie the rear feathers into the deck, leaving daylight
@@ -296,46 +330,22 @@ export function eagleKit(dark = false): Kit {
     [-0.319, 0.381, 0.092, 0.398, 0.54],
     [0.12, 0.327, 0.064, 0.39, 0.448],
   ]);
-  body.paired(palette.sky, [
-    [-0.838, 0.473, 0.007, 0.55, 0.563],
-    [-0.541, 0.47, 0.018, 0.478, 0.51],
-    [-0.18, 0.452, 0.007, 0.447, 0.466],
-  ]);
   body.paired(palette.white, [
     [-0.242, 0.403, 0.017, 0.45, 0.587],
     [0.012, 0.39, 0.052, 0.426, 0.581],
     [0.312, 0.322, 0.046, 0.39, 0.494],
     [0.52, 0.239, 0.009, 0.408, 0.427],
   ]);
-  // High-contrast flight marks on the outboard faces of the twin fins.
-  body.paired(palette.yellow, [
-    [-1.128, 0.469, 0.004, 0.618, 0.642],
-    [-0.917, 0.487, 0.013, 0.535, 0.6],
-    [-0.786, 0.493, 0.012, 0.526, 0.581],
-    [-0.666, 0.499, 0.003, 0.505, 0.521],
-  ]);
-  body.paired(palette.yellow, [
-    [-0.765, 0.502, 0.005, 0.513, 0.528],
-    [-0.611, 0.496, 0.009, 0.466, 0.526],
-    [-0.312, 0.477, 0.006, 0.453, 0.502],
-    [-0.129, 0.443, 0.003, 0.442, 0.45],
-  ]);
-  plumage(body, palette);
+  plumage(body, palette, dark);
   if (dark) {
-    body.paired(blue, [
+    body.paired(navy, [
       [-1.147, 0.5, 0.008, 0.454, 0.5],
-      [-0.74, 0.421, 0.112, 0.392, 0.552],
-      [-0.19, 0.384, 0.119, 0.383, 0.466],
-      [0.059, 0.331, 0.053, 0.39, 0.441],
-    ]);
-    body.paired(gold, [
-      [-1.065, 0.484, 0.005, 0.489, 0.521],
-      [-0.748, 0.439, 0.044, 0.524, 0.561],
-      [-0.311, 0.405, 0.019, 0.464, 0.497],
+      [-0.74, 0.421, 0.112, 0.392, 0.474],
+      [-0.19, 0.384, 0.085, 0.383, 0.422],
     ]);
   }
-  sword(front);
+  sword(front, dark);
   wheel.place([0, 0, 0], [1.115, 1, 1]);
-  drums(wheel);
+  drums(wheel, dark);
   return { body, front, cell, wheel, axles, frontPivot: [0, 0.194, 0.48] };
 }

@@ -60,7 +60,10 @@ export function fixture(name: string, s: Session, a: Actions, sync: (w: World) =
   const arena = name === 'lock' ? 1 : name === 'zenith' || spectator ? 4 : 0;
   const flagship = !['journey', 'victory', 'defeat', 'signature'].includes(name);
   s.configure({ ...defaults, arena: flagship && arena === 0 ? 1 : arena, gear: flagship ? 1 : 0 });
-  if (name === 'journey') return false;
+  if (name === 'journey') {
+    s.configure({ tier: 1 });
+    return false;
+  }
   a.start(spectator ? 'spectator' : 'singles', !spectator, name !== 'intro');
   const w = s.world;
   sync(w);

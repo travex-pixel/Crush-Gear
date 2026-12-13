@@ -150,7 +150,7 @@ export function castKit(gear: Gear): Kit {
   else {
     chassis(body, cell, axles, id);
     hub(wheel, gear);
-    if (id === 'gaiki') gaikiBody(body);
+    if (id === 'gaiki') gaikiBody(body, !!gear.rear);
     else if (['bull', 'bullet', 'spartan', 'phalanx'].includes(id)) powerKit(body, front, id);
     else if (['mirage', 'phantom', 'mach'].includes(id)) aeroKit(body, front, id);
     else rivalKit(body, front, id);

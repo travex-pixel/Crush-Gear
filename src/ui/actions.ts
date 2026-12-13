@@ -6,7 +6,10 @@ export interface Actions {
   reducedMotion: boolean;
   reducedFlashes: boolean;
   assist: boolean;
-  toggle(key: 'reducedMotion' | 'reducedFlashes' | 'assist'): void;
+  guidance: boolean;
+  practice(): void;
+  graduate(): void;
+  toggle(key: 'guidance' | 'reducedMotion' | 'reducedFlashes' | 'assist'): void;
   vibrate(): void;
   demo(): void;
   stopDemo(): void;

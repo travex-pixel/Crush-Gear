@@ -5,8 +5,26 @@ import { rimDistance } from '../sim/physics/bowlSdf.ts';
 import { clearSightline } from './sightline.ts';
 import type { ZenithCue } from '../vfx/zenith.ts';
 import { ChampionshipRig } from './championship.ts';
-import { cue, showdownProgress } from '../sim/combat/choreography.ts';
+import { cue, signatureDefinition, showdownProgress } from '../sim/combat/choreography.ts';
 import { fitSubjects } from './framing.ts';
+
+import { contactProfile, contactYaw } from '../sim/physics/contact.ts';
+
+// How far the actual build projects toward the other machine. A long tip
+// arrives earlier than a sideways chassis, so release the close-up sooner.
+function reach(f: GearState, x: number, z: number) {
+  const yaw = contactYaw(f),
+    c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  const dx = c * x - s * z,
+    dz = s * x + c * z;
+  let r = 0;
+  for (const part of contactProfile(f).parts) r = Math.max(r, part.x * dx + part.z * dz + part.r);
+  return r;
+}
+function gap(a: GearState, b: GearState, x: number, z: number, d: number) {
+  return d - reach(a, x / d, z / d) - reach(b, -x / d, -z / d);
+}
 
 export type DirectionMode = 'FULL' | 'LITE' | 'TACTICAL';
 export type Shot =
@@ -87,8 +105,7 @@ export class CameraDirector {
   }
 
   private take(shot: Shot, hold: number, actor = -1, target = -1, force = false) {
-    if (this.mode === 'TACTICAL' && shot !== 'TACTICAL_FOLLOW' && shot !== 'BROADCAST_ESTABLISH')
-      return;
+    if (this.mode === 'TACTICAL' && shot !== 'TACTICAL_FOLLOW' && shot !== 'BROADCAST_ESTABLISH') return;
     if (
       this.mode === 'LITE' &&
       ['ANT_EYE_CHASE', 'MODE_MACRO', 'CLASH_ORBIT', 'ZENITH_FLOODLIGHT_KO'].includes(shot)
@@ -156,7 +173,14 @@ export class CameraDirector {
             z = other.z - subject.z,
             d = Math.hypot(x, z) || 1;
           const closing = ((subject.vx - other.vx) * x + (subject.vz - other.vz) * z) / d;
-          if ((closing > 2 && (d - 1.5) / closing < 0.72) || (this.camera.aspect < 0.93 && d > 4.5))
+          if (
+            subject.telegraph ||
+            other.telegraph ||
+            subject.opening ||
+            other.opening ||
+            (closing > 2 && gap(subject, other, x, z, d) / closing < 0.72) ||
+            (this.camera.aspect < 0.93 && d > 4.5)
+          )
             break;
         }
         this.take('MODE_MACRO', this.camera.aspect < 0.93 ? 0.42 : 0.56, e.actor, e.target);
@@ -223,8 +247,7 @@ export class CameraDirector {
       }
       case 'win':
         this.winner = e.actor;
-        if (this.shot !== 'ZENITH_FLOODLIGHT_KO')
-          this.take('VICTORY_HERO_SKID', 1.6, e.actor, -1, true);
+        if (this.shot !== 'ZENITH_FLOODLIGHT_KO') this.take('VICTORY_HERO_SKID', 1.6, e.actor, -1, true);
         break;
     }
     this.pendingCut = this.pendingCut || this.cut;
@@ -306,7 +329,7 @@ export class CameraDirector {
           z = rival.z - owner.z,
           d = Math.hypot(x, z) || 1;
         const closing = ((owner.vx - rival.vx) * x + (owner.vz - rival.vz) * z) / d;
-        const eta = (d - 1.5) / Math.max(0.01, closing);
+        const eta = gap(owner, rival, x, z, d) / Math.max(0.01, closing);
         const lateral = ((owner.vx - rival.vx) * z - (owner.vz - rival.vz) * x) / d;
         const aligned = (x * Math.sin(owner.yaw) + z * Math.cos(owner.yaw)) / d;
         if (
@@ -509,6 +532,21 @@ export class CameraDirector {
           lens = this.rig.lens;
           radius = 1.28;
           spring = 13;
+          break;
+        }
+        const pattern = signatureDefinition(a)?.pattern;
+        if (
+          (pattern === 'saw' ||
+            pattern === 'inferno' ||
+            pattern === 'tornado' ||
+            pattern === 'gale' ||
+            pattern === 'quake') &&
+          this.stage === 'APEX'
+        ) {
+          // Let the circular track read as a circle before the approach.
+          this.position.set(x + 0.1, y + 5.8 + d * 0.42, z + 2.2);
+          lens = 50;
+          fit = true;
           break;
         }
         if (this.stage === 'WINDUP' || this.stage === 'CALLOUT') {

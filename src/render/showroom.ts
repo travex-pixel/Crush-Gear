@@ -2,7 +2,7 @@ import * as T from 'three';
 import { studioLighting } from './arena.ts';
 import { GearModel } from './gears.ts';
 import { createWorld } from '../sim/game/world.ts';
-import { customGear } from '../sim/game/workshop.ts';
+import { assemble } from '../sim/game/workshop.ts';
 import { gears } from '../sim/data/gears.ts';
 import type { Settings } from '../sim/types.ts';
 
@@ -312,8 +312,7 @@ export class Showroom {
       const id = i ? other : index;
       const player =
         i === 0 && index === cfg.gear && view !== 'opponent' && view !== 'ladder' && view !== 'defeat';
-      const variant = player && cfg.swap;
-      const gear = customGear(gears[id], variant);
+      const gear = player ? assemble(gears[id], cfg) : gears[id];
       if (this.ids[i] !== id || this.pose.fighters[i].gear !== gear) {
         this.models[i]?.dispose();
         this.ids[i] = id;
@@ -331,6 +330,7 @@ export class Showroom {
         this.azimuth += dt * 0.17;
       const model = this.models[i];
       model.explode = this.split;
+      model.decal = player ? (cfg.decal === 'racing' ? 1 : cfg.decal === 'bolt' ? 2 : 0) : 0;
       model.paint = player ? (cfg.paint ?? 0) : 0;
       model.root.visible = true;
       model.update(f, dt);

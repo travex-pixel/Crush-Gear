@@ -15,6 +15,7 @@ export const rubber: Coat = [0x272b30, 0.82, 0.04];
 const up = new THREE.Vector3(0, 1, 0);
 
 export interface MotorUniforms {
+  decal: { value: number };
   paint: { value: number };
   motorAngle: { value: number };
   damage: { value: number };
@@ -27,6 +28,7 @@ export function kitMaterial(uniforms: MotorUniforms) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
+      kitDecal: uniforms.decal,
       kitPaint: uniforms.paint,
       kitMotor: uniforms.motorAngle,
       kitDamage: uniforms.damage,
@@ -38,7 +40,7 @@ export function kitMaterial(uniforms: MotorUniforms) {
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute vec3 finish; varying vec3 vFinish; attribute vec3 axle; attribute vec3 pivot; uniform float kitMotor,kitStuds,kitStance; vec3 crank(vec3 v){float l=length(axle); if(l<0.001)return v; vec3 axis=axle/l; float a=l>2.9?kitStance*.21+sin(kitMotor*.22)*.06:kitMotor*l; return v*cos(a)+cross(axis,v)*sin(a)+axis*dot(axis,v)*(1.0-cos(a));}',
+        '#include <common>\nattribute vec3 finish; varying vec3 vFinish, vKitPos; attribute vec3 axle; attribute vec3 pivot; uniform float kitMotor,kitStuds,kitStance; vec3 crank(vec3 v){float l=length(axle); if(l<0.001)return v; vec3 axis=axle/l; float a=l>2.9?kitStance*.21+sin(kitMotor*.22)*.06:kitMotor*l; return v*cos(a)+cross(axis,v)*sin(a)+axis*dot(axis,v)*(1.0-cos(a));}',
       )
       .replace(
         '#include <begin_vertex>',
@@ -48,11 +50,14 @@ export function kitMaterial(uniforms: MotorUniforms) {
         '#include <beginnormal_vertex>',
         '#include <beginnormal_vertex>\nobjectNormal=crank(objectNormal);',
       )
-      .replace('#include <color_vertex>', '#include <color_vertex>\nvFinish = finish;');
+      .replace(
+        '#include <color_vertex>',
+        '#include <color_vertex>\nvFinish = finish; vKitPos=position;',
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vFinish; uniform float kitPaint, kitDamage, kitPulse, kitFade;',
+        '#include <common>\nvarying vec3 vFinish, vKitPos; uniform float kitDecal, kitPaint, kitDamage, kitPulse, kitFade;',
       )
       .replace(
         '#include <color_fragment>',
@@ -60,6 +65,14 @@ export function kitMaterial(uniforms: MotorUniforms) {
           'if(kitPaint>0.5 && vFinish.y>0.247 && vFinish.y<0.36){' +
           'vec3 lacquer=kitPaint<1.5?vec3(.88,.035,.114):kitPaint<2.5?vec3(.018,.69,.56):vec3(.47,.12,.94);' +
           'float shade=dot(diffuseColor.rgb,vec3(.45,.8,.55)); diffuseColor.rgb= lacquer*(.34+shade)+vec3(max(0.,shade-.65)*.2);}' +
+          `if(kitDecal>.5 && vFinish.y>.245 && vFinish.y<.36 && vKitPos.y>.42){
+            float along=abs(vKitPos.x)-.24*vKitPos.z;
+            float kink=clamp((vKitPos.z+.08)*11.,0.,1.)*.19;
+            float d=kitDecal<1.5?min(abs(along-.21)-.036,abs(along-.31)-.014):abs(along+kink-.43)-.046;
+            float aa=max(fwidth(d),.001);
+            vec3 ink=kitDecal<1.5?vec3(.95,.98,1.):vec3(1.,.58,.015);
+            diffuseColor.rgb=mix(diffuseColor.rgb,ink,1.-smoothstep(-aa,aa,d));
+          }` +
           'diffuseColor.rgb *= 1.0-.33*kitDamage; if(kitPulse>0.0 && vFinish.y>0.24 && vFinish.y<0.4){diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.013,.108,.69),kitPulse*.84);}',
       )
       .replace(

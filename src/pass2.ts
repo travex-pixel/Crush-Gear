@@ -1,3 +1,5 @@
+import { installDriveBench } from './ui/driveBench.ts';
+import { drawContacts } from './render/contactOverlay.ts';
 import { Spirits } from './vfx/spirits.ts';
 import { decisionRate } from './sim/game/workshop.ts';
 import { fixture } from './qa.ts';
@@ -37,6 +39,7 @@ const audio = new CrushAudio();
 const fx = new Effects(overlay, camera);
 const shadows = new ContactShadows(scene);
 const qa = new URLSearchParams(location.search).has('qa');
+const inspectContacts = qa && new URLSearchParams(location.search).has('contacts');
 const session = new Session(qa ? 1776 : crypto.getRandomValues(new Uint32Array(1))[0]);
 const storage = 'gearFight.pass2.v1';
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -66,6 +69,8 @@ function persist() {
         reducedMotion: actions.reducedMotion,
         reducedFlashes: actions.reducedFlashes,
         assist: actions.assist,
+        guidance: actions.guidance,
+        rookieWins: session.rookieWins,
       }),
     );
   } catch {}
@@ -79,8 +84,28 @@ const actions: Actions = {
   reducedMotion: false,
   reducedFlashes: false,
   assist: true,
+  guidance: true,
+  practice() {
+    this.stopDemo();
+    this.guidance = true;
+    unpause();
+    audio.spectator(false);
+    audio.select('confirm');
+    launchCursor = session.world.events.count;
+    session.start('singles', true, false, true);
+    ui.startIntro(true);
+    persist();
+  },
+  graduate() {
+    this.configure({ tier: 2 });
+    this.start('singles', true, true);
+  },
   toggle(key) {
     this[key] = !this[key];
+    if (key === 'guidance')
+      session.guided =
+        this.guidance &&
+        (session.practice || (session.settings.tier === 1 && session.quick && !session.showdown));
     motion();
     persist();
   },
@@ -136,6 +161,7 @@ const actions: Actions = {
     // Carry this launch across the cut without replaying stale event tails.
     launchCursor = session.world.events.count;
     session.start(mode, quick, showdown);
+    session.guided = this.guidance && session.quick && !session.showdown && session.settings.tier === 1;
     ui.startIntro(skip);
     persist();
   },
@@ -169,8 +195,7 @@ const actions: Actions = {
     persist();
   },
   camera() {
-    director.mode =
-      director.mode === 'FULL' ? 'LITE' : director.mode === 'LITE' ? 'TACTICAL' : 'FULL';
+    director.mode = director.mode === 'FULL' ? 'LITE' : director.mode === 'LITE' ? 'TACTICAL' : 'FULL';
     persist();
   },
   get director() {
@@ -213,6 +238,9 @@ try {
   actions.reducedMotion = saved.reducedMotion === true;
   actions.reducedFlashes = saved.reducedFlashes === true;
   actions.assist = saved.assist !== false;
+  actions.guidance = saved.guidance !== false;
+  if (Number.isSafeInteger(saved.rookieWins) && saved.rookieWins >= 0)
+    session.rookieWins = saved.rookieWins;
   audio.haptics(actions.haptic);
   if (saved.settings) returning = restoreBuild(saved.settings);
   if (saved.muted === true) {
@@ -221,8 +249,10 @@ try {
   }
   if (['FULL', 'LITE', 'TACTICAL'].includes(saved.director)) director.mode = saved.director;
 } catch {}
+if (!returning) session.configure({ tier: 1 });
 motion();
 const ui = new ArcadeUI(session, actions, returning);
+installDriveBench(session, actions);
 const models: GearModel[] = [];
 let previous: World | undefined, stadium: Stadium;
 let launchCursor: number | undefined;
@@ -278,8 +308,7 @@ function sync(w: World) {
 // typography and HUD at CSS resolution regardless of the 3D budget.
 const gl = renderer.getContext();
 const driver = gl.getExtension('WEBGL_debug_renderer_info');
-const software =
-  driver && /SwiftShader|llvmpipe/i.test(gl.getParameter(driver.UNMASKED_RENDERER_WEBGL));
+const software = driver && /SwiftShader|llvmpipe/i.test(gl.getParameter(driver.UNMASKED_RENDERER_WEBGL));
 const initialQuality = software ? 0.68 : 1;
 let quality = initialQuality;
 let slowFrames = 0,
@@ -364,7 +393,8 @@ function frame(now: number) {
       actions.stopDemo();
   } else if (ui.intro > 0) ui.intro = Math.max(0, ui.intro - Math.min(0.1, wall));
   else if (!frozen) {
-    const rate = actions.assist && session.screen === 'fight' ? decisionRate(session.world) : 1;
+    const rate =
+      actions.assist && session.screen === 'fight' ? decisionRate(session.world, session.guided) : 1;
     session.advance(wall * rate);
   }
   // Run the recorded finish once on a live, decisive KO. Entering the
@@ -406,14 +436,7 @@ function frame(now: number) {
       launchCursor = undefined;
     }
     showroom.exploded = ui.exploded;
-    showroom.update(
-      view,
-      ui.hero,
-      session.settings.rival,
-      session.settings,
-      dt,
-      director.reducedMotion,
-    );
+    showroom.update(view, ui.hero, session.settings.rival, session.settings, dt, director.reducedMotion);
     renderer.render(showroom.scene, showroom.camera);
     return;
   }
@@ -426,13 +449,19 @@ function frame(now: number) {
     title = session.screen === 'title';
   stadium.update(w, dt);
   for (const f of w.fighters) {
-    models[f.id].paint =
+    const customized =
       f.id === 0 &&
       !title &&
       !(session.settings.mode === 'team' && w.round > 1) &&
-      (!demo || ui.hero === session.settings.gear)
-        ? (session.settings.paint ?? 0)
-        : 0;
+      (!demo || ui.hero === session.settings.gear);
+    models[f.id].decal = customized
+      ? session.settings.decal === 'racing'
+        ? 1
+        : session.settings.decal === 'bolt'
+          ? 2
+          : 0
+      : 0;
+    models[f.id].paint = customized ? (session.settings.paint ?? 0) : 0;
     models[f.id].update(f, dt * w.scale);
   }
   spirits.update(w, fx.reducedFlashes);
@@ -501,6 +530,7 @@ function frame(now: number) {
   overlay.hidden = garage || title;
   if (!overlay.hidden) {
     fx.update(w, dt);
+    if (inspectContacts) drawContacts(w, overlay, camera);
     audio.update(w, dt);
     if (ui.clip.recording) ui.clip.frame(canvas, overlay);
   }
@@ -529,7 +559,7 @@ if (qa) {
       inspectFixture,
       resumeFixture,
       get modelIds() {
-        return models.map(m=>m.root.userData.localModel ?? null);
+        return models.map((m) => m.root.userData.localModel ?? null);
       },
       get stadium() {
         return stadium;
