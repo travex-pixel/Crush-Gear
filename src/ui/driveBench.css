@@ -92,9 +92,10 @@
 }
 @media (max-height: 500px) {
   .drive-bench {
-    left: auto;
-    width: min(65%, 490px);
-    padding: 6px 14px max(6px, env(safe-area-inset-bottom));
+    right: auto;
+    width: min(52%, 468px);
+    min-width: min(100%, 360px);
+    padding: 6px 14px max(6px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   }
   .drive-bench section,
   .drive-bench fieldset,

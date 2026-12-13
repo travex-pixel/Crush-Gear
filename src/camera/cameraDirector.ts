@@ -418,7 +418,14 @@ export class CameraDirector {
         spring = 4;
         break;
       case 'TACTICAL_FOLLOW': {
-        if (dramatic && this.launchLead && this.clock < 0.55 && d > 4 && this.active.length === 2) {
+        if (
+          dramatic &&
+          this.launchLead &&
+          w.time < 0.65 &&
+          this.clock < 0.55 &&
+          d > 4 &&
+          this.active.length === 2
+        ) {
           // Keep both launch lanes in the lens throughout the opening rush.
           this.position.set(
             a.x - (dx / d) * 4.5 + sideX * 2.3,
@@ -460,16 +467,16 @@ export class CameraDirector {
         if (dramatic && this.stage !== 'ready') {
           const subject = this.stage === 'setup' ? b : a;
           const forward = subject.yaw + (this.stage === 'setup' ? 0.68 : -1.25);
-          const distance = Math.max(3.3, 3 / this.camera.aspect) - 0.15 * this.age;
+          const distance = Math.max(3.45, 3.2 / this.camera.aspect) - 0.15 * this.age;
           this.position.set(
             subject.x + Math.sin(forward) * distance,
             subject.y + 0.68,
             subject.z + Math.cos(forward) * distance,
           );
           this.target.set(
-            subject.x + Math.sin(subject.yaw) * 0.32,
+            subject.x + Math.sin(subject.yaw) * 0.14,
             subject.y + 0.64,
-            subject.z + Math.cos(subject.yaw) * 0.32,
+            subject.z + Math.cos(subject.yaw) * 0.14,
           );
           lens = 54;
           break;
@@ -632,7 +639,15 @@ export class CameraDirector {
     // Pull straight back just enough to keep the competitors in frame.
     if (fit) fitSubjects(this.base, this.look, this.lens, this.camera.aspect, framed, 1.12);
     this.camera.position.copy(this.base);
-    if (!wide) clearSightline(this.camera.position, this.look, w);
+    // After a cut, smoothing and the portrait fit can pull even a wide
+    // lens outside the bank. Recheck the actual eye, including both axles.
+    clearSightline(this.camera.position, this.look, w);
+    if (fit) {
+      for (const subject of framed) {
+        this.target.set(subject.x, subject.y + 0.18, subject.z);
+        clearSightline(this.camera.position, this.target, w);
+      }
+    }
     if (!this.reducedMotion && this.mode !== 'TACTICAL')
       this.camera.position.addScaledVector(this.impulse, Math.sin(this.clock * 58));
     this.impulse.multiplyScalar(Math.exp(-10 * dt));

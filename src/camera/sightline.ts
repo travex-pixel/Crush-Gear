@@ -20,9 +20,10 @@ export function clearSightline(eye: Vector3, aim: Vector3, w: World) {
   const dx = eye.x - aim.x,
     dz = eye.z - aim.z;
   let required = bankHeight(eye.x, eye.z) + 0.22;
-  if (rimDistance(eye.x, eye.z) < 0.08) required = 2.4;
+  const outside = rimDistance(eye.x, eye.z) < 0.08;
+  if (outside) required = 2.4;
   const illusion = w.arena?.id === 'illusion';
-  if (illusion || w.arena?.block) {
+  if (outside || illusion || w.arena?.block) {
     const angle = illusion ? rollerAngle(w.time) : 0,
       sin = Math.sin(angle),
       cos = Math.cos(angle);
@@ -31,6 +32,12 @@ export function clearSightline(eye: Vector3, aim: Vector3, w: World) {
       const t = i / steps,
         x = aim.x + dx * t,
         z = aim.z + dz * t;
+      // The outside wall can be well in front of a low, distant eye.
+      // Check the full ray instead of just clearing the lens itself.
+      if (outside && aim.y < 1.25) {
+        const floor = bankHeight(x, z);
+        if (floor > 0) required = Math.max(required, aim.y + (floor + 0.18 - aim.y) / Math.max(0.12, t));
+      }
       let obstacle = 0;
       if (illusion) {
         if (
@@ -43,7 +50,7 @@ export function clearSightline(eye: Vector3, aim: Vector3, w: World) {
           if ((x - b.x) ** 2 + (z - b.z) ** 2 <= BUMPER_RADIUS ** 2)
             obstacle = Math.max(obstacle, bumperHeight(w.time, j));
         }
-      } else {
+      } else if (w.arena?.block) {
         obstacle = BLOCK_HEIGHT * (1 - Math.max(Math.abs(x), Math.abs(z)) / BLOCK_HALF_WIDTH);
       }
       if (obstacle > 0)

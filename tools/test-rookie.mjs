@@ -32,6 +32,10 @@ try {
   await page.evaluate(() => turbo.renderer.setAnimationLoop(null));
   const tap = (key) => page.tap('[data-do="' + key + '"]');
   async function draw(name) {
+    await page.waitForFunction(
+      () =>
+        turbo.renderer.domElement.width > turbo.renderer.domElement.height === innerWidth > innerHeight,
+    );
     const status = await page.evaluate(() => {
       const t = turbo;
       t.frame(performance.now());

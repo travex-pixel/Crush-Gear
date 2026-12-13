@@ -22,7 +22,7 @@ const options = {
   ],
 } as const;
 const stats = ['speed', 'power', 'turn', 'mass'] as const;
-export function installDriveBench(s: Session, a: Actions) {
+export function installDriveBench(s: Session, a: Actions, refresh: () => void) {
   const sheet = document.createElement('dialog');
   sheet.className = 'drive-bench';
   sheet.setAttribute('aria-labelledby', 'driveTitle');
@@ -43,7 +43,7 @@ export function installDriveBench(s: Session, a: Actions) {
       kit = assemble(base, cfg);
     sheet.querySelector('section')!.innerHTML = stats
       .map((k) => {
-        const delta = Math.round((kit[k] / base[k] - 1) * 100);
+        const delta = Math.round((kit[k] / base[k] - 1) * 1000) / 10;
         return `<span>${k}<b class="${delta > 0 ? 'up' : delta < 0 ? 'down' : ''}">${delta > 0 ? '+' : ''}${delta}%</b></span>`;
       })
       .join('');
@@ -72,6 +72,7 @@ export function installDriveBench(s: Session, a: Actions) {
     }
     if (b.dataset.op === 'reset') a.configure({ motor: 'stock', frame: 'stock', decal: 'stock' });
     else if (b.dataset.option) a.configure({ [b.dataset.option]: b.value });
+    refresh();
     a.cue('move');
     update();
   });

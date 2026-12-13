@@ -127,3 +127,21 @@ assert.equal(director.shot, 'RIM_CLAW_SAVE_CAM');
 console.log(
   'Camera direction: event priority, uninterrupted finish sequence, portrait pair coverage, finite camera and motion-mode locks passed.',
 );
+
+// Replaying a batch of release events after several seconds must not put
+// a low launch lens behind the near rail at the first tactical decision.
+for (const aspect of [390 / 844, 844 / 390]) {
+  camera.aspect = aspect;
+  camera.updateProjectionMatrix();
+  director.mode = 'FULL';
+  director.reducedMotion = false;
+  director.reset();
+  Object.assign(fighters[0], { x: 3, z: 7.1, y: 0.1, yaw: -2.2 });
+  Object.assign(fighters[1], { x: -2, z: 5.5, y: 0, yaw: 1.1 });
+  world.time = 5.96;
+  event('go');
+  frames(1);
+  assert.ok(camera.position.y > 3, 'Do not run a stale launch chase near the rim');
+  for (const f of fighters) visible(camera, f);
+}
+console.log('Delayed launch delivery at the near bank passed in both orientations.');

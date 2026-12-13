@@ -254,6 +254,9 @@ export class ArcadeUI {
     if (mode) this.a.configure({ mode, ...(pick ? { arena: 0 } : {}) });
     this.a.garage(true);
   }
+  refreshParts() {
+    if (this.s.screen === 'garage' && this.tab === 'parts') this.setup();
+  }
   private act(action: string) {
     const [verb, value] = action.split(':');
     const { a, s } = this,

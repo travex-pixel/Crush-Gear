@@ -252,7 +252,7 @@ try {
 if (!returning) session.configure({ tier: 1 });
 motion();
 const ui = new ArcadeUI(session, actions, returning);
-installDriveBench(session, actions);
+installDriveBench(session, actions, () => ui.refreshParts());
 const models: GearModel[] = [];
 let previous: World | undefined, stadium: Stadium;
 let launchCursor: number | undefined;
