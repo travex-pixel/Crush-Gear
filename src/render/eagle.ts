@@ -22,13 +22,23 @@ function drums(c: Casting, dark: boolean) {
     c.rod(m, [a, 0, 0], [b, 0, 0], r, end, sides);
   band(graphite, -0.153, -0.1, 0.137);
   band(silver, -0.114, -0.097, 0.172, radius);
-  band(barrel, -0.097, 0.092, radius);
+  // Split drum with a fine annular shadow and a rolled outer lip.
+  band(barrel, -0.097, 0.052, radius);
+  band(titanium, 0.052, 0.062, radius - 0.004);
+  band(barrel, 0.062, 0.092, radius);
   band(dark ? gold : edge, 0.092, 0.114, radius, 0.175);
   band(barrel, 0.114, 0.125, 0.175, 0.161, 10);
   c.ring(dark ? gold : titanium, [0.126, 0, 0], 0.136, 0.007, 'x', 20);
   band(titanium, 0.125, 0.133, 0.055, 0.047, 8);
   band(recess, 0.133, 0.135, 0.033, 0.029, 8);
-  c.rod(edge, [0.113, 0.105, 0], [0.264, 0.105, 0], 0.058, 0.049, 6);
+  for (let i = 1; i < 6; i++) {
+    const a = (i * Math.PI) / 3;
+    const p = (x: number): Vec => [x, Math.cos(a) * 0.099, Math.sin(a) * 0.099];
+    c.rod(titanium, p(0.124), p(0.13), 0.02, 0.014, 6);
+    c.rod(graphite, p(0.13), p(0.131), 0.01, 0.008, 6);
+  }
+  c.rod(titanium, [0.113, 0.105, 0], [0.149, 0.105, 0], 0.066, 0.059, 8);
+  c.rod(edge, [0.149, 0.105, 0], [0.264, 0.105, 0], 0.058, 0.049, 6);
   c.rod(silver, [0.264, 0.105, 0], [0.311, 0.105, 0], 0.049, 0.006, 6);
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI) / 6;
@@ -82,7 +92,14 @@ function sword(c: Casting, dark: boolean) {
     face(dark ? graphite : silver, 0.307, 1);
     face(dark ? night.crown : red, 0.316, 0.73);
     c.rod(gold, [0.28 * side, 0, 0], [0.324 * side, 0, 0], 0.04, 0.034, 8);
-    c.jewel([0x04aa86, 0.2, 0.41, 0.22], [0.33 * side, 0, 0], [0.018, 0.025, 0.025]);
+    c.jewel([0x04aa86, 0.2, 0.41, 0.33], [0.33 * side, 0, 0], [0.021, 0.032, 0.032]);
+    // White lightning slit against the crimson shield.
+    c.panel(edge, [
+      hull(0.32, 0.082, -0.04),
+      hull(0.32, 0.087, -0.078),
+      hull(0.32, -0.095, -0.022),
+      hull(0.32, -0.087, 0.023),
+    ]);
   }
   c.place([0, 0, 0]);
   c.shell(titanium, [
@@ -97,10 +114,11 @@ function sword(c: Casting, dark: boolean) {
     [0.847, 0, 0.087, -0.021, 0.028, 0.48],
     [1.05, 0, 0.003, -0.002, 0.005, 0.4],
   ]);
-  c.panel(silver, [
-    [-0.026, 0.042, 0.16],
-    [0.026, 0.042, 0.16],
-    [0, 0.028, 0.9],
+  // A spine catches a moving light, leaving silver bevels visible from above.
+  c.shell(silver, [
+    [0.146, 0, 0.04, 0.035, 0.057, 0.16],
+    [0.633, 0, 0.03, 0.029, 0.047, 0.15],
+    [0.96, 0, 0.001, 0.012, 0.02, 0.12],
   ]);
 }
 
@@ -153,6 +171,14 @@ function helmet(c: Casting, { crown, vent, nose, white, red }: typeof day) {
     [0.839, 0, 0.004, 0.364, 0.389],
   ]);
   c.jewel(red, [0, 0.462, 0.74], [0.017, 0.013, 0.024]);
+  // A second raked facet breaks up the broad single face of the crown.
+  c.shell(crown, [
+    [-0.246, 0, 0.016, 0.81, 0.836, 0.15],
+    [-0.07, 0, 0.078, 0.77, 0.81, 0.12],
+    [0.254, 0, 0.097, 0.695, 0.74, 0.14],
+    [0.493, 0, 0.045, 0.594, 0.622, 0.12],
+    [0.637, 0, 0.004, 0.506, 0.516, 0.1],
+  ]);
   for (const s of [-1, 1]) {
     const patch = (m: Coat, ...points: Vec[]) =>
       c.panel(
@@ -220,6 +246,7 @@ function plumage(c: Casting, { blue, sky, navy, red, yellow }: typeof day, dark:
     // Two independently folded feathers. The stagger leaves both gold
     // flight marks readable from the front and keeps their tips separate.
     for (let i = 0; i < 2; i++) {
+      c.joint([s * (0.43 + i * 0.06), 0.426 + i * 0.057, -0.15 - i * 0.409], [4, 0, 0]);
       const point = (z: number, y: number, layer = 0): Vec => [
         s * (0.426 + 0.035 * i - z * 0.071 - (y - 0.4) * 0.172 + layer),
         y + i * 0.057,
@@ -245,6 +272,9 @@ function plumage(c: Casting, { blue, sky, navy, red, yellow }: typeof day, dark:
         const k = (j + 1) % profile.length;
         c.panel(j < 3 ? blue : navy, [outside[j], outside[k], inside[k], inside[j]]);
       }
+      // Fold a slender highlight along the leading edge instead of leaving
+      // a perfectly flat cut across the top of both fins.
+      c.panel(sky, [outside[1], outside[2], point(-0.594, 0.801, 0.004), point(-0.235, 0.663, 0.004)]);
       c.rod(sky, outside[2], outside[3], 0.009, 0.003, 5);
       c.rod(navy, outside[5], outside[6], 0.012, 0.009, 5);
       c.panel(yellow, [
@@ -274,6 +304,7 @@ function plumage(c: Casting, { blue, sky, navy, red, yellow }: typeof day, dark:
           point(-0.524, 0.716, 0.008),
           point(-0.455, 0.588, 0.008),
         ]);
+      c.joint();
     }
   }
 }
@@ -306,9 +337,15 @@ export function eagleKit(dark = false): Kit {
   cell.box(recess, [0, -0.31, 0.324], [0.366, 0.092, 0.666]);
   for (const s of [-1, 1]) {
     cell.box(graphite, [0.174 * s, -0.25, 0.324], [0.025, 0.046, 0.653]);
+    cell.box(titanium, [0.166 * s, -0.224, 0.324], [0.013, 0.012, 0.581]);
+    for (const z of [0.051, 0.587])
+      cell.rod(gold, [0.14 * s, -0.27, z], [0.14 * s, -0.239, z], 0.022, 0.02, 6);
     for (const z of [0.023, 0.315])
       cell.rod(titanium, [0.157 * s, -0.262, z], [-0.157 * s, -0.262, z + 0.285], 0.014, 0.014, 5);
   }
+  cell.box(navy, [0, -0.249, 0.316], [0.137, 0.035, 0.135], [0, Math.PI / 4, 0]);
+  cell.rod(titanium, [0, -0.243, 0.316], [0, -0.224, 0.316], 0.047, 0.042, 8);
+  cell.rod(recess, [0, -0.224, 0.316], [0, -0.22, 0.316], 0.026, 0.025, 6);
   body.box(navy, [0, 0.32, -0.92], [0.272, 0.099, 0.021]);
   for (const x of [-0.09, -0.045, 0, 0.045, 0.09])
     body.box(titanium, [x, 0.32, -0.939], [0.018, 0.065, 0.018]);

@@ -1,4 +1,5 @@
 import type { Session } from '../sim/game/session.ts';
+import { outcome } from './outcome.ts';
 import { Clip } from './clip.ts';
 
 // Recording and file delivery are separate user actions. Keep only the
@@ -27,7 +28,8 @@ export class ReplayClip {
   }
   start(session: Session) {
     if (this.saving || this.recording || session.screen !== 'results' || session.paused) return;
-    const label = session.world.fighters.map((f) => f.gear.name).join(' vs ');
+    const { name, identity } = outcome(session);
+    const label = name ? `Match winner · ${identity} · ${name}` : 'Match drawn';
     this.recording = this.recorder.start(label);
     this.failed = !this.recording;
     if (this.recording) session.watch(true);

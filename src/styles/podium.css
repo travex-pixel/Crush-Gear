@@ -1,0 +1,345 @@
+/* One transparent sheet of studio renders. Each cell has the same lens. */
+.casting {
+  display: block;
+  aspect-ratio: 256 / 168;
+  background: var(--casting-atlas) no-repeat;
+  background-size: 500% 300%;
+  filter: drop-shadow(0 4px 3px #000a);
+  pointer-events: none;
+}
+.lineup button:has(.casting) {
+  background: radial-gradient(ellipse at top, #305784, #081a33 85%);
+}
+.lineup .casting {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  translate: -50% -50%;
+  width: 100%;
+  max-width: 11.5vh;
+  transform: skew(6deg);
+}
+.lineup button[aria-pressed='true']:has(.casting) {
+  background: linear-gradient(150deg, #976224, #342439);
+}
+.lineup button:has(.casting) small {
+  font-size: 9px;
+  padding: 1px 3px;
+}
+#utility.catalog {
+  width: min(96vw, 910px);
+  padding: 12px;
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 18px);
+  overflow: hidden;
+}
+#utility.catalog #utilityBody {
+  gap: 9px;
+}
+#utility.catalog h2 {
+  margin: 4px 0 7px 5px;
+  font-size: clamp(24px, 6.9vw, 32px);
+}
+#utility.catalog .close {
+  top: 6px;
+}
+.catalog .roster-grid {
+  --rows: 3;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 103px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#utility .roster-grid button {
+  position: relative;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 0;
+  text-align: center;
+  align-items: center;
+  justify-content: stretch;
+  height: clamp(82px, calc((100dvh - var(--top) - var(--bottom) - 132px) / var(--rows)), 156px);
+  border-radius: 0;
+  background: radial-gradient(
+    ellipse at 50% -15%,
+    color-mix(in srgb, var(--paint) 45%, #26507d),
+    #061427 92%
+  );
+  border: 1px solid #48709c;
+  clip-path: var(--slab);
+  touch-action: pan-y;
+}
+#utility .roster-grid small {
+  font-size: 10px;
+  color: #cdeeff;
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  opacity: 0.85;
+}
+#utility .roster-grid .casting {
+  width: min(100%, 23dvh);
+  margin: 3px auto 0;
+}
+#utility .roster-grid b {
+  display: grid;
+  place-content: center;
+  text-wrap: balance;
+  height: 2.25em;
+  font: italic 900 clamp(14px, 2.3vw, 18px) / 0.99 var(--display);
+  background: #071122ad;
+  padding-inline: 2px;
+}
+#utility .roster-grid [aria-pressed='true'] {
+  background: radial-gradient(ellipse at 50% 0%, #ffcf65, #6a3320);
+  border-color: var(--gold);
+}
+#utility .roster-grid [aria-pressed='true'] b {
+  background: var(--gold);
+  color: #081832;
+}
+#utility .roster-grid button:focus-visible {
+  outline-offset: -4px;
+}
+@media (hover: hover) {
+  .roster-grid button:hover .casting {
+    scale: 1.08;
+  }
+}
+@media (max-aspect-ratio: 10/11), (max-width: 570px) {
+  .catalog .roster-grid {
+    --rows: 5;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #utility .roster-grid .casting {
+    width: min(99%, 15dvh);
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #utility .roster-grid .casting {
+    width: min(85%, 20dvh);
+  }
+  #utility .roster-grid b {
+    font-size: 14px;
+  }
+}
+
+/* The adjudicated result remains visible during the knockout and rewind. */
+#verdict,
+.result-copy {
+  --medal: var(--gold);
+}
+:is(#verdict, .result-copy)[data-side='loss'] {
+  --medal: #ff887b;
+}
+:is(#verdict, .result-copy)[data-side='draw'] {
+  --medal: var(--ice);
+}
+#verdict {
+  position: fixed;
+  z-index: 6;
+  text-transform: uppercase;
+  pointer-events: none;
+  color: white;
+  display: flex;
+  align-items: center;
+  background: linear-gradient(110deg, #010a1bf5, #092449f5 70%, #0d294bea);
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 14px);
+  border-block: 2px solid var(--medal);
+}
+#verdict small,
+#verdict b {
+  display: block;
+  font: italic 900 clamp(25px, 4.5vw, 48px) / 1 var(--display);
+  text-shadow: 1px 3px 0 #020817;
+}
+#verdict small {
+  color: var(--medal);
+  font-size: clamp(22px, 3.4vw, 38px);
+  margin-bottom: 3px;
+}
+#verdict svg {
+  width: 1.17em;
+  margin-right: 0.25em;
+}
+#verdict span {
+  font: 700 15px/1.3 var(--display);
+  color: #c7e6ff;
+}
+body[data-page='finish'] #verdict {
+  left: 50%;
+  translate: -50% 0;
+  bottom: calc(var(--bottom) + 5.5%);
+  width: min(93vw, 645px);
+  padding: 12px 8px;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+#verdict .casting {
+  width: 28%;
+}
+body[data-page='finish'] #board {
+  visibility: hidden;
+}
+body[data-page='replay'] #verdict {
+  top: calc(var(--top) + 10px);
+  left: calc(var(--left) + 12px);
+  width: min(465px, 100vw - var(--left) - var(--right) - 112px);
+  padding: 7px 11px 10px 15px;
+  border: 0;
+  border-left: 4px solid var(--medal);
+}
+body[data-page='replay'] #skipReplay {
+  top: calc(var(--top) + 11px);
+  right: calc(var(--right) + 10px);
+  min-width: 77px;
+  min-height: 47px;
+  padding-inline: 7px;
+  text-transform: uppercase;
+  background: #061731ee;
+}
+body[data-page='replay'] #verdict b {
+  font-size: clamp(17px, 5vw, 25px);
+}
+body[data-page='replay'] #verdict small {
+  font-size: clamp(14px, 3.65vw, 17px);
+}
+#verdict em {
+  display: inline-block;
+  margin-right: 6px;
+  background: #da353f;
+  color: white;
+  text-shadow: none;
+  padding: 2px 6px;
+}
+#tapeProgress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--medal);
+  transform-origin: left;
+}
+@media (orientation: landscape) and (max-height: 570px) {
+  body[data-page='finish'] #verdict {
+    width: auto;
+    min-width: 50vw;
+    padding: 6px 20px;
+    bottom: calc(var(--bottom) + 9px);
+  }
+  #verdict .casting {
+    width: 88px;
+  }
+  #verdict small {
+    font-size: 18px;
+  }
+  #verdict b {
+    font-size: 25px;
+  }
+  #verdict span {
+    font-size: 13px;
+  }
+  body[data-page='replay'] #verdict {
+    width: auto;
+    padding: 6px 14px;
+  }
+  body[data-page='replay'] #verdict div {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  body[data-page='replay'] #verdict small {
+    margin: 0;
+  }
+  body[data-page='replay'] #verdict b {
+    font-size: 19px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body[data-page='finish']:not(.still) #verdict {
+    animation: flag-in 0.22s cubic-bezier(0.2, 0.95, 0.5, 1.23) both;
+  }
+  @keyframes flag-in {
+    from {
+      transform: translateY(40%) scale(0.84);
+      opacity: 0.6;
+    }
+  }
+}
+
+/* The podium, portrait and name always refer to the same side. */
+#intermission .result-copy h2 {
+  color: var(--medal);
+  line-height: 0.9;
+}
+#intermission .result-copy h3 {
+  line-height: 1;
+}
+.podium-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 7px;
+}
+.podium-name svg {
+  height: clamp(44px, 8vh, 90px);
+  width: auto;
+  flex: none;
+  background: linear-gradient(145deg, #3d70a4, #09152a);
+  border-bottom: 3px solid var(--medal);
+}
+#intermission .reaction {
+  margin: 6px 0;
+  font-size: 17px;
+}
+.pit-heading h2 small {
+  display: block;
+  margin-top: 4px;
+}
+@media (max-aspect-ratio: 10/11) {
+  #intermission.endcard {
+    padding-inline: max(12px, var(--left)) max(12px, var(--right));
+    background: linear-gradient(transparent 29%, #03132deb 50%, #031027 82%);
+  }
+  #intermission.endcard #intermissionBody {
+    gap: clamp(5px, 1vh, 12px);
+    width: min(100%, 560px);
+    padding: 0 5px 8px;
+    max-height: 66dvh;
+  }
+  .endcard .result-copy h2 {
+    font-size: clamp(38px, 7vh, 70px);
+  }
+  .endcard .result-copy h3 {
+    font-size: clamp(21px, 6.1vw, 36px);
+  }
+  .endcard .rating {
+    margin: 3px 0;
+    font-size: 13px;
+    gap: 9px;
+  }
+  .endcard .rating b {
+    font-size: 30px;
+  }
+  .endcard .ignite {
+    min-height: clamp(45px, 7.5vh, 80px);
+  }
+}
+@media (max-height: 740px) {
+  .endcard .rating {
+    margin: 2px 0;
+    font-size: 12px;
+    gap: 9px;
+  }
+  .endcard .rating b {
+    font-size: 27px;
+  }
+  .endcard .result-copy p {
+    font-size: 13px;
+  }
+  #intermission .endcard .reaction,
+  .endcard .result-copy .reaction {
+    display: none;
+  }
+}

@@ -88,6 +88,7 @@ const actions: Actions = {
   guidance: true,
   practice() {
     opening.menu(false);
+    showroom.resetReveal();
     this.stopDemo();
     this.guidance = true;
     unpause();
@@ -156,6 +157,7 @@ const actions: Actions = {
   },
   start(mode, quick = false, skip = false, showdown = false) {
     opening.menu(false);
+    showroom.resetReveal();
     this.stopDemo();
     audio.spectator(mode === 'spectator');
     audio.select('confirm');
@@ -356,9 +358,19 @@ function events(w: World) {
     const e = bus.slots[consumed++ & 255];
     stadium.event(e);
     director.event(e);
+    if (e.type === 'impact' || e.type === 'grind') {
+      for (const f of w.fighters)
+        if (f.id === e.actor || f.id === e.target) models[f.id]?.impact(e, f);
+    }
     if (session.screen === 'title') continue;
     fx.event(e);
-    audio.event(e, w.fighters[e.actor]?.gear.id);
+    // A replay is not a second victory. A club can also lose the last bout
+    // but win the series. The cadence should follow the official outcome.
+    if (e.type === 'win') {
+      if (!session.replay.playing) audio.event({
+        ...e, actor: Math.max(0, session.winner), text: session.winner < 0 ? 'Draw' : 'Win',
+      });
+    } else audio.event(e, w.fighters[e.actor]?.gear.id);
     if (demo || session.replay.playing) continue;
     ui.event(e);
     if (e.type === 'win') persist();
@@ -410,6 +422,7 @@ function frame(now: number) {
     finishing &&
     session.screen === 'results' &&
     session.winner >= 0 &&
+    session.winner === session.roundWinner &&
     session.reason !== 'Time decision' &&
     director.mode === 'FULL' &&
     !director.reducedMotion
@@ -444,7 +457,7 @@ function frame(now: number) {
       launchCursor = undefined;
     }
     showroom.exploded = ui.exploded;
-    showroom.update(view, ui.hero, session.settings.rival, session.settings, dt, director.reducedMotion);
+    showroom.update(view, ui.hero, ui.opponent, session.settings, dt, director.reducedMotion);
     renderer.render(showroom.scene, showroom.camera);
     return;
   }
@@ -470,7 +483,7 @@ function frame(now: number) {
           : 0
       : 0;
     models[f.id].paint = customized ? (session.settings.paint ?? 0) : 0;
-    models[f.id].update(f, dt * w.scale);
+    models[f.id].update(f, dt * w.scale, director.reducedMotion);
   }
   spirits.update(w, fx.reducedFlashes);
   shadows.update(w);
@@ -489,34 +502,7 @@ function frame(now: number) {
       innerHeight,
     );
   } else {
-    director.update(w, dt);
-    if (
-      session.replay.playing &&
-      director.mode !== 'TACTICAL' &&
-      !director.reducedMotion &&
-      director.shot !== 'ZENITH_FLOODLIGHT_KO' &&
-      director.shot !== 'FINISHER_CINEMATIC' &&
-      director.shot !== 'SUPER_CLASH_AERIAL' &&
-      director.shot !== 'VICTORY_HERO_SKID'
-    ) {
-      // Reverse the broadcast axis for a second look from the opposite stand.
-      let x = 0,
-        z = 0;
-      for (const f of w.fighters) {
-        x += f.x;
-        z += f.z;
-      }
-      x /= w.fighters.length;
-      z /= w.fighters.length;
-      const radius =
-        Math.max(5.8, Math.hypot(w.fighters[0].x - x, w.fighters[0].z - z) * 1.8 + 4) /
-        Math.min(1, camera.aspect * 1.35);
-      const yaw = 2.8 + 0.22 * w.time;
-      camera.position.set(x + Math.sin(yaw) * radius, radius * 0.55, z + Math.cos(yaw) * radius);
-      camera.lookAt(x, 0.62, z);
-      camera.fov = 51;
-      camera.updateProjectionMatrix();
-    }
+    director.update(w, dt, session.replay.playing, session.screen === 'finish' && session.winner !== session.roundWinner);
     if (title) {
       const wide = innerWidth > innerHeight;
       camera.setViewOffset(
@@ -530,14 +516,14 @@ function frame(now: number) {
     }
   }
   const ending = session.screen === 'finish' || session.replay.playing;
-  const light = ending && director.shot === 'ZENITH_FLOODLIGHT_KO';
+  const light = ending && !!director.zenith;
   if (light && !zenithActive) audio.zenith();
   zenithActive = light;
   zenith.update(camera, director.zenith, ending && !fx.reducedFlashes);
   renderer.render(scene, camera);
   overlay.hidden = garage || title;
   if (!overlay.hidden) {
-    fx.update(w, dt);
+    fx.update(w, dt, session.screen === 'finish' && !session.replay.playing);
     if (inspectContacts) drawContacts(w, overlay, camera);
     audio.update(w, dt);
     if (ui.clip.recording) ui.clip.frame(canvas, overlay);

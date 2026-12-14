@@ -237,7 +237,7 @@ export class Effects {
         break;
       case 'clash':
       case 'clash-win':
-        if (e.type === 'clash-win') this.note(e.x, y + 1.25, e.z, 'CLASH WIN!', '#a9eeff', 0.85);
+        if (e.type === 'clash-win') this.note(e.x, y + 1.25, e.z, 'LOCK BREAK!', '#a9eeff', 0.85);
         this.arcHold = e.type === 'clash' ? 0.78 : 0.18;
         this.arcA = e.actor;
         this.arcB = e.target;
@@ -306,7 +306,7 @@ export class Effects {
           e.x,
           Math.max(1.2, y + 1.4),
           e.z,
-          e.text === 'destruction' ? 'GEAR CRACKED!' : e.text.replaceAll('-', ' ').toUpperCase(),
+          e.text === 'destruction' ? 'CRUSH KO!' : e.text.replaceAll('-', ' ').toUpperCase(),
           '#fff0b5',
           1.1,
           e.text === 'ring-out' ? 'badge-ring-out' : '',
@@ -373,7 +373,7 @@ export class Effects {
     }
     if (f.damage > 65 && !track.cracked && !f.ko) {
       track.cracked = true;
-      this.note(f.x, f.y + 1.25, f.z, 'GEAR CRACKED!', '#ffb180', 0.85);
+      this.note(f.x, f.y + 1.25, f.z, 'HEAVY DAMAGE', '#ffb180', 0.85);
     }
     track.sample -= dt;
     track.smoke -= dt;
@@ -677,7 +677,7 @@ export class Effects {
       c.fillRect(x - 0.85, y - 0.85, 1.7, 1.7);
     }
   }
-  update(world: World, dt: number) {
+  update(world: World, dt: number, finish = false) {
     dt = clamp(dt, 0, 0.12);
     if (this.world && this.world !== world) this.reset();
     this.world = world;
@@ -807,6 +807,7 @@ export class Effects {
           c.restore();
           continue;
         }
+        if (finish) continue;
         this.pop(n.x, height, n.z, n.text, n.color, clamp(n.life * 4, 0, 1));
       }
     for (const f of world.fighters)

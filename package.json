@@ -16,6 +16,7 @@
     "test:browser": "node tools/test-browser.mjs",
     "test:tactics": "node tools/test-tactics.mjs",
     "test:models": "node tools/test-model-scale.ts",
+    "test:presentation": "node tools/test-outcome.ts && node --experimental-transform-types tools/test-motion.mjs && node tools/test-podium.mjs",
     "test:smart": "node tools/test-smart.ts"
   },
   "dependencies": {

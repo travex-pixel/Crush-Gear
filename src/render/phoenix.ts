@@ -15,14 +15,16 @@ import {
 import type { Mount } from './gearKits.ts';
 
 const cobalt: Coat = [0x0c43ba, 0.28, 0.32];
-const sapphire: Coat = [0x065ac9, 0.25, 0.27];
+const sapphire: Coat = [0x065ac9, 0.38, 0.27];
 const indigo: Coat = [0x102676, 0.32, 0.29];
 const ink: Coat = [0x0d111b, 0.49, 0.17];
 const vermilion: Coat = [0xd40629, 0.27, 0.23, 0.08];
-const amber: Coat = [0xffbb11, 0.29, 0.4, 0.18];
+const amber: Coat = [0xffbb11, 0.38, 0.4, 0.105];
 const brass: Coat = [0xffce53, 0.28, 0.61, 0.05];
 const lens: Coat = [0x00c585, 0.15, 0.42, 0.19];
-const pearl: Coat = [0xf4f5f3, 0.29, 0.38];
+const pearl: Coat = [0xf4f5f3, 0.26, 0.38];
+const lip: Coat = [0x65a2ed, 0.34, 0.57, 0.035];
+const glint: Coat = [0xffe08a, 0.33, 0.47, 0.06];
 
 type Profile = [number, number][]; // longitudinal position, height
 
@@ -90,6 +92,14 @@ function mask(c: Casting) {
     [0.091, 0.138, 0.044, 0.767, 0.818],
     [0.401, 0.101, 0.021, 0.629, 0.708],
   ]);
+  // Fold the leading edges around a silver reveal to separate the two long
+  // white feathers at eye level and from overhead.
+  c.paired(steel, [
+    [-0.772, 0.068, 0.004, 0.842, 0.897],
+    [-0.49, 0.057, 0.012, 0.917, 0.95],
+    [-0.251, 0.065, 0.006, 0.897, 0.936],
+    [0.048, 0.084, 0.002, 0.828, 0.846],
+  ]);
   // Sapphire dorsal plume in the centre of the bifurcated white brow.
   c.shell(indigo, [
     [-0.307, 0, 0.005, 1.083, 1.108],
@@ -156,6 +166,16 @@ function mask(c: Casting) {
         [0.042, 0.68],
       ],
       0.005,
+    );
+    face.enamel(
+      [0xff6346, 0.26, 0.41, 0.16],
+      [
+        [0.222, 0.727],
+        [0.088, 0.787],
+        [-0.133, 0.83],
+        [0.084, 0.761],
+      ],
+      0.008,
     );
     face.enamel(
       ivory,
@@ -264,6 +284,18 @@ function plumage(c: Casting) {
       ],
       0.071,
     );
+    // Dark relief separates the overlapping blue shell from the gold stripe.
+    outer.enamel(
+      indigo,
+      [
+        [0.134, 0.405],
+        [-0.571, 0.594],
+        [-0.824, 0.744],
+        [-0.742, 0.623],
+        [-0.186, 0.413],
+      ],
+      0.001,
+    );
     outer.enamel(pearl, [
       [0.191, 0.411],
       [-0.338, 0.654],
@@ -292,6 +324,9 @@ function plumage(c: Casting) {
       ],
       0.007,
     );
+    // One moving upper vane per side, hinged inside the fixed outer wing.
+    // Joint coordinates include the shell's rest placement in phoenixChassis.
+    c.joint([side * 0.44, 0.612, -0.312], [4, 0, 0]);
     const sail = plating(c, side, 0.438, 0.17, 0.237);
     sail.plate(
       sapphire,
@@ -304,6 +339,12 @@ function plumage(c: Casting) {
       ],
       0.058,
     );
+    sail.enamel(lip, [
+      [-0.306, 0.61],
+      [-0.406, 0.77],
+      [-0.925, 0.968],
+      [-0.42, 0.752],
+    ]);
     sail.enamel(pearl, [
       [-0.381, 0.688],
       [-0.44, 0.757],
@@ -320,6 +361,17 @@ function plumage(c: Casting) {
       ],
       0.005,
     );
+    sail.enamel(
+      glint,
+      [
+        [-0.446, 0.75],
+        [-0.831, 0.893],
+        [-0.78, 0.861],
+        [-0.514, 0.71],
+      ],
+      0.009,
+    );
+    c.joint();
     const cheek = plating(c, side, 0.399, 0.238, 0.247);
     plating(c, side, 0.39, 0.238, 0.247).plate(
       sapphire,
@@ -385,6 +437,7 @@ function drum(c: Casting) {
   sleeve(graphite, 0.138, 0.142, 0.134);
   sleeve(gold, 0.142, 0.216, 0.116, 0.101, 12);
   sleeve(ink, 0.217, 0.222, 0.083);
+  sleeve(titanium, 0.222, 0.225, 0.069, 0.064, 12);
   sleeve(brass, 0.222, 0.236, 0.041, 0.029, 8);
   for (let i = 0; i < 4; i++) {
     const a = Math.PI * (0.25 + 0.5 * i);
@@ -394,9 +447,17 @@ function drum(c: Casting) {
       Math.cos(a + offset) * r,
     ];
     const tip = point(0.523, 0.14);
+    // The cast prongs have a narrow arris on top and a hollow underside.
+    c.panel(glint, [point(0.142, 0.156), point(0.287, 0.154, 0.086), tip, point(0.287, 0.154, -0.086)]);
+    c.panel(ink, [
+      point(0.141, 0.116),
+      point(0.206, 0.131, 0.49),
+      point(0.224, 0.113),
+      point(0.206, 0.131, -0.49),
+    ]);
     for (const s of [-1, 1]) {
       const root = point(0.128, 0.144, s * 0.486),
-        heel = point(0.225, 0.134, s * 0.58);
+        heel = point(0.225, 0.134, s * 0.505);
       c.panel(brass, [point(0.126, 0.154), point(0.301, 0.15), heel, root]);
       c.panel(gold, [point(0.301, 0.15), tip, heel]);
       c.panel(brass, [heel, tip, point(0.218, 0.083)]);
@@ -428,6 +489,7 @@ export function phoenixChassis(body: Casting, cell: Casting, wheel: Casting, axl
     body.box(graphite, [side * 0.337, 0.208, 0], [0.036, 0.23, 0.82]);
     for (let i = 0; i < 7; i++)
       body.box(ink, [side * 0.358, 0.202, i * 0.044 - 0.132], [0.015, 0.158, 0.022], [0.2, 0, 0]);
+    body.rod(titanium, [side * 0.31, 0.295, 0.16], [side * 0.31, 0.295, -0.161], 0.023, 0.023, 8);
     body.rod(steel, [side * 0.184, 0.438, -0.876], [side * 0.184, 0.438, -0.067], 0.023);
     body.box(graphite, [side * 0.183, 0.408, -0.78], [0.065, 0.109, 0.13]);
   }
@@ -440,6 +502,11 @@ export function phoenixChassis(body: Casting, cell: Casting, wheel: Casting, axl
   cell.box(ink, [0, 0.076, 0], [0.309, 0.019, 0.43]);
   cell.box(cobalt, [0, 0.09, 0], [0.24, 0.012, 0.291]);
   for (const s of [-1, 1]) cell.box(brass, [s * 0.115, 0.094, 0.185], [0.046, 0.021, 0.051]);
+  // Close the sightline through the aft mount, leaving room for the sliding cell.
+  body.box(indigo, [0, 0.318, -0.807], [0.395, 0.105, 0.061]);
+  body.box(ink, [0, 0.32, -0.842], [0.313, 0.076, 0.015]);
+  for (const x of [-0.111, -0.056, 0, 0.056, 0.111])
+    body.box(titanium, [x, 0.32, -0.855], [0.029, 0.06, 0.023], [0, 0, 0.17]);
   // Set the mask back over the deck, leaving the forward drive visible.
   body.place([0, 0.046, -0.163], [1, 0.908, 0.925]);
   mask(body);
@@ -517,6 +584,10 @@ function guards(c: Casting, direction: number) {
     c.rod(steel, mount(0.017), mount(0.034), 0.071, 0.058, 16);
     c.rod(lens, mount(0.034), mount(0.05), 0.048, 0.036, 16);
     c.rod([0x50edbd, 0.24, 0.4, 0.13], mount(0.05), mount(0.056), 0.036, 0.024, 12);
+    // A hard glint on the convex lens reads at arena scale.
+    const highlight = mount(0.052);
+    highlight[1] += 0.017;
+    c.jewel([0xe8fffb, 0.15, 0.4, 0.6], highlight, [0.009, 0.009, 0.012]);
     c.rod(titanium, [s * 0.14, 0.175, z(0.686)], mount(-0.056), 0.038);
   }
 }

@@ -43,6 +43,12 @@ export class Highlight {
   label = '';
   view!: World;
   playing = false;
+  get progress() {
+    return this.index / Math.max(1, this.duration - 1);
+  }
+  get isBest() {
+    return this.playing && this.useBest;
+  }
   reset(w: World) {
     this.playing = false;
     this.length = this.head = this.follow = this.bestLength = this.score = 0;

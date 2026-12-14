@@ -14,6 +14,7 @@ export type Exhibit =
   | 'ladder'
   | 'versus'
   | 'victory'
+  | 'draw'
   | 'defeat';
 // The indoor stands are out of focus at this focal length. Bake their lamps,
 // flags and crowd once, leaving the frame budget for the machines.
@@ -120,7 +121,7 @@ function grandstand(portrait: boolean) {
   texture.minFilter = T.LinearFilter;
   return texture;
 }
-function platform() {
+function daisTexture(champion: boolean) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1024;
   const c = canvas.getContext('2d')!;
@@ -139,6 +140,14 @@ function platform() {
     c.arc(0, 0, r, 0, Math.PI * 2);
     c.stroke();
   }
+  const enamel = c.createRadialGradient(0, -90, 6, 0, 0, 420);
+  enamel.addColorStop(0, champion ? '#957851' : '#719cb0');
+  enamel.addColorStop(0.53, champion ? '#544439' : '#34546c');
+  enamel.addColorStop(0.96, '#12233b');
+  c.fillStyle = enamel;
+  c.beginPath();
+  c.arc(0, 0, 425, 0, Math.PI * 2);
+  c.fill();
   for (let i = 1; i < 150; i++) rim(i * 3, '#cee5ff16', 1);
   rim(503, '#b4f6ff', 4);
   rim(491, '#13223b', 21);
@@ -146,10 +155,10 @@ function platform() {
   rim(456, '#081224', 30);
   rim(456, '#2488c2', 4);
   rim(428, '#b4dfff', 1);
-  c.shadowColor = '#009cff';
+  c.shadowColor = champion ? '#ff7e00' : '#009cff';
   c.shadowBlur = 18;
-  rim(456, '#2de3ff', 14, 156, 83);
-  rim(456, '#eaffff', 6, 156, 83);
+  rim(456, champion ? '#ffc045' : '#2de3ff', 14, 156, 83);
+  rim(456, champion ? '#fffddd' : '#eaffff', 6, 156, 83);
   c.shadowBlur = 0;
   rim(405, '#a3d1e9ae', 12, 2, 8.6);
   rim(344, '#c6e6ff4a', 2);
@@ -165,22 +174,69 @@ function platform() {
   const t = new T.CanvasTexture(canvas);
   t.colorSpace = T.SRGBColorSpace;
   t.anisotropy = 4;
+  return t;
+}
+function platform() {
   const group = new T.Group();
   const base = new T.Mesh(
     new T.CylinderGeometry(2.8, 2.74, 0.26, 96, 1, true),
     new T.MeshStandardMaterial({ color: 0x4e739c, metalness: 0.83, roughness: 0.29 }),
   );
   base.position.y = -0.16;
-  const disk = new T.Mesh(new T.CircleGeometry(2.8, 96), new T.MeshBasicMaterial({ map: t }));
+  const disk = new T.Mesh(
+    new T.CircleGeometry(2.8, 96),
+    new T.MeshBasicMaterial({ map: daisTexture(false) }),
+  );
   disk.rotation.x = -Math.PI * 0.5;
   disk.position.y = -0.03;
   group.add(base, disk);
-  return group;
+  return { group, disk };
+}
+
+// A single instance batch of rotating foil. All strips stay behind the winner
+// and fall out of the shot within two seconds. No combat particle state is reused.
+function streamers() {
+  const foil = new T.InstancedMesh(
+    new T.PlaneGeometry(),
+    new T.MeshBasicMaterial({ side: T.DoubleSide }),
+    64,
+  );
+  const gold = new T.Color(0xffbd34);
+  const silver = new T.Color(0xffffd6);
+  for (let i = 0; i < foil.count; i++) foil.setColorAt(i, i % 3 ? gold : silver);
+  foil.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  foil.frustumCulled = false;
+  foil.visible = false;
+  return foil;
+}
+function drop(foil: T.InstancedMesh, node: T.Object3D, age: number) {
+  for (let i = 0; i < foil.count; i++) {
+    const t = age + 0.32 - (i % 13) * 0.075;
+    const sweep = i * 2.4 + t * 6;
+    node.position.set(
+      2.7 * Math.sin(i * 14.2) + Math.sin(sweep) * 0.16,
+      2.9 + (i % 5) * 0.2 - 3.8 * t * t,
+      -1.5 - (i % 7) * 0.35 + 0.32 * Math.sin(i + t * 9),
+    );
+    node.scale.set(t > 0 ? 0.046 : 0, t > 0 ? 0.15 : 0, 1);
+    node.rotation.set(sweep + i, t * 13 + i, i + Math.cos(sweep));
+    node.updateMatrix();
+    foil.setMatrixAt(i, node.matrix);
+  }
+  foil.instanceMatrix.needsUpdate = true;
 }
 export class Showroom {
   scene = new T.Scene();
   camera = new T.PerspectiveCamera(31, 1, 0.1, 100);
-  stage = platform();
+  private podium = platform();
+  stage = this.podium.group;
+  private coolDeck = this.podium.disk.material.map;
+  private goldDeck?: T.CanvasTexture;
+  private plinths = [this.podium.disk.clone(), this.podium.disk.clone()];
+  private foil = streamers();
+  private strip = new T.Object3D();
+  private edge = new T.DirectionalLight(0xb5ddff, 2.9);
+  private age = 0;
   private pose = createWorld([0, 8]);
   private models: GearModel[] = [];
   private ids = [-1, -1];
@@ -188,7 +244,6 @@ export class Showroom {
   exploded = false;
   private split = 0;
   private time = 0;
-  private reveal = 0;
   private last: Exhibit | null = null;
   private tall = false;
   private lastDrag = -40;
@@ -198,31 +253,62 @@ export class Showroom {
   constructor() {
     const s = this.scene;
     s.environment = studioLighting();
-    s.environmentIntensity = 1.22;
-    const key = new T.DirectionalLight(0xfff3d9, 2.15);
-    key.position.set(-4, 6, 4);
-    const edge = new T.DirectionalLight(0x93d8ff, 3.25);
-    edge.position.set(1, 3, -4);
-    s.add(key, edge, new T.HemisphereLight(0xe1f5ff, 0x4178bd, 1.28), this.stage);
+    s.environmentIntensity = 1.59;
+    const key = new T.DirectionalLight(0xfff5e5, 1.94);
+    key.position.set(-3, 5, 5);
+    this.edge.position.set(1, 3, -4);
+    const fill = new T.DirectionalLight(0xbddaff, 1.05);
+    fill.position.set(5, 1, 3);
+    s.add(key, this.edge, fill, new T.HemisphereLight(0xe1f5ff, 0x5f7699, 1.08), this.stage, this.foil);
     const shade = document.createElement('canvas');
-    shade.width = shade.height = 128;
-    const c = shade.getContext('2d')!,
-      grad = c.createRadialGradient(64, 64, 14, 64, 64, 62);
-    grad.addColorStop(0, '#00030bfa');
-    grad.addColorStop(0.63, '#000815cc');
-    grad.addColorStop(1, '#04081800');
-    c.fillStyle = grad;
-    c.fillRect(0, 0, 128, 128);
+    shade.width = shade.height = 256;
+    const c = shade.getContext('2d')!;
+    // Orthographic footprint of the undertray and the four wheel contacts.
+    c.translate(128, 128);
+    c.scale(256 / 3.6, 256 / 4.9);
+    function pool(x: number, z: number, w: number, h: number, opacity: number) {
+      c.save();
+      c.translate(x, z);
+      c.scale(w, h);
+      c.globalAlpha = opacity;
+      const grad = c.createRadialGradient(0, 0, 0.12, 0, 0, 1);
+      grad.addColorStop(0, '#010412');
+      grad.addColorStop(0.55, '#020819c2');
+      grad.addColorStop(1, '#07122900');
+      c.fillStyle = grad;
+      c.fillRect(-1, -1, 2, 2);
+      c.restore();
+    }
+    pool(0, 0, 1.32, 1.81, 0.96);
+    pool(0, 0, 0.68, 1.18, 0.86);
+    for (const x of [-0.49, 0.49]) for (const z of [-0.335, 0.335]) pool(x, z, 0.4, 0.24, 1);
+    const contacts = new T.CanvasTexture(shade);
+    contacts.colorSpace = T.SRGBColorSpace;
     const material = new T.MeshBasicMaterial({
-      map: new T.CanvasTexture(shade),
+      map: contacts,
       transparent: true,
       depthWrite: false,
     });
     for (let i = 0; i < 2; i++) {
-      const shadow = new T.Mesh(new T.PlaneGeometry(3.6, 4.9).rotateX(-Math.PI / 2), material);
+      // The two launch pads share the platform geometry. Retain physical
+      // grounding even when the podium itself is out of shot.
+      const plinth = this.plinths[i];
+      plinth.scale.setScalar(0.5);
+      plinth.material = this.podium.disk.material.clone();
+      plinth.material.color.setHex(0x96accc);
+      s.add(plinth);
+      // Reuse one unit quad across contact shadows and the foil batch.
+      const shadow = new T.Mesh(this.foil.geometry, material);
+      shadow.scale.set(3.6, 4.9, 1);
+      shadow.rotation.order = 'YXZ';
+      shadow.rotation.x = -Math.PI / 2;
       s.add(shadow);
       this.shadows.push(shadow);
     }
+  }
+  // A direct rematch can skip versus and return to the same podium.
+  resetReveal() {
+    this.last = null;
   }
   turn(x: number, y: number) {
     this.lastDrag = this.time;
@@ -244,53 +330,71 @@ export class Showroom {
       this.scene.background = grandstand(tall);
       this.tall = tall;
     }
-    this.time += dt;
+    if (!reduced) this.time += dt;
     const home = view === 'home',
       vs = view === 'versus',
+      pair = vs || view === 'draw',
       result = view === 'victory' || view === 'defeat';
     // Eagle's narrow, long-beaked silhouette reads best from above the nose.
-    const eagle = !vs && ['eagle', 'black'].includes(gears[index].id);
-    const phoenix = !vs && gears[index].id === 'phoenix';
+    const celebrate = view === 'victory' || (view === 'defeat' && cfg.mode === 'spectator');
+    const eagle = !pair && (gears[index].id === 'eagle' || gears[index].id === 'black');
+    const phoenix = !pair && gears[index].id === 'phoenix';
     if (this.last !== view || this.ids[0] !== index) {
       this.last = view;
-      this.reveal = reduced ? 1 : 0;
+      this.age = 0;
+      this.edge.color.setHex(celebrate ? 0xffbc54 : result ? 0xff6754 : 0xb5ddff);
+      if (celebrate && !this.goldDeck) this.goldDeck = daisTexture(true);
+      this.podium.disk.material.map = celebrate ? this.goldDeck! : this.coolDeck;
       this.azimuth = eagle ? 0.385 : phoenix ? 0.081 : 0;
-      this.elevation = eagle ? 0.56 : vs ? 0.22 : home ? 0.31 : 0.4;
+      this.elevation = eagle ? 0.48 : home ? 0.33 : 0.39;
       this.zoom = 1;
     }
-    this.reveal = Math.min(1, this.reveal + dt * 2.45);
+    if (pair) this.elevation = tall ? 0.44 : 0.32;
+    this.age += dt;
+    const duration = result ? 0.65 : 0.41;
+    const reveal = reduced ? 1 : Math.min(1, this.age / duration);
+    const braking = (1 - reveal) ** 2;
+    const travel = result ? 1.18 : pair ? 0.84 : 0;
+    const rate = (3 * travel * braking) / duration;
+    this.foil.visible = celebrate && !reduced && this.age < 1.95;
+    if (this.foil.visible) drop(this.foil, this.strip, this.age);
+    // Pan the studio strips past the lacquer during a machine change.
+    this.scene.environmentRotation.y = reduced ? 0 : braking * 1.1 + 0.24 * Math.sin(this.time * 0.57);
     const targetSplit = Number(this.exploded && view === 'garage');
     this.split =
       reduced || (!targetSplit && view !== 'garage')
         ? targetSplit
         : T.MathUtils.damp(this.split, targetSplit, 10, dt);
-    const u = (1 - this.reveal) ** 3;
-    const spin = reduced ? 0 : Math.sin(this.time * 0.64) * 0.13;
+    const u = (1 - reveal) ** 3;
+    const spin = reduced ? 0 : Math.sin(this.time * 0.64) * 0.082;
     const height = innerHeight,
       width = innerWidth;
-    const aimX = vs ? 0.5 : tall ? 0.5 : home ? 0.708 : result ? 0.68 : 0.676;
+    const aimX = vs || tall ? 0.5 : home ? 0.708 : result || pair ? (innerHeight < 460 ? 0.749 : 0.714) : 0.71;
     const aimY = vs
-      ? 0.49
+      ? tall
+        ? 0.512
+        : 0.474
       : tall
         ? home
           ? 0.449
-          : result
-            ? 0.32
-            : 0.3
-        : home
-          ? 0.49
-          : result
-            ? 0.49
-            : 0.455;
-    const pixels = vs
-      ? Math.min(width * 0.42, height * 0.76)
-      : tall
-        ? Math.min(width * 0.99, height * 0.478)
-        : Math.min(width * (home ? 0.565 : 0.548), height * 1.24);
+          : result || pair
+            ? 0.21
+            : 0.265
+        : 0.445;
+    // Use the narrower of the horizontal and vertical safe areas. The
+    // paired reveal reserves the centre seam for the VS lettering.
     const aspect = width / height;
+    // Long overhangs have a larger sweep while the turntable rotates.
+    // Only the camera moves. Neither side's model scale ever changes.
+    const compact = (phoenix || eagle || gears[index].id === 'gaiki') && !cfg.swap;
+    const span = pair
+      ? Math.max(vs || tall ? 6.03 : 10.8, aspect * 4.5)
+      : tall
+        ? Math.max(compact ? (home ? 2.94 : 3.09) : 3.35, (home ? 5.08 : 5.94) * aspect)
+        : Math.max(home ? 5.53 : 6.26, (eagle ? 3.27 : 3.04) * aspect);
+    const separation = pair ? (vs && !tall ? Math.min(2.15, span * 0.269) : 1.52) : 0;
     const distance =
-      ((1 + this.split * 0.21) * ((vs ? 3.65 : home ? 3.12 : 3.28) * height)) /
-      (2 * Math.tan((31 * Math.PI) / 360) * pixels * this.zoom);
+      ((1 + this.split * 0.25) * span) / (2 * Math.tan((31 * Math.PI) / 360) * aspect * this.zoom);
     const camera = this.camera;
     camera.position.set(
       0,
@@ -300,10 +404,12 @@ export class Showroom {
     camera.lookAt(0, 0.57, 0);
     camera.aspect = aspect;
     camera.setViewOffset(width, height, width * (0.5 - aimX), height * (0.5 - aimY), width, height);
-    this.stage.visible = !vs;
+    this.stage.visible = !pair;
     this.stage.rotation.y = this.time * 0.04;
     for (let i = 0; i < 2; i++) {
-      const active = i === 0 || vs;
+      const active = i === 0 || pair;
+      const plinth = this.plinths[i];
+      plinth.visible = pair;
       this.shadows[i].visible = active;
       if (!active) {
         if (this.models[i]) this.models[i].root.visible = false;
@@ -322,19 +428,28 @@ export class Showroom {
       f.gear = gear;
       f.wheel = player ? cfg.wheel : 'NORMAL_BALANCED';
       f.vt = player ? cfg.vt : 'BALANCED';
-      f.rpm = 3400 + u * 11000;
-      f.x = vs ? (i ? 1 : -1) * (2.12 + u * 4.3) : 0;
-      f.z = 0;
-      f.yaw = vs ? (i ? -1 : 1) * 1.12 : -0.99 + spin + this.azimuth - u * 0.65;
-      if (!home && !vs && !result && !reduced && this.time - this.lastDrag > 3)
+      const side = i ? -1 : 1;
+      f.rpm = reduced ? 0 : 3100 + braking * 10900;
+      f.x = pair ? -side * (separation + travel * u) : travel * u;
+      if (pair) {
+        plinth.position.x = -side * separation;
+        plinth.rotation.z = side * this.time * 0.075;
+      }
+      f.z = -0.58 * travel * u;
+      f.vx = pair ? side * rate : -rate;
+      f.vz = 0.58 * rate;
+      f.yaw = pair
+        ? side * (0.84 + u * 0.31)
+        : -0.99 + spin + this.azimuth - u * 0.61 + (result ? 0.24 * braking * Math.sin(reveal * 7) : 0);
+      if (!home && !pair && !result && !reduced && this.time - this.lastDrag > 3)
         this.azimuth += dt * 0.17;
       const model = this.models[i];
       model.explode = this.split;
       model.decal = player ? (cfg.decal === 'racing' ? 1 : cfg.decal === 'bolt' ? 2 : 0) : 0;
       model.paint = player ? (cfg.paint ?? 0) : 0;
       model.root.visible = true;
-      model.update(f, dt);
-      this.shadows[i].position.set(f.x, -0.015, 0);
+      model.update(f, dt, reduced);
+      this.shadows[i].position.set(f.x, -0.015, f.z);
       this.shadows[i].rotation.y = f.yaw;
     }
   }

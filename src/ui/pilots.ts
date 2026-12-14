@@ -1,107 +1,486 @@
-// Original cel portraits for the two rival teams. No frame crops or disc art.
-// Keep the artwork independent of game state so it can also appear in menus.
+// Original vector cels and dialogue. Tobita lineup and Takeshi based on the
+// supplied launch_and_pilots sheet (0:40, 0:43) and fight HUDs. Other clubs'
+// faces and costumes are interpretations. No video frames or disc artwork.
 export type Mood = 'focus' | 'shout' | 'hurt' | 'win';
 type Beat = 'intro' | 'hit' | 'counter' | 'win' | 'loss';
-const voice = {
-  sky: {
-    intro: 'Try to keep up!',
-    hit: 'We can still fly!',
-    counter: 'Saw that coming!',
-    win: 'We did it together!',
-    loss: 'Give me one more run.',
-  },
-  dragon: {
-    intro: 'The center is mine.',
-    hit: 'So you have claws.',
-    counter: 'Too predictable.',
-    win: 'This ring belongs to us.',
-    loss: 'I left you an opening.',
-  },
-  neutral: {
-    intro: 'Ready when you are!',
-    hit: 'Still in the fight!',
-    counter: 'My turn!',
-    win: 'What a finish!',
-    loss: 'Close one. Rematch?',
-  },
+const lines = {
+  kouya: [
+    'Try to keep up!',
+    'We can still fly!',
+    'Saw that coming!',
+    'We did it together!',
+    'One more run!',
+  ],
+  jirou: ['Here comes the Bull!', 'Still standing!', 'Off you go!', 'How was that?', 'I overdid it…'],
+  jin: [
+    'All systems go!',
+    'Check the wheels!',
+    'Right on cue!',
+    'Perfect timing!',
+    'Time for a tune-up.',
+  ],
+  kuroudo: ['Watch my line.', 'A narrow miss.', 'Too slow.', 'Just as planned.', 'I saw it too late.'],
+  takeshi: [
+    'The center is mine.',
+    'So you have claws.',
+    'Too predictable.',
+    'This ring is mine.',
+    'I left an opening.',
+  ],
+  dan: [
+    'Show me your hand.',
+    'Lesson learned.',
+    'I know your line.',
+    'Read every move.',
+    'You changed tack.',
+  ],
+  wang: ['Catch me first!', 'I felt that!', 'Tiger pounce!', 'Got my claws in!', 'Slipped away!'],
+  satoru: [
+    'See you on the bank!',
+    'Lost my grip!',
+    'Taking the inside!',
+    'Clean pass!',
+    'Ran too wide.',
+  ],
+  carlos: ['Face your shadow.', 'Still here.', 'My turn.', 'Lights out.', 'So close…'],
+  brad: ['Keep those eyes open.', 'Spotted me!', 'Behind you!', 'Did you see it?', 'You found me.'],
+  alex: ['Try moving me.', 'Hold steady!', 'Up you go!', 'Held my ground.', 'I gave you room.'],
 };
-function team(id: string) {
-  return id === 'gaiki' ? 'dragon' : id === 'phoenix' || id === 'eagle' ? 'sky' : 'neutral';
-}
+type Pilot = keyof typeof lines;
+const pilots: Record<string, Pilot> = {
+  eagle: 'kouya',
+  phoenix: 'kouya',
+  bull: 'jirou',
+  bullet: 'jirou',
+  spartan: 'jin',
+  phalanx: 'jin',
+  mirage: 'kuroudo',
+  phantom: 'kuroudo',
+  gaiki: 'takeshi',
+  gougetsu: 'dan',
+  tigeraid: 'wang',
+  mach: 'satoru',
+  black: 'carlos',
+  jiraiya: 'brad',
+  fenrer: 'alex',
+};
+const beatIndex = { intro: 0, hit: 1, counter: 2, win: 3, loss: 4 };
 export function pilotLine(gearId: string, beat: Beat) {
-  return voice[team(gearId)][beat];
+  return lines[pilots[gearId] ?? 'kouya'][beatIndex[beat]];
 }
 
-const helmet = `
-  <path fill="#365588" d="M3 122L8 103 37 90 31 73 52 65 79 78 76 96 103 101 118 122Z"/>
-  <path fill="#8cbcd7" stroke="none" d="M7 119L14 105 40 94 64 121ZM76 104L99 106 112 121 101 121Z"/>
-  <path fill="#e2f4fa" d="M29 84C1 25 52 -7 87 19Q103 30 105 53L98 69 103 77 93 94 80 103 43 93Z"/>
-  <path fill="#405482" stroke="none" d="M26 65L25 47 43 28 34 46 51 50 75 96 47 90Z"/>
-  <path fill="#082548" d="M43 49L102 41Q111 50 99 65L76 81 53 73Z"/>
-  <path fill="#4fdff7" stroke="none" d="M51 52L103 45 98 56 61 66Z"/>
-  <path fill="white" stroke="none" d="M60 52L75 50 65 59ZM79 50L97 47 84 53Z"/>
-  <path fill="#ffb942" d="M29 61L39 54 51 58 55 71 43 81 31 73Z"/>
-  <path fill="#325681" d="M65 13L73 14 88 38 76 39ZM88 78L98 72 91 90 79 97Z"/> `;
-
-const windHair = `
-  <path fill="#773339" d="M34 73L18 80 22 70 4 73 16 59 5 59 20 46 9 45 24 34 8 29Q31 29 49 13L41 8Q54 7 68 13L74 3 80 15Q97 13 107 33L113 30 107 49 100 60 94 45 87 53 82 40 73 56 69 42Q60 56 43 62L50 50 36 58 38 72 30 65Z"/>
-  <path fill="#431f30" stroke="none" d="M23 68L31 51 19 56 43 37 38 48 63 32 54 46 75 30 71 39 62 47 67 38 49 55 57 42 34 58 36 66 29 60ZM87 35L88 46 93 39 102 52 105 41 103 43 93 28Z"/>
-  <path fill="#b85a3b" stroke="none" d="M21 42L55 17 48 26 65 19 60 25 73 19 52 35 53 30 36 40 41 33ZM79 19L93 23 98 30 83 24Z"/>
-  <path fill="#ffb263" stroke="none" d="M44 25L56 18 52 23ZM59 23L67 18 66 22ZM80 17L87 19 87 21Z"/>`;
-const wedgeHair = `
-  <path fill="#261d39" d="M30 74L19 71 23 65 4 57 21 53 4 35 22 38 9 15 38 25 30 6 58 18 57 2 78 16 87 4 96 22 110 18 101 35 110 33 99 54 93 39 85 41 76 52 68 42 56 37 44 42 39 65 32 57Z"/>
-  <path fill="#534878" stroke="none" d="M14 21L42 30 34 16 60 26 59 10 77 26 83 18 80 37 67 32 56 33 44 37 27 34ZM86 37L93 23 102 24 94 32Z"/>
-  <path fill="#9b8bbb" stroke="none" d="M33 28L44 32 38 26 61 32 56 32 45 34ZM65 23L75 28 77 34ZM91 29L96 26 94 29Z"/>
-  <path fill="#100f24" stroke="none" d="M17 42L36 47 31 52 41 44 36 60 31 53Z"/>`;
-
-function eyes(dragon: boolean, hurt: boolean) {
-  if (hurt)
-    return `<path fill="none" stroke-width="3.2" d="M48 65L67 60 54 55M99 62L90 58 98 54"/>
-    <path fill="#ba5b49" stroke="none" d="M57 69L41 68 53 66ZM88 64L96 63 94 67Z"/>`;
-  return `<g transform="${dragon ? 'translate(0 14.5) scale(1 .76)' : ''}">
-    <path fill="#fffbef" d="M46 53Q57 50 73 60L69 68 57 69Q49 66 46 53ZM87 59L98 51Q100 63 93 66L88 65Z"/>
-    <path fill="${dragon ? '#e67d24' : '#2281be'}" d="M56 54L71 59Q71 68 65 68 57 69 56 54ZM91 57L98 52Q99 65 93 65L91 64Z"/>
-    <path fill="#11142a" stroke="none" d="M61 56L70 59Q69 66 65 65 60 64 61 56ZM93 56L98 53 97 60 94 62Z"/>
-    <g fill="white" stroke="none"><circle cx="66" cy="60" r="2.5"/><circle cx="95" cy="57" r="1.8"/></g>
-    <path fill="none" stroke-width="2.6" d="M44 53Q56 49 73 60M87 59L99 50"/>
-    </g>
-    <path fill="#281627" stroke-width=".8" d="M43 42L72 54 76 58 69 56 49 49ZM85 56L97 41 100 45 88 56Z"/>`;
-}
-
-const mouths: Record<Mood, string> = {
-  focus: '<path fill="none" d="M68 83L76 80 86 80"/>',
-  win: '<path fill="white" d="M61 79Q75 84 89 76L82 84Q70 89 61 79Z"/>',
-  hurt: '<path fill="white" d="M63 84L68 79 84 76 89 82 81 81Z"/>',
-  shout: `<path fill="#7b1637" d="M64 82L69 77 88 75 84 88 73 90Z"/>
-    <path fill="white" stroke="none" d="M66 82L70 78 87 76 85 79 72 81Z"/>
-    <path fill="#f17974" stroke="none" d="M71 86Q75 82 84 85L83 87 74 89Z"/>`,
+const ink = '130f22';
+// Tapered highlights, uninked shadow planes and an inked outer silhouette.
+const fill = (color: string, d: string) => `<path fill="#${color}" stroke="none" d="${d}"/>`;
+const outline = (color: string, d: string, width = 1.65) =>
+  `<path fill="#${color}" stroke-width="${width}" d="${d}"/>`;
+const line = (color: string, d: string, width = 1) =>
+  `<path fill="none" stroke="#${color}" stroke-width="${width}" d="${d}"/>`;
+const hair: Record<Pilot, string> = {
+  kouya:
+    outline(
+      '79313a',
+      'M33 74L15 83 19 71 6 73 21 59 7 60 20 47 9 45Q22 40 25 28 46 0 76 10 98 9 104 34L116 42 102 40 114 56 92 42 89 54 79 39 73 56 69 42 47 59 51 48 38 57 36 70 30 61Z',
+    ) +
+    fill(
+      '481c2b',
+      'M16 73L28 58 17 61 33 42 29 54 53 35 42 50 59 39 55 46 71 32 71 43 68 39 53 52 57 44 36 56 36 66 30 58ZM78 34L88 45 87 37 104 49 91 41 89 50Z',
+    ) +
+    fill('ba5941', 'M20 42Q57 13 96 23L84 23 92 28 72 24 78 28 53 28 57 25 35 37 38 32Z') +
+    fill('ffb770', 'M38 31L47 25 43 30ZM48 27L55 23 53 26ZM83 21L91 23 85 24Z') +
+    line('3d1c2c', 'M29 39Q53 14 86 19M77 37Q73 26 61 27M83 32L90 39'),
+  jirou:
+    outline(
+      '6e263e',
+      'M32 73L13 80 17 70 5 72 18 55 9 55 18 42 6 37 15 35 3 23 17 23 14 15 27 18 22 9 37 12 37 6 53 10 64 3 77 9 108 6 98 14 116 13 103 23 113 23 99 37 95 48 87 32 83 41 78 28 75 53Q68 31 57 33L40 48 38 65 32 60Z',
+    ) +
+    fill(
+      '35152f',
+      'M13 70L24 47 16 51 26 34 30 45 41 35 39 42 60 27 69 33 59 31 39 47 37 61 31 56 29 68ZM78 24L85 33 87 26 96 33 105 28 96 44 87 29 84 36Z',
+    ) +
+    fill(
+      'bc4f52',
+      'M12 25L25 28 21 22 35 25 32 17 47 21 45 16 53 20 64 14 62 20 76 13 73 19 97 12 88 19 58 22 45 28 44 25 29 33Z',
+    ) +
+    fill('ff9b65', 'M21 28L27 28 30 32ZM36 23L42 24 45 27ZM55 18L60 16 57 20Z'),
+  jin:
+    outline(
+      '24233b',
+      'M31 72L20 81 23 70 12 69 22 55 13 57 22 32Q53 1 98 21L105 49 95 40 89 49 87 36 77 49 77 38 59 53 62 42 38 58 36 68 31 62Z',
+    ) +
+    fill('53506f', 'M26 47L45 34 40 43 62 33 49 45 49 41 37 50 39 45Z') +
+    outline('ce153d', 'M4 54Q22 17 46 10Q82 -2 103 20L107 30Q68 29 32 51L18 59 17 53Z') +
+    fill('831039', 'M9 51Q40 15 92 20L104 28Q59 27 19 56L19 50Z') +
+    fill('ff4f45', 'M27 28Q57 0 90 13Q60 11 43 24L45 20Z') +
+    line('891539', 'M26 43Q46 7 74 10M80 9Q65 11 62 35', 1.25) +
+    fill('ffc876', 'M55 10Q66 5 79 9L66 10Z'),
+  kuroudo:
+    outline(
+      'ffda65',
+      'M39 84L22 74 24 86 15 72 10 81 12 58 3 67 17 41 9 45Q28 11 55 10Q69 3 76 12Q111 5 114 61L107 52 110 71 99 58 95 37 87 49 88 35 78 55Q75 32 82 24Q68 28 53 54L58 37 40 60 32 75 31 60Z',
+    ) +
+    fill(
+      'c38a39',
+      'M13 70L26 46 23 56 40 29 33 46 56 24 39 51 32 64 31 55 26 73 24 65 21 69 17 63ZM74 24L63 38 58 51 58 35 45 49 58 30 57 35ZM79 50Q77 32 86 23L81 38 92 26 96 39 94 34 90 44 90 33ZM97 34L111 54 106 46 108 65 100 56Z',
+    ) +
+    fill(
+      'fff7bf',
+      'M19 42Q40 11 67 12L50 21 55 16 32 36 35 28ZM60 18L71 11 72 17 66 24 67 18 52 29ZM86 14Q104 16 108 34L100 24 102 31Z',
+    ) +
+    line('8c552b', 'M51 18Q34 26 24 57M18 65L20 48M75 14Q77 24 62 35M87 15Q101 21 103 44'),
+  takeshi:
+    outline(
+      '171824',
+      'M32 75L22 74 24 64 8 59 22 55 4 34 23 43 7 19 38 30 27 8 58 20 50 3 76 19 75 4 89 20 114 9 101 31 116 26 101 42 110 59 95 41 78 43 61 31 45 40 40 64 33 57Z',
+    ) +
+    fill(
+      '39384f',
+      'M17 27L43 35 38 18 62 27 60 12 76 26 82 17 84 31 74 34 61 27 42 38 35 45ZM88 32L104 22 97 34 105 32 98 39Z',
+    ) +
+    fill('8285a5', 'M32 34L44 36 41 29 55 33 43 36ZM63 20L76 29 68 26ZM94 27L101 24 96 30Z') +
+    fill('0e0e18', 'M18 44L34 49 43 39 38 60 33 53Z') +
+    line('150f20', 'M45 34Q55 46 39 81M94 38Q91 46 106 69M27 39L7 26M69 18L48 8M86 26L107 18', 1.4),
+  dan:
+    outline(
+      '362134',
+      'M35 69L25 56 14 44 19 43 4 19 25 27 14 8 42 16 38 4 63 14 73 4 76 13 95 6 92 13 110 12 98 27 96 42 83 27 68 32 56 28 41 45Z',
+    ) +
+    fill(
+      '704058',
+      'M16 24L39 36 29 17 50 28 45 12 61 24 69 22 65 18 85 14 78 23 94 16 87 23 55 25 38 40Z',
+    ) +
+    fill('bb655c', 'M26 22L41 31 39 26 48 29 40 35ZM49 16L55 22 53 23ZM81 19L92 15 83 21Z'),
+  wang:
+    outline(
+      '142441',
+      'M37 66L29 61 15 69 19 59 6 63 17 48 7 50 13 33 7 30 29 22 20 18 46 15 41 5 63 12 70 3 77 15Q107 8 112 47L104 44 110 62 99 57 87 36 85 51 77 32 74 55 68 42 49 54 57 41 41 53Z',
+    ) +
+    fill(
+      '315178',
+      'M16 45L27 31 22 30 45 23 37 32 57 20 55 26 69 18 52 32 52 29 25 47 31 38ZM84 21L96 24 106 39 92 30 96 38Z',
+    ) +
+    fill('739cd0', 'M36 27L42 25 37 30ZM49 25L59 19 54 26ZM91 25L100 29 98 31Z'),
+  satoru:
+    outline(
+      '172740',
+      'M33 69L24 62 18 48 1 39 17 39 3 24 28 28 14 9 49 16 57 5 71 13Q95 6 103 32L99 47 94 33 81 33 75 51Q70 30 54 35L43 44Z',
+    ) +
+    fill('426686', 'M20 18Q45 26 85 17L63 24 74 24 45 34 51 28 35 32 44 27ZM18 31L33 33 37 40Z') +
+    fill('8fd6e8', 'M17 37L33 43 32 46 21 42ZM20 44L34 49 33 52Z'),
+  carlos:
+    outline(
+      '282137',
+      'M33 72L13 92 18 69 7 81 13 55 5 60 20 33 9 39Q39 3 66 11L76 4 76 13Q109 8 111 43L100 36 105 58 90 42 83 59 80 41 63 63 65 48 37 71 39 58Z',
+    ) +
+    fill(
+      '53447a',
+      'M16 54L38 24 33 35 44 27 37 39 61 17 56 27 70 17 44 43 49 33ZM21 59L56 37 49 48 73 28 60 45 63 43 38 63 43 52Z',
+    ) +
+    fill('c4ccee', 'M87 18Q105 22 107 39L98 32 102 52 89 37 85 52 84 31 72 45Z'),
+  brad:
+    outline(
+      '93363e',
+      'M35 67L13 82 16 64 2 68 21 36 11 31 34 23 24 14 56 16 68 6 83 17 103 12 98 24 115 32 98 52 90 39 83 52 76 36 68 45 67 34 55 45 53 37 36 58Z',
+    ) +
+    fill(
+      'ed6a3c',
+      'M21 53L35 34 26 33 45 26 42 20 58 21 68 11 71 19 82 21 55 25 41 39 44 31ZM93 20L88 30 108 31 95 35 80 27Z',
+    ) +
+    fill('ffbf5c', 'M35 31L54 23 45 30ZM56 22L67 15 64 21Z'),
+  alex:
+    outline(
+      'd6e5f3',
+      'M36 66L26 58 13 63 20 48 7 50 21 35 8 26 27 26 16 14 41 15 40 4 61 13 74 4 85 12 106 9 101 21 115 22 99 40 82 34 72 20 63 45 64 30 48 51 48 40Z',
+    ) +
+    fill(
+      '7885ae',
+      'M15 46L33 31 27 40 40 35 48 25 42 42 37 61 30 49 27 55 29 45ZM55 26L52 40 67 20 64 34 70 17 57 28ZM82 20L92 28 107 25 96 35Z',
+    ) +
+    fill('fff', 'M26 19L45 20 37 24ZM55 18L71 10 68 15ZM84 15L98 13 91 18Z'),
 };
 
-function rival(dragon: boolean, mood: Mood) {
-  const coat = dragon ? '#ae253d' : '#fffcf0';
-  const shade = dragon ? '#56173b' : '#81b0d1';
-  return `<path fill="${shade}" d="M30 122L40 88 79 86 102 80 95 98 108 109 120 122Z"/>
-    <path fill="#d47d56" d="M43 71L40 97 69 115 79 95 72 79Z"/>
-    <path fill="#8b403f" stroke="none" d="M44 77L74 88 75 104 47 94Z"/>
-    <path fill="${coat}" d="M3 122L12 103 28 95 17 79 47 81 69 110 78 122ZM82 122L93 92 110 111 115 122Z"/>
-    <path fill="${shade}" stroke="none" d="M6 122L24 105 42 107 29 93 52 106 68 120 57 117 44 122ZM86 119L92 101 102 112 94 109 99 122Z"/>
-    <path fill="${dragon ? '#f8bd40' : '#e33445'}" d="M18 80L48 81 72 113 49 94 24 91Z"/>
-    <g transform="${mood === 'hurt' ? 'rotate(-10 59 90)' : mood === 'shout' ? 'rotate(5 60 80)' : ''}">
-    <path fill="#ffc38a" d="M35 44L63 24 95 32 100 53 98 68 92 85 79 98 65 94 41 80Q27 79 24 65 23 55 33 57Z"/>
-    <path fill="#df865e" stroke="none" d="M29 66L34 70 29 61 39 64 40 46 61 31 82 36 86 48 77 46 73 56 68 50 47 62 45 73 53 72 51 79 75 95 64 91 41 78 34 76Z"/>
-    <path fill="#9e4a3e" stroke="none" d="M28 63Q34 58 39 71L34 68 35 73Z"/>
-    <path fill="#ffe2ae" stroke="none" d="M49 71L59 74 54 76ZM73 70L80 62 82 70 86 72 80 74ZM91 68L97 65 93 71Z"/>
-    <path fill="none" stroke-width="1.5" d="M81 65L85 71 81 72M75 92L79 91"/>
-    ${eyes(dragon, mood === 'hurt')}
-    ${mouths[mood]}
-    ${dragon ? wedgeHair : windHair}
-    </g>`;
+// The key light comes from the opposing player. The far side is mirrored
+// as a whole by the versus/HUD containers.
+const wardrobes: Record<Pilot, [string, string, string]> = {
+  kouya: ['fffef0', '79bacf', 'd71f38'],
+  jirou: ['343453', '13182e', 'f68224'],
+  jin: ['eeb02c', '984833', 'fff1ae'],
+  kuroudo: ['64358d', '302754', 'fbebff'],
+  takeshi: ['c11e3c', '5f1333', 'fca02a'],
+  dan: ['152439', '0e172b', '5fe3a2'],
+  wang: ['f29925', 'a53923', 'ffe16e'],
+  satoru: ['eb3143', '7a1734', 'f6fafa'],
+  carlos: ['242034', '101326', '799df4'],
+  brad: ['433074', '211e4f', 'd3a1ff'],
+  alex: ['edf5ff', '7482a4', '307ce3'],
+};
+const faces: Record<Pilot, [string, string, string, string]> = {
+  kouya: ['ffd0a0', 'de855d', 'a44742', '4687c5'],
+  jirou: ['eaa66d', 'b75642', '853338', 'a84222'],
+  jin: ['ffd8b3', 'ed9575', 'ae4650', '5e7b9b'],
+  kuroudo: ['ffe2c8', 'f19d81', 'bd5365', '409c8d'],
+  takeshi: ['ffc38a', 'dd8057', '9b3e3a', 'd57625'],
+  dan: ['f4b484', 'c36e5b', '94334a', '4fa998'],
+  wang: ['fed399', 'df8a61', 'a54537', '8d6a42'],
+  satoru: ['ecad82', 'bd6551', '782f34', '499caa'],
+  carlos: ['c68361', '904339', '642536', '3876dc'],
+  brad: ['ffd6a7', 'ea9467', 'ae3e50', '9365a4'],
+  alex: ['f4be9a', 'c07b69', '7c4552', '618dd1'],
+};
+function jacket(p: Pilot) {
+  const [cloth, shade, trim] = wardrobes[p],
+    [skin, shadow, deep] = faces[p];
+  const neck =
+    outline(shadow, 'M37 76L74 81 81 113 55 118 33 97Z') +
+    fill(deep, 'M38 79L77 95 78 106 45 92Z') +
+    fill(skin, 'M74 98L79 109 73 107 67 101Z');
+  if (p === 'kuroudo')
+    return [
+      outline(shade, 'M2 123L7 107 27 94 45 86 76 88 108 106 117 123Z'),
+      neck,
+      outline(
+        trim,
+        'M3 122Q2 105 19 100L35 113 38 122ZM34 87L56 91 73 106 77 91 92 103 100 121 57 122Z',
+      ),
+      outline(cloth, 'M20 100L35 89Q46 110 62 123L34 123ZM87 99L104 102 120 122 99 122Z'),
+      fill(shade, 'M30 108L35 104 50 119 35 119ZM99 110L108 117 104 118Z'),
+      fill('a195ba', 'M26 115L22 122 21 110 10 109 20 104ZM50 96L79 109 57 116ZM85 104L96 114 86 112Z'),
+      outline('fffcf2', 'M35 90L37 79 74 107 58 112Z'),
+      outline('9a233d', 'M67 108L77 107 84 115 77 117 80 122 70 122 73 115 65 113Z'),
+      fill('ff986d', 'M70 109L76 109 73 111Z'),
+    ].join('');
+  if (p === 'jirou')
+    return [
+      outline(shade, 'M-3 125L1 106 26 92 32 84 81 85 87 94 113 106 124 124Z'),
+      neck,
+      outline(trim, 'M35 93Q56 111 77 103L88 123 54 123Z'),
+      fill('b6382a', 'M42 99L76 111 81 117 75 117 78 123 59 123Z'),
+      outline(
+        cloth,
+        'M-3 122L4 105 25 94 26 84 38 79 52 109 57 123ZM76 101L82 87 103 101 113 105 125 122 86 122Z',
+      ),
+      line('fece77', 'M32 85L50 122M81 100L92 123', 1.7),
+      fill('5b5978', 'M9 104L26 98 25 103 5 111ZM29 91L35 104 33 104ZM89 97L107 106 105 109Z'),
+      fill(shade, 'M8 123L16 111 18 119 33 108 29 115 40 122ZM99 107L115 122 103 122Z'),
+      line(ink, 'M26 95L35 103M92 104L98 121'),
+    ].join('');
+  if (p === 'jin')
+    return [
+      outline(shade, 'M0 124L8 106 34 94 85 94 108 104 118 123Z'),
+      neck,
+      outline(cloth, 'M8 122L22 95 19 83 49 83 77 98 84 94 96 102 92 113 105 122Z'),
+      fill('ffda70', 'M24 89L47 90 69 104 43 97 60 106 31 98Z'),
+      fill(shade, 'M20 99L49 110 84 108 90 104 83 115 28 119Z'),
+      outline('526157', 'M22 99L39 105 41 125 28 125ZM90 107L99 101 105 122 93 122Z'),
+      outline(trim, 'M28 108L39 111 39 119 29 117ZM92 110L101 107 102 116 93 118Z', 1.2),
+      line('794848', 'M31 112L37 114M95 113L99 112', 2),
+    ].join('');
+  if (p === 'wang')
+    return [
+      outline(shade, 'M1 123L8 104 38 90 79 89 108 104 120 123Z'),
+      neck,
+      outline(cloth, 'M3 123L9 107 33 95 55 88 83 93 101 103 116 123Z'),
+      fill(shade, 'M89 104L110 114 114 123 68 123 41 114 68 116Z'),
+      outline('24324e', 'M34 81L80 82 90 101 83 108 57 110 34 100Z'),
+      fill(
+        '151328',
+        'M10 108L33 102 18 110 45 108 20 116 30 118 5 123ZM89 102L98 103 93 110 107 107 101 116 92 121Z',
+      ),
+      line('ffdb70', 'M35 96Q66 112 91 101M74 106L79 122', 1.6),
+      outline(trim, 'M67 113L82 112 86 114 81 116 73 117Z', 1),
+      line('ffc756', 'M13 110L9 122M107 117L111 122', 2),
+    ].join('');
+  if (p === 'satoru')
+    return [
+      outline(shade, 'M0 124L6 103 28 86 76 84 106 99 121 123Z'),
+      neck,
+      outline(cloth, 'M0 123L5 108 25 93 50 97 73 112 86 92 108 105 118 123Z'),
+      fill(shade, 'M10 113L23 99 39 100 65 119 55 118 38 109ZM89 103L106 114 119 123 84 123Z'),
+      outline('fffef4', 'M26 92L27 79 37 80Q49 98 82 101L87 113 67 112 41 104Z'),
+      line('94ccec', 'M30 87Q54 103 82 107', 2.5),
+      fill(ink, 'M74 105L80 105 83 121 76 121Z'),
+      fill(
+        'fff',
+        'M9 113L18 107 21 115 12 121ZM21 115L30 109 33 117 25 123ZM15 122L23 117 24 123ZM28 118L46 113 55 119 34 122ZM95 110L109 113 117 121 101 118Z',
+      ),
+      line('ffd36b', 'M40 106L54 113M58 115L65 118', 2.5),
+    ].join('');
+  if (p === 'carlos')
+    return [
+      outline(shade, 'M-1 123L5 107 23 95 34 74 91 72 113 88 117 121Z'),
+      neck,
+      outline(cloth, 'M-1 122L4 106 18 100 10 80 51 91 71 111 99 85 111 84 103 103 119 123Z'),
+      fill(shade, 'M12 83L47 96 67 116 33 107 17 94ZM75 115L101 90 93 106 85 115Z'),
+      fill(trim, 'M15 85L41 92 61 109 35 97 40 101 20 90ZM94 96L108 86 100 99 98 97 88 107Z'),
+      outline('3e5087', 'M7 112L36 109 60 122 31 118 39 123 22 123Z'),
+      fill('8fdfff', 'M16 88L38 96 29 95ZM98 95L106 89 99 95ZM11 113L30 111 39 115Z'),
+    ].join('');
+  const peaked = p === 'kouya' || p === 'takeshi' || p === 'alex';
+  return [
+    outline(shade, 'M12 122L26 96 64 81 104 81 94 100 108 109 118 122Z'),
+    fill(trim, 'M82 104L95 85 100 84 92 98Z'),
+    neck,
+    outline(p === 'kouya' ? 'ffd042' : '1c2538', 'M40 88L74 111 78 98 91 122 51 122Z'),
+    outline(cloth, 'M2 122L11 105 34 94 56 101 78 122ZM83 122L90 94 109 106 120 122Z'),
+    fill(
+      shade,
+      'M5 122L20 110 16 118 37 112 31 106 55 115 49 103 73 122ZM91 122L95 104 98 115 108 111 101 118 116 122Z',
+    ),
+    fill('fff', 'M16 104L27 100 22 105 11 109ZM99 101L110 107 111 111Z'),
+    peaked
+      ? outline(cloth, 'M13 82L43 85 73 119 49 107 36 107Z') +
+        outline(trim, 'M13 82L44 81 68 112 43 93 23 89Z') +
+        fill(shade, 'M23 91L42 96 58 109 37 100Z') +
+        fill('fff3b8', 'M26 85L41 84 45 88Z')
+      : outline(shade, 'M25 94L25 76 42 79 72 110 78 121 53 102Z') +
+        fill(
+          trim,
+          'M27 81L45 87 58 102 40 90 28 89ZM12 107L28 100 33 102 10 112ZM96 107L99 111 110 108 104 104Z',
+        ),
+    p === 'alex' ? line('415885', 'M18 101L28 112 23 116M32 107L43 120M105 111L101 117', 2.5) : '',
+    p === 'brad'
+      ? outline('ffcb60', 'M40 101L45 107 53 107 47 113 49 121 41 117 35 120 36 113 30 108 37 108Z', 1.2)
+      : '',
+  ].join('');
 }
 
+function eyes(p: Pilot, m: Mood) {
+  const [, shadow, deep, iris] = faces[p];
+  const broad = p === 'jirou' || p === 'alex';
+  const young = p === 'kouya' || p === 'jin' || p === 'wang';
+  const hurt = m === 'hurt',
+    win = m === 'win',
+    shout = m === 'shout';
+  const brows = fill(
+    p === 'kuroudo' ? '976238' : ink,
+    broad
+      ? 'M42 46L70 53 76 58 67 57 44 52ZM85 56L96 43 100 47 92 55Z'
+      : win
+        ? 'M42 48Q56 39 76 55L67 51Q55 46 42 51ZM85 54Q91 43 98 42L99 46 94 46Z'
+        : 'M44 43Q55 46 71 54L76 58 68 56 46 47ZM85 56L98 41 99 45 90 55Z',
+  );
+  if (hurt)
+    return (
+      brows +
+      fill(ink, 'M43 55L70 60 74 63 51 67 67 62 46 59ZM88 60L99 54 98 58 92 61 98 65 88 63Z') +
+      line(deep, 'M54 68L61 67M66 63L70 65M92 64L97 67', 0.8) +
+      outline('c5efff', 'M32 51Q39 60 33 59Q29 58 32 51Z', 0.7)
+    );
+  if (win && (p === 'jin' || p === 'jirou' || p === 'wang' || p === 'brad'))
+    return brows + fill(ink, 'M45 64Q57 42 74 64Q56 50 45 64ZM87 61Q96 46 100 60Q95 54 87 61Z');
+  const h =
+    (young ? 1 : p === 'takeshi' || broad ? 0.6 : p === 'kuroudo' ? 0.69 : 0.79) +
+    (shout ? 0.13 : 0) -
+    (win ? 0.1 : 0);
+  const back = 'M46 53Q58 50 73 60L69 68 57 69Q49 66 46 53ZM87 59L98 51Q100 63 93 66L88 65Z';
+  return (
+    brows +
+    `<g transform="translate(0 ${60 * (1 - h)}) scale(1 ${h})">` +
+    fill('fffefa', back) +
+    fill('aea5c2', 'M47 53Q57 50 72 60Q58 55 49 59ZM88 59L98 51 99 56Z') +
+    outline(iris, 'M55 54L71 59Q70 69 64 69 54 69 55 54ZM90 57L98 52Q99 65 94 66L91 64Z', 1.2) +
+    fill('11132d', 'M58 55L70 59Q69 66 65 65 59 64 58 55ZM92 56L98 53 97 61 94 63Z') +
+    fill('ffedbe', 'M59 65Q62 67 65 66Q62 70 59 65ZM93 63L96 62 94 65Z') +
+    fill(
+      'fff',
+      'M64 59a2.3 2.3 0 1 0 4.6 0 2.3 2.3 0 1 0-4.6 0M94 57a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0',
+    ) +
+    fill(ink, 'M43 51Q57 48 75 61Q56 53 48 55L53 65ZM86 60L100 48 98 60 97 54Z') +
+    line(ink, 'M54 68L65 69M87 62L89 65M97 62L95 65', 1.1) +
+    line(shadow, 'M53 71L61 72M94 68L98 66', 0.8) +
+    '</g>'
+  );
+}
+const specs =
+  outline('354368', 'M30 55L47 55 47 59 31 58Z') +
+  line('2b223e', 'M77 61Q82 56 86 59', 2) +
+  line(
+    '211b30',
+    'M77 60A16 16 0 1 1 45 60A16 16 0 1 1 77 60ZM104 58A10 14 0 1 1 84 58A10 14 0 1 1 104 58Z',
+    1.85,
+  ) +
+  fill('fff', 'M48 58Q50 47 61 46L54 50ZM86 57Q86 49 95 46L90 51ZM73 66L71 70 65 74Z');
+const mouth: Record<Mood, string> = {
+  focus: line(ink, 'M68 82L74 80 85 80', 1.3),
+  win: outline('fff', 'M62 79Q76 84 90 75L82 84Q70 90 62 79Z', 1.3),
+  hurt:
+    outline('fff', 'M61 83L66 80 85 76 89 82 85 81 62 86Z', 1.35) +
+    line('713238', 'M66 81L66 83M82 78L84 80', 0.9),
+  shout:
+    outline('701535', 'M61 81L67 77 89 75 86 87 73 91Z', 1.4) +
+    fill('fff', 'M63 81L68 78 88 76 86 79 68 83Z') +
+    fill('ff7874', 'M71 87Q78 82 86 84L85 86 73 90Z') +
+    fill('ffb198', 'M75 86L82 85 79 87Z'),
+};
+function head(p: Pilot, m: Mood) {
+  const [skin, shadow, deep] = faces[p];
+  const broad = p === 'jirou' || p === 'alex';
+  const jaw = broad
+    ? 'M34 44L73 19 97 28 103 64 102 84 94 97 73 100 39 81'
+    : p === 'jin' || p === 'brad'
+      ? 'M34 44L64 24 96 28 102 52 99 67Q105 85 81 96 61 97 41 79'
+      : p === 'kuroudo' || p === 'carlos'
+        ? 'M35 45L64 24 96 28 100 53 97 69 93 82 79 99 42 80'
+        : p === 'satoru' || p === 'takeshi'
+          ? 'M34 44L64 24 96 28 101 53 98 66 97 80 85 97 72 97 40 80'
+          : 'M34 44L64 24 96 28 100 53 98 68 92 84 79 98 65 94 40 80';
+  const scale = p === 'jin' ? 0.94 : broad ? 1.012 : 1;
+  const tilt =
+    { focus: -2, shout: 4, win: -6, hurt: -8 }[m] +
+    (p === 'kuroudo' || p === 'dan' ? -3 : p === 'carlos' || p === 'brad' ? 2 : 0);
+  const leader = p === 'kuroudo' || p === 'dan' || p === 'takeshi' || p === 'carlos';
+  const lips =
+    m === 'win' && leader
+      ? line(ink, 'M62 78Q72 86 89 77', 1.6) + fill('fff1de', 'M69 79L79 78 82 80 71 80Z')
+      : m === 'focus' && (p === 'wang' || p === 'brad')
+        ? line(ink, 'M65 77Q76 83 88 78', 1.3)
+        : m === 'shout' && broad
+          ? '<g transform="translate(-18 -11) scale(1.25 1.14)">' + mouth[m] + '</g>'
+          : mouth[m];
+  const cheeks =
+    p === 'wang'
+      ? fill('b94431', 'M42 67L54 74 43 72ZM43 74L54 78 46 78ZM90 71L97 65 96 70Z')
+      : p === 'brad'
+        ? fill('be5940', 'M50 68L53 71 49 70ZM55 71L58 73 55 73ZM48 72L52 74 49 74ZM91 69L94 68 93 72Z')
+        : p === 'satoru'
+          ? line('b54d43', 'M49 69L63 73 M47 71L60 75', 1.7)
+          : p === 'alex'
+            ? outline('dde5ee', 'M26 76L33 76 31 83 28 83Z', 1.2)
+            : '';
+  return (
+    `<g transform="translate(${broad ? -5 : 0} ${96 * (1 - scale)}) scale(${scale}) rotate(${tilt} 62 83)">` +
+    outline(skin, jaw + 'Q27 80 24 65Q22 55 34 58Z') +
+    fill(
+      shadow,
+      'M28 66L35 71 29 61 39 65 36 44 60 28 93 27 89 40 79 48 72 45 74 53 67 48 46 60 44 72 53 71 50 78 76 95 65 93 39 79 32 75Z',
+    ) +
+    fill(deep, 'M27 64Q34 57 39 72L33 67 35 73Z') +
+    fill('fff0c5', 'M49 71L60 74 55 76ZM74 71L80 63 82 70 86 72 80 74ZM91 68L97 65 93 71Z') +
+    fill(shadow, 'M79 67L83 71 77 73 82 75 72 75ZM72 86L78 88 84 85 80 90Z') +
+    line(deep, 'M79 66L85 71 81 73M75 92L79 91', 1.15) +
+    eyes(p, m) +
+    lips +
+    cheeks +
+    hair[p] +
+    (p === 'jin' ? specs : '') +
+    '</g>'
+  );
+}
+
+const cache = new Map<string, string>();
 export function pilotPortrait(gearId: string, mood: Mood = 'focus') {
-  const side = team(gearId);
-  return `<svg class="pilot-portrait" viewBox="0 0 120 120" aria-hidden="true">
-    <g stroke="#120f26" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-    ${side === 'neutral' ? helmet : rival(side === 'dragon', mood)}
-    </g></svg>`;
+  const pilot = pilots[gearId] ?? 'kouya',
+    key = pilot + mood;
+  let portrait = cache.get(key);
+  if (!portrait) {
+    const back =
+      pilot === 'kuroudo'
+        ? outline('a07333', 'M12 57L89 19 109 63 88 96 54 89 16 90Z')
+        : pilot === 'carlos'
+          ? outline('201c36', 'M19 54L89 29 98 68 105 92 14 96Z')
+          : '';
+    portrait = `<svg class="pilot-portrait" viewBox="0 0 120 120" aria-hidden="true"><g stroke="#${ink}" stroke-linecap="round" stroke-linejoin="round">${back}${jacket(pilot)}${head(pilot, mood)}</g></svg>`;
+    cache.set(key, portrait);
+  }
+  return portrait;
 }

@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { CameraDirector } from '../src/camera/cameraDirector.ts';
 import { gears } from '../src/sim/data/gears.ts';
+import { createWorld } from '../src/sim/game/world.ts';
+import { contactYaw, contactProfile } from '../src/sim/physics/contact.ts';
+import { bankHeight } from '../src/sim/physics/bowlSdf.ts';
 import type { World, GearState } from '../src/sim/types.ts';
 
 const camera = new PerspectiveCamera(50, 390 / 844, 0.08, 180);
@@ -145,3 +148,140 @@ for (const aspect of [390 / 844, 844 / 390]) {
   for (const f of fighters) visible(camera, f);
 }
 console.log('Delayed launch delivery at the near bank passed in both orientations.');
+
+// Test entire mechanical silhouettes, including the leading weapon and the
+// trailing blade. Seeing only the center point does not make a clear replay.
+function assertSafe(f: GearState, label: string) {
+  const yaw = contactYaw(f);
+  const s = Math.sin(yaw),
+    c = Math.cos(yaw);
+  const point = new Vector3();
+  const check = (x: number, y: number, z: number) => {
+    point.set(f.x + c * x + s * z, f.y + y, f.z + c * z - s * x).project(camera);
+    if (!(Math.abs(point.x) < 0.975 && point.y < 0.76 && point.y > -0.72 && point.z < 1 && point.z > -1))
+      assert.fail(`${label} ${f.id} outside safe bounds: ${point.toArray()}`);
+  };
+  for (const part of contactProfile(f).parts) {
+    check(part.x - part.r, 0.2, part.z);
+    check(part.x + part.r, 0.2, part.z);
+    check(part.x, 0.2, part.z - part.r);
+    check(part.x, 0.2, part.z + part.r);
+  }
+  check(0, 1, -0.78);
+  check(0, 0, 0);
+}
+
+for (const aspect of [390 / 844, 844 / 390, 360 / 800, 16 / 9]) {
+  camera.aspect = aspect;
+  camera.updateProjectionMatrix();
+  for (let i = 0; i < 5; i++) {
+    // The edge of the rail, the stage with moving obstacles and both
+    // championship spin blocks all need a clear approach at replay speed.
+    const tape = createWorld([8, 1], i);
+    const [a, b] = tape.fighters;
+    director.reset();
+    director.mode = i === 1 ? 'TACTICAL' : 'FULL';
+    director.reducedMotion = i === 3;
+    for (let j = 0; j < 150; j++) {
+      tape.time = j / 60;
+      a.x = Math.sin(j * 0.02) * 2.5;
+      b.x = Math.cos(j * 0.06) * 2 + 2.7;
+      a.z = Math.min(7.8, -6 + 0.12 * j);
+      b.z = Math.min(7.8, 0.08 * j - 1);
+      a.y = bankHeight(a.x, a.z);
+      b.y = bankHeight(b.x, b.z);
+      a.yaw = j * 0.15;
+      b.yaw = j * 0.4;
+      if (j === 108) event('impact', 'SIDE SHRED');
+      if (j === 124) {
+        a.ko = 'ring-out';
+        event('ko', 'ring-out', 0, -1);
+        event('win', 'ring-out', 1, -1);
+      }
+      if (j >= 124) {
+        a.y = 1 + (j - 124) * 0.13;
+        a.z += (j - 124) * 0.24;
+      }
+      director.update(tape, 1 / 60, true);
+      for (const f of tape.fighters) {
+        assertSafe(f, 'Replay');
+        // Sample the actual camera-to-axle ray crossing the near bank.
+        if (!f.ko && tape.arena.id === 'tobita') {
+          const eye = camera.position;
+          for (let step = 1; step <= 24; step++) {
+            const t = step / 24;
+            const y = (1 - t) * (f.y + 0.2) + t * eye.y;
+            assert.ok(
+              y > bankHeight(f.x + (eye.x - f.x) * t, f.z + (eye.z - f.z) * t),
+              'No bank masking the axle',
+            );
+          }
+        }
+      }
+      assert.equal(director.zenith, null);
+    }
+  }
+  director.mode = 'FULL';
+  director.reducedMotion = false;
+  for (const id of [0, 1]) {
+    for (let edge = 0; edge < 12; edge++) {
+      const w = createWorld([1, 8], 0);
+      const winner = w.fighters[id];
+      const loser = w.fighters[1 - id];
+      const angle = (edge * Math.PI) / 6;
+      director.reset();
+      winner.x = Math.sin(angle) * 8;
+      winner.z = Math.cos(angle) * 8;
+      winner.y = bankHeight(winner.x, winner.z);
+      winner.yaw = 2.4 * angle;
+      loser.x = winner.x + Math.sin(winner.yaw + 0.74) * 2.1;
+      loser.z = winner.z + Math.cos(winner.yaw + 0.74) * 2.1;
+      loser.y = bankHeight(loser.x, loser.z);
+      loser.ko = 'destruction';
+      director.update(w, 1 / 60);
+      event('ko', 'destruction', loser.id, -1);
+      event('win', 'destruction', winner.id, -1);
+      for (let j = 0; j < 108; j++) {
+        director.update(w, 1 / 60);
+        assert.equal(director.shot, 'VICTORY_HERO_SKID');
+        assertSafe(winner, 'Winner');
+        const v = new Vector3(winner.x, winner.y + 0.4, winner.z).project(camera);
+        assert.ok(Math.abs(v.x) < 0.18 && Math.abs(v.y) < 0.18, 'Winner is centered');
+        const ex = camera.position.x - winner.x,
+          ez = camera.position.z - winner.z;
+        const dx = loser.x - winner.x,
+          dz = loser.z - winner.z;
+        if (ex * dx + ez * dz > 0)
+          assert.ok(
+            Math.abs(ex * dz - ez * dx) > 1.2 * Math.hypot(ex, ez),
+            'No disabled rival in foreground',
+          );
+      }
+    }
+  }
+}
+// The eliminated far-side pair must not dictate the replay zoom.
+const royale = createWorld([1, 8, 3, 5]);
+royale.fighters[0].ko = royale.fighters[1].ko = 'ring-out';
+royale.fighters[0].x = 42;
+royale.fighters[1].z = -50;
+director.reset();
+director.update(royale, 1 / 60, true);
+assertSafe(royale.fighters[2], 'Royale');
+assertSafe(royale.fighters[3], 'Royale');
+assert.ok(camera.position.length() < 24);
+director.reset();
+event('win', 'Draw', 0, -1);
+frames(2);
+assert.equal(director.shot, 'BROADCAST_ESTABLISH');
+const team = createWorld([2, 5]);
+team.fighters[0].ko = 'destruction';
+director.reset();
+event('super-clash');
+event('ko', 'destruction', 0, -1);
+event('win', 'destruction', 1, -1);
+director.update(team, 1 / 60, false, true);
+assert.equal(director.shot, 'BROADCAST_ESTABLISH');
+assert.equal(director.zenith, null);
+for (const f of team.fighters) assertSafe(f, 'Team');
+console.log('Winning side, split team result, draw, replay framing, five stages and complete weapon extents passed.');

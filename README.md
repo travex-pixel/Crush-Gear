@@ -2,13 +2,15 @@
 
 **Pick Battle → Standard → Launch.** Garuda Phoenix drives, attacks and gets out of trouble. Watch the highlighted button. Tap Spin to dodge a charge or hold Surge during a lock. Spend full Spirit on a Signature. New profiles open against Rookie Gaiki. Existing players can start a free practice through Help → Replay guide.
 
-[Download the offline game](https://github.com/travex-pixel/Crush-Gear/raw/refs/heads/studio/smart-pilot/review/smart/Crush-Gear-Smart-Pilot.zip) · [See the machines](review/smart/roster.jpg) · [Results and limitations](SMART_PILOT.md)
+[Download the offline game](https://github.com/travex-pixel/Crush-Gear/raw/refs/heads/studio/smart-pilot/review/smart/Crush-Gear-Smart-Pilot.zip) · [Visual review](review/podium/visual-review.pdf) · [Winning replay](review/podium/replay.mp4) · [Presentation and QA](PRESENTATION.md) · [Smart Pilot](SMART_PILOT.md)
 
 Extract the ZIP and open **Crush-Gear-Smart-Pilot.html** in a WebGL2 browser. This branch has its own build. The public Pages site has a different version.
 
 **Menu music** · Tap the music note on Home or in the lobby to play the Spotify track. Minimise the player to keep browsing, or use **Stop Spotify**. **Choose audio** saves a looping song on your device. Music stops at the match intro. [Opening music setup](AUDIO.md#opening-music)
 
-![Eagle, Phoenix and Gaiki in the workshop](review/smart/trio.jpg)
+**Battle → All** shows all 15 stock machines. Tap a machine to inspect it in 3D. When a fight ends, the winner stays named from the final hit through the replay and podium.
+
+![All 15 machines in the rival chooser](review/podium/wide-picker.jpg)
 
 To experiment, go to **Garage → Parts & paint → Motor & chassis → Test run**. Practice has no effect on your career record. The optional [GearBuilder importer](GEARBUILDER.md) supports 11 verified stock mappings. The offline download contains the project's built-in machines.
 

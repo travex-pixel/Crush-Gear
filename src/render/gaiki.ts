@@ -52,6 +52,17 @@ function face(c: Casting) {
     [0.609, 0, 0.17, 0.498, 0.667],
     [0.729, 0, 0.039, 0.477, 0.528],
   ]);
+  // Dark inset splits the silver band into two facets, continuing the mask's V.
+  c.shell(black, [
+    [0.269, 0, 0.123, 0.775, 0.809, 0.84],
+    [0.388, 0, 0.101, 0.762, 0.8, 0.85],
+    [0.576, 0, 0.006, 0.682, 0.697],
+  ]);
+  c.paired(bevel, [
+    [0.303, 0.111, 0.009, 0.791, 0.813],
+    [0.39, 0.088, 0.007, 0.786, 0.805],
+    [0.568, 0.006, 0.004, 0.695, 0.708],
+  ]);
   c.shell(gilt, [
     [0.41, 0, 0.041, 0.307, 0.36],
     [0.664, 0, 0.19, 0.281, 0.389],
@@ -82,7 +93,28 @@ function face(c: Casting) {
       const lip = (z: number) => 0.559 - 0.231 * z;
       const bottom = (z: number) => 0.379 - 0.198 * z;
       const face = (z: number, y: number) => cheek(z, y, 0.006);
-      c.panel(chrome, [face(a, lip(a)), face(b, lip(b)), face(b, bottom(b)), face(a, bottom(a))]);
+      // Crown each scale. The narrow leading radius catches a moving specular
+      // stripe, the trailing bevel sinks into the next dark channel.
+      const edge = a + 0.016;
+      const crown = (z: number, y: number) => cheek(z, y, 0.016);
+      c.panel(steel, [
+        face(a, lip(a)),
+        crown(edge, lip(edge)),
+        crown(edge, bottom(edge)),
+        face(a, bottom(a)),
+      ]);
+      c.panel(chrome, [
+        crown(edge, lip(edge)),
+        face(b, lip(b)),
+        face(b, bottom(b)),
+        crown(edge, bottom(edge)),
+      ]);
+      c.panel(gilt, [
+        cheek(a, lip(a) - 0.006, 0.018),
+        cheek(b, lip(b) - 0.006, 0.018),
+        cheek(b, lip(b) + 0.007, 0.018),
+        cheek(a, lip(a) + 0.007, 0.018),
+      ]);
       c.panel(titanium, [
         face(a, bottom(a)),
         face(b, bottom(b)),
@@ -136,6 +168,8 @@ function face(c: Casting) {
     ]);
   }
   // Thin red horns with a longitudinal highlight and gold mounting cuffs.
+  // The crests tip up around the two fixed collars when the rear VT engages.
+  c.joint([0, 0.809, 0.024], [4, 0, 0]);
   c.paired(red, [
     [-0.545, 0.295, 0.008, 0.975, 1.003],
     [-0.335, 0.248, 0.049, 0.824, 0.942],
@@ -147,6 +181,7 @@ function face(c: Casting) {
     [-0.332, 0.246, 0.014, 0.927, 0.95],
     [-0.083, 0.195, 0.012, 0.816, 0.85],
   ]);
+  c.joint();
   c.paired(gilt, [
     [-0.03, 0.197, 0.064, 0.729, 0.832],
     [0.049, 0.177, 0.047, 0.756, 0.851],
@@ -206,11 +241,14 @@ export function gaikiBody(c: Casting, hasRear: boolean) {
     [-0.183, 0, 0.003, 0.878, 0.897],
   ]);
   for (const s of [-1, 1]) {
-    c.rod(titanium, [s * 0.243, 0.292, -0.88], [s * 0.243, 0.67, -0.777], 0.041);
+    c.rod(titanium, [s * 0.243, 0.292, -0.88], [s * 0.243, 0.595, -0.805], 0.041);
+    c.rod(bronze, [s * 0.243, 0.595, -0.805], [s * 0.334, 0.595, -0.805], 0.058, 0.061, 8);
     c.box(gold, [s * 0.308, 0.515, -0.377], [0.066, 0.179, 0.59], [0.19, 0, 0]);
     for (let i = 0; i < 3; i++)
       c.box(black, [s * 0.344, 0.565, -0.304 - i * 0.094], [0.015, 0.142, 0.062], [0.24, 0, 0]);
-    c.box(steel, [s * 0.285, 0.224, -0.844], [0.115, 0.066, 0.194]);
+    c.rod(graphite, [s * 0.19, 0.246, -0.843], [s * 0.324, 0.246, -0.843], 0.109, 0.085, 10);
+    c.rod(titanium, [s * 0.324, 0.246, -0.843], [s * 0.345, 0.246, -0.843], 0.075, 0.056, 10);
+    c.rod(black, [s * 0.345, 0.246, -0.843], [s * 0.349, 0.246, -0.843], 0.04, 0.04, 6);
     c.rod(steel, [s * 0.128, 0.3, -1.009], [s * 0.128, 0.638, -0.948], 0.033, 0.03, 8);
     // Red roundels sit just behind the rear wheel on individual gimbals.
     c.rod(bronze, [s * 0.374, 0.511, -0.561], [s * 0.557, 0.533, -0.581], 0.091, 0.103, 14);
@@ -222,6 +260,22 @@ export function gaikiBody(c: Casting, hasRear: boolean) {
     c.rod(bevel, [s * 0.611, 0.659, -0.625], [s * 0.611, 0.659, -0.546], 0.009, 0.009, 6);
     c.rod(bevel, [s * 0.611, 0.659, -0.546], [s * 0.611, 0.568, -0.493], 0.009, 0.011, 6);
   }
+  // Step the upper scale over a cast root and put the spacer under compression.
+  c.paired(bronze, [
+    [-0.94, 0.292, 0.045, 0.291, 0.367],
+    [-0.818, 0.329, 0.09, 0.245, 0.485],
+    [-0.578, 0.377, 0.083, 0.306, 0.52],
+    [-0.375, 0.308, 0.053, 0.399, 0.545],
+  ]);
+  c.paired(armour, [
+    [-0.973, 0.325, 0.017, 0.33, 0.356],
+    [-0.79, 0.385, 0.061, 0.309, 0.556],
+    [-0.594, 0.426, 0.043, 0.343, 0.482],
+    [-0.419, 0.367, 0.025, 0.418, 0.468],
+  ]);
+  c.box(black, [0, 0.445, -1.019], [0.273, 0.188, 0.073]);
+  for (let j = 0; j < 3; j++)
+    c.box(smoke, [0, 0.39 + j * 0.06, -1.07], [0.233, 0.023, 0.05], [0.29, 0, 0]);
   // Split shoulder armour with a recessed channel between scales.
   c.paired(armour, [
     [-1.001, 0.405, 0.03, 0.509, 0.662],
@@ -316,7 +370,8 @@ export function dragonRollers(c: Casting) {
     const center: Vec = [s * 0.396, -0.032, 0.376];
     c.rod(gold, [s * 0.171, -0.032, 0.376], [s * 0.246, -0.032, 0.376], 0.154, 0.148, 16);
     c.joint(center, [1, 0, 0]);
-    c.rod(smoke, [s * 0.228, -0.032, 0.376], [s * 0.584, -0.032, 0.376], 0.145, 0.14, 18);
+    // Deep flutes and offset end collars keep all three lobes legible in motion.
+    c.rod(black, [s * 0.228, -0.032, 0.376], [s * 0.584, -0.032, 0.376], 0.109, 0.106, 12);
     for (let i = 0; i < 3; i++) {
       const a = (i * Math.PI * 2) / 3;
       const at = (x: number, r: number): Vec => [
@@ -324,7 +379,9 @@ export function dragonRollers(c: Casting) {
         -0.032 + Math.sin(a) * r,
         0.376 + Math.cos(a) * r,
       ];
-      c.rod(graphite, at(0.233, 0.087), at(0.601, 0.087), 0.086, 0.082, 8);
+      c.rod(smoke, at(0.233, 0.087), at(0.601, 0.087), 0.086, 0.082, 10);
+      c.rod(titanium, at(0.265, 0.087), at(0.285, 0.087), 0.091, 0.088, 10);
+      c.rod(graphite, at(0.556, 0.087), at(0.596, 0.087), 0.088, 0.086, 10);
       c.rod(titanium, at(0.598, 0.087), at(0.608, 0.087), 0.079, 0.071, 8);
       c.rod(black, at(0.608, 0.087), at(0.61, 0.087), 0.058, 0.06, 10);
       c.rod(steel, at(0.294, 0.171), at(0.545, 0.166), 0.008, 0.007, 6);

@@ -1,15 +1,6 @@
 // Original aero kits. +Z runs along the nose, with the front carriage in
 // pivot space. Thin markings and cut lines batch into each fixed shell.
-import {
-  Casting,
-  type Coat,
-  type Vec,
-  graphite,
-  steel,
-  titanium,
-  ivory,
-  gold,
-} from './gearGeometry.ts';
+import { Casting, type Coat, type Vec, graphite, steel, titanium, ivory, gold } from './gearGeometry.ts';
 
 const carbon: Coat = [0x121826, 0.47, 0.43];
 const violet: Coat = [0x6127bb, 0.27, 0.32];
@@ -55,7 +46,7 @@ function tornado(front: Casting, phantom: boolean) {
       [0.708, 0.352, 0.011, -0.028, -0.002],
     ]);
   }
-  const radialScale = phantom ? 0.47 : 0.68;
+  const radialScale = phantom ? 0.56 : 0.76;
   front.place([0, 0, 0], [radialScale, radialScale, 1]);
   front.rod(graphite, [0, 0, -0.32], [0, 0, 0.107], 0.143, 0.184, 14);
   front.rod(steel, [0, 0, 0.075], [0, 0, 0.118], 0.193, 0.196, 16);
@@ -64,6 +55,16 @@ function tornado(front: Casting, phantom: boolean) {
   // Two helical lands with a bevel on the leading cutting edge. The
   // recess between the lands exposes the spinning gunmetal core.
   front.joint([0, 0, 0.17], [0, 0, 1]);
+  // The moving chuck catches the light independently of the coloured lands.
+  for (let i = 0; i < 8; i++) {
+    const a = (Math.PI * i) / 4;
+    front.box(
+      i % 2 ? graphite : steel,
+      [0.167 * Math.cos(a), 0.167 * Math.sin(a), 0.213],
+      [0.027, 0.069, 0.066],
+      [0, 0, a],
+    );
+  }
   front.rod(phantom ? graphite : titanium, [0, 0, 0.17], [0, 0, 0.98], 0.142, 0.004, 16);
   for (let arm = 0; arm < 2; arm++) {
     const point = (t: number, offset: number, height: number): Vec => {
@@ -119,6 +120,27 @@ function exhaust(c: Casting, side: number) {
   }
   bore(amber, -1.178, -1.204, 0.041, 0.023);
   c.joint();
+}
+
+// Recessed, raked intake louvers on the broad delta shoulders. The grooves
+// are part of the shell batch, so they remain visible at grazing angles.
+function intakes(body: Casting, phantom: boolean) {
+  for (const s of [-1, 1]) {
+    const x = phantom ? 0.399 : 0.383;
+    const z = phantom ? -0.644 : -0.366;
+    const y = phantom ? 0.774 : 0.713;
+    const skew = phantom ? 0.43 : 0.115;
+    body.box(carbon, [s * x, y, z], [0.133, 0.048, 0.309], [skew, 0, 0]);
+    for (let i = -1; i <= 1; i++) {
+      const t = i * 0.081;
+      body.box(
+        phantom ? lavender : violet,
+        [s * x, y + 0.03 - t * Math.sin(skew), z + t * Math.cos(skew)],
+        [0.152, 0.024, 0.048],
+        [skew + 0.33, 0, 0],
+      );
+    }
+  }
 }
 
 function shooting(body: Casting, front: Casting, phantom: boolean) {
@@ -201,6 +223,20 @@ function shooting(body: Casting, front: Casting, phantom: boolean) {
       [0.601, 0, 0.071, 0.459, 0.567],
       [0.83, 0, 0.011, 0.424, 0.472],
     ]);
+    // Thin frost-blue speed flash over the ivory pods, continuing onto
+    // the violet tails. Bordered panels preserve contrast under bright lights.
+    body.paired(midnight, [
+      [-0.318, 0.506, 0.013, 0.528, 0.627],
+      [-0.115, 0.548, 0.036, 0.479, 0.607],
+      [0.382, 0.516, 0.019, 0.427, 0.489],
+      [0.531, 0.409, 0.004, 0.406, 0.428],
+    ]);
+    trim(body, ice, [
+      [-0.277, 0.477, 0.647, 0.006],
+      [-0.202, 0.455, 0.635, 0.044],
+      [0.373, 0.397, 0.542, 0.015],
+      [0.563, 0.32, 0.477, 0.003],
+    ]);
     for (const s of [-1, 1]) exhaust(body, s);
   } else {
     // Rounded blue canopy, red lower sill and a tall, single pedestal
@@ -224,22 +260,41 @@ function shooting(body: Casting, front: Casting, phantom: boolean) {
       [-0.643, 0.419, 0.086, 0.535, 0.75],
       [-0.539, 0.457, 0.012, 0.569, 0.734],
     ]);
+    // Bordered spear graphics wrap around the raised shoulders. A dark
+    // lip between the sill and cowl makes the two cast pieces legible.
+    body.paired(midnight, [
+      [-1.05, 0.445, 0.032, 0.454, 0.592],
+      [-0.759, 0.535, 0.049, 0.445, 0.624],
+      [-0.34, 0.494, 0.05, 0.474, 0.631],
+      [0.177, 0.436, 0.039, 0.438, 0.566],
+      [0.548, 0.313, 0.017, 0.383, 0.465],
+    ]);
+    body.paired(amber, [
+      [-1.025, 0.46, 0.013, 0.538, 0.586],
+      [-0.756, 0.539, 0.048, 0.493, 0.626],
+      [-0.521, 0.532, 0.034, 0.536, 0.654],
+      [-0.343, 0.505, 0.034, 0.548, 0.596],
+      [0.183, 0.447, 0.017, 0.49, 0.529],
+      [0.507, 0.326, 0.003, 0.442, 0.458],
+    ]);
     for (const s of [-1, 1]) {
-      for (let i = 0; i < 4; i++)
+      // Chamfered collars seat the silver side pods in the red valance.
+      body.rod(graphite, [s * 0.228, 0.279, 0.479], [s * 0.257, 0.262, 0.741], 0.098, 0.087, 12);
+      body.rod(gold, [s * 0.257, 0.262, 0.737], [s * 0.259, 0.256, 0.782], 0.09, 0.078, 12);
+      body.rod(steel, [s * 0.258, 0.257, 0.777], [s * 0.259, 0.253, 0.87], 0.068, 0.061, 12);
+      body.rod(titanium, [s * 0.259, 0.253, 0.87], [s * 0.264, 0.244, 1.053], 0.085, 0.003, 8);
+      // Raised nose slots. Previous louvers were buried inside the fender.
+      for (let i = 0; i < 4; i++) {
         body.box(
           carbon,
-          [s * 0.383, 0.565 - i * 0.032, 0.202 + i * 0.067],
-          [0.14, 0.031, 0.031],
-          [0.06, s * 0.361, 0],
+          [s * (0.351 - i * 0.016), 0.602 - i * 0.018, 0.189 + i * 0.073],
+          [0.132 - i * 0.011, 0.024, 0.03],
+          [0.24, s * 0.23, 0],
         );
-      body.rod(steel, [s * 0.228, 0.279, 0.544], [s * 0.259, 0.253, 0.87], 0.067, 0.061, 10);
-      body.rod(titanium, [s * 0.259, 0.253, 0.87], [s * 0.264, 0.244, 1.053], 0.085, 0.003, 8);
-      body.panel(amber, [
-        [s * 0.57, 0.603, -0.869],
-        [s * 0.568, 0.643, -0.722],
-        [s * 0.493, 0.541, -0.219],
-        [s * 0.472, 0.472, 0.208],
-      ]);
+      }
+      body.rod(graphite, [s * 0.354, 0.524, -0.862], [s * 0.354, 0.538, -1.117], 0.103, 0.098, 12);
+      body.rod(steel, [s * 0.354, 0.538, -1.114], [s * 0.354, 0.538, -1.172], 0.102, 0.083, 12);
+      body.rod(carbon, [s * 0.354, 0.538, -1.172], [s * 0.354, 0.538, -1.18], 0.068, 0.065, 12);
     }
     body.shell(glass, [
       [-0.303, 0, 0.164, 0.676, 0.799],
@@ -247,6 +302,12 @@ function shooting(body: Casting, front: Casting, phantom: boolean) {
       [0.093, 0, 0.243, 0.577, 0.826],
       [0.323, 0, 0.186, 0.504, 0.736],
       [0.539, 0, 0.091, 0.452, 0.59],
+    ]);
+    trim(body, ice, [
+      [-0.239, 0.072, 0.83, 0.004],
+      [-0.134, 0.076, 0.876, 0.023],
+      [0.093, 0.095, 0.831, 0.012],
+      [0.287, 0.071, 0.756, 0.004],
     ]);
     body.paired(scarlet, [
       [-0.456, 0.181, 0.017, 0.729, 0.793],
@@ -264,6 +325,8 @@ function shooting(body: Casting, front: Casting, phantom: boolean) {
       [-1.03, 0, 0.077, 0.494, 1.018],
       [-0.918, 0, 0.042, 0.56, 0.661],
     ]);
+    body.rod(graphite, [-0.297, 0.935, -1.063], [0.297, 0.935, -1.063], 0.046, 0.046, 10);
+    body.joint([0, 0.935, -1.063], [3, 0, 0]);
     body.shell(midnight, [
       [-1.249, 0, 0.548, 0.954, 1.039, 0.94],
       [-1.036, 0, 0.548, 0.917, 1.002, 0.94],
@@ -279,7 +342,14 @@ function shooting(body: Casting, front: Casting, phantom: boolean) {
       [-1.034, 0.536, 0.024, 0.884, 1.043],
       [-0.876, 0.429, 0.01, 0.896, 0.938],
     ]);
+    trim(body, ivory, [
+      [-1.239, 0.459, 1.042, 0.016],
+      [-1.036, 0.425, 1.006, 0.021],
+      [-0.936, 0.311, 0.962, 0.005],
+    ]);
+    body.joint();
   }
+  intakes(body, phantom);
   tornado(front, phantom);
 }
 

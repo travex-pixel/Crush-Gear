@@ -34,7 +34,16 @@ export class Session {
   remaining = 0;
   wins = [0, 0, 0, 0];
   patched = false;
+  // The last bout and the series can have different winners in team matches.
+  private readonly lastWin = [-1,-1,-1,-1];
+  get winningGear() {
+    return gears[this.lastWin[this.winner]] ?? this.world.fighters[this.winner]?.gear;
+  }
+  roundWinner = -1;
   winner = -1;
+  get matchComplete() {
+    return this.complete;
+  }
   reason = '';
   tip = '';
   seed: number;
@@ -115,6 +124,7 @@ export class Session {
       s.tier = this.ladder.tier;
     }
     this.wins.fill(0);
+    this.lastWin.fill(-1);
     this.wear.fill(0);
     this.patched = false;
     this.round(1);
@@ -131,7 +141,8 @@ export class Session {
     this.remaining = 2.8;
     this.clock = 90;
     this.launchAttempt = false;
-    this.winner = -1;
+    this.complete = false;
+    this.roundWinner = this.winner = -1;
     this.reason = '';
     this.exposedHits = this.unusedSpirit = this.signatureCount = 0;
     for (const f of w.fighters) {
@@ -257,7 +268,7 @@ export class Session {
       }
     const enemy = w.fighters[1],
       owner = w.fighters[0];
-    this.winner = last;
+    this.roundWinner = this.winner = last;
     this.reason = last < 0 ? 'Draw' : alive > 1 ? 'Time decision' : 'KO';
     if (last >= 0 && alive <= 1) {
       for (let i = w.events.count - 1; i >= Math.max(0, w.events.count - 256); i--) {
@@ -268,7 +279,10 @@ export class Session {
         }
       }
     }
-    if (last >= 0) this.wins[last]++;
+    if (last >= 0) {
+      this.wins[last]++;
+      this.lastWin[last] = gears.findIndex(g => g.id === w.fighters[last].gear.id);
+    }
     this.complete =
       this.quick ||
       s.mode === 'royale' ||

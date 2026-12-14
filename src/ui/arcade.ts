@@ -13,7 +13,11 @@ import type { Actions } from './actions.ts';
 import { asset } from '../render/assetManifest.ts';
 import type { Exhibit } from '../render/showroom.ts';
 import { FightDeck } from './fightDeck.ts';
+import { casting, catalog, gearIndex } from './machineCard.ts';
+import { showVerdict } from './verdict.ts';
+import { outcome } from './outcome.ts';
 import '../styles/guidance.css';
+import '../styles/podium.css';
 
 const $ = (id: string) => document.getElementById(id)!;
 const icon = (path: string) =>
@@ -124,7 +128,7 @@ export class ArcadeUI {
     if (this.s.screen === 'garage')
       return this.pick ? 'choose' : this.tab === 'rival' ? 'opponent' : 'garage';
     if (this.s.screen === 'title' && this.idle < 23.5) return 'home';
-    if (this.s.screen === 'results') return this.s.winner === 0 ? 'victory' : 'defeat';
+    if (this.s.screen === 'results') return this.s.winner < 0 ? 'draw' : this.s.winner === 0 ? 'victory' : 'defeat';
     return null;
   }
   get viewingRing() {
@@ -133,11 +137,16 @@ export class ArcadeUI {
   get hero() {
     if (this.ladder) return this.s.ladder.rival;
     if (this.s.screen === 'title' && this.featured) return 1;
-    if (this.s.screen === 'results')
-      return gears.findIndex((g) => g.id === this.s.world.fighters[Math.max(0, this.s.winner)].gear.id);
+    if (this.s.screen === 'results' || this.s.screen === 'launch')
+      return gearIndex(this.s.winningGear?.id ?? this.s.world.fighters[0].gear.id);
     return this.s.screen === 'garage' && this.tab === 'rival'
       ? this.s.settings.rival
       : this.s.settings.gear;
+  }
+  get opponent() {
+    if (this.s.screen === 'results' || this.s.screen === 'launch')
+      return gearIndex(this.s.world.fighters[this.s.winner > 0 ? 0 : 1].gear.id);
+    return this.s.settings.rival;
   }
   constructor(s: Session, a: Actions, returning = false) {
     this.featured = !returning;
@@ -494,13 +503,8 @@ export class ArcadeUI {
         gears.length +
         '</b>' +
         book.collection.map((i) => btn('use:' + i, gears[i].name + ' · Equip')).join('');
-    if (kind === 'roster')
-      body =
-        '<h2>Choose ' +
-        (this.tab === 'rival' ? 'rival' : 'machine') +
-        '</h2><div class="roster-grid">' +
-        gears.map((g, i) => btn('pick:' + i, art(g.spirit) + g.name)).join('') +
-        '</div>';
+    dlg.classList.toggle('catalog', kind === 'roster');
+    if (kind === 'roster') body = catalog(this.hero, this.tab === 'rival');
     $('utilityBody').innerHTML = body;
     ink($('utilityBody'));
     if (!dlg.open) dlg.showModal();
@@ -569,8 +573,8 @@ export class ArcadeUI {
     const lineup = [-2, -1, 0, 1, 2]
       .map((d) => {
         const k = (id + count + d) % count;
-        const src = venue ? arenas[k].mural : gears[k].spirit;
-        return `<button data-do="pick:${k}" aria-label="${venue ? arenas[k].name : gears[k].name}" aria-pressed="${!d}" style="--gear:${venue ? '#55c9ff' : tone(gears[k].accent)}">${art(src)}<small>${num(k + 1)}</small></button>`;
+        const image = venue ? art(arenas[k].mural) : casting(k);
+        return `<button data-do="pick:${k}" aria-label="${venue ? arenas[k].name : gears[k].name}" aria-pressed="${!d}" style="--gear:${venue ? '#55c9ff' : tone(gears[k].accent)}">${image}<small>${num(k + 1)}</small></button>`;
       })
       .join('');
     const name = venue ? arena.name : gear.name;
@@ -686,12 +690,13 @@ export class ArcadeUI {
       c = s.settings;
     const observer = c.mode === 'spectator',
       fresh = c.mode === 'team';
+    const result = outcome(s);
     $('intermissionBody').innerHTML =
-      `<div class="pit-heading"><h2>Round ${s.world.round} · ${s.winner < 0 ? 'Draw' : s.winner === 0 ? 'Win' : 'Loss'}</h2>${btn('watch', 'Replay')}${btn('pause', 'Pause')}</div><p class="lead">${s.tip}</p><div class="pit-adjust">
+      `<div class="pit-heading"><h2>${result.headline}<small>${result.name || 'Draw'} · ${result.score}</small></h2>${btn('watch', 'Replay')}${btn('pause', 'Pause')}</div><p class="lead">${observer ? result.line : s.tip}</p><div class="pit-adjust">
  <button data-do="wheel" ${observer ? 'disabled' : ''}><small>Wheels</small><b>${wheels[c.wheel]}</b></button>
  <button data-do="vt" ${observer ? 'disabled' : ''}><small>VT bias</small><b>${biases[c.vt]}</b></button>
  <button data-do="patch" ${s.patched || observer || fresh || s.incomingWear <= 0 ? 'disabled' : ''}><small>Wear ${s.incomingWear}%</small><b>${fresh ? 'Fresh gear' : s.patched ? 'Patched' : 'Patch −25'}</b></button>
- </div>${primary('go', 'Fight now <span id="pitClock"></span>')}`;
+ </div>${primary('go', (observer ? 'Next round ' : 'Fight now ') + '<span id="pitClock"></span>')}`;
     this.lastClock = -1;
   }
   private results() {
@@ -701,7 +706,8 @@ export class ArcadeUI {
       win = s.winner === 0,
       watch = s.settings.mode === 'spectator',
       cup = s.settings.mode === 'tournament';
-    const victor = s.world.fighters[s.winner]?.gear;
+    const decision = outcome(s);
+    const { victor } = decision;
     const prize = gears[c.acquired];
     const rookie = s.quick && !s.showdown && !s.practice && s.settings.tier === 1;
     const eligible = rookie && win && s.rookieWins >= 3;
@@ -737,12 +743,17 @@ export class ArcadeUI {
         ? 'Club challenge ready'
         : rookie && win
           ? s.rookieWins + ' / 3 wins to Club'
-          : s.wins.slice(0, s.world.fighters.length).join(' – ');
-    const title = s.winner < 0 ? 'Draw' : watch ? 'Winner' : win ? 'Victory' : 'Defeat';
+          : '';
+    const resultLabel = s.winner < 0 ? 'Draw' : watch ? 'Winner' : win ? 'You win' : 'You lose';
+    const victoryLine = victor ? `${decision.name} wins` : 'No winner';
+    const label = victor ? `${decision.identity} · ${victor.fighter}` : 'Match drawn';
     $('intermissionBody').innerHTML =
-      `<div class="result-copy"><small>${s.reason.replaceAll('-', ' ')} · ${summary}</small><h2>${title}</h2>
- <h3>${victor?.name || 'Time up'}</h3>
- ${s.winner < 0 ? '' : `<aside class="reaction">${pilotPortrait(watch ? victor!.id : s.world.fighters[0].gear.id, watch || win ? 'win' : 'hurt')}<i>${pilotLine(watch ? victor!.id : s.world.fighters[0].gear.id, watch || win ? 'win' : 'loss')}</i></aside>`}
+      `<div class="result-copy" data-side="${decision.side}">
+ <small>${decision.line}${summary ? ' · ' + summary : ''}</small>
+ <h2>${resultLabel}</h2>
+ <div class="podium-name">${victor ? pilotPortrait(victor.id, 'win') : ''}
+ <div><h3>${victoryLine}</h3><small>${label}</small></div></div>
+ ${victor ? `<aside class="reaction"><i>“${pilotLine(victor.id, 'win')}”</i></aside>` : ''}
  ${watch || s.showdown || s.practice ? '' : `<div class="rating"><b>${grade(c.rating)}</b><span>${c.rating} / 100 &nbsp; · &nbsp; ${b.streak} streak<br>${countLabel(c.counters, 'counter')} &nbsp; · &nbsp; ${countLabel(c.locks, 'lock')} won</span></div>`}
  <p>${result}</p></div>
  ${primary(cup && win ? 'tour' : 'again', cup && win ? 'Next round' : 'Rematch')}
@@ -774,6 +785,7 @@ export class ArcadeUI {
         $(k).hidden = true;
       $('intermission').classList.toggle('endcard', scene === 'results');
       document.body.dataset.page = scene;
+      showVerdict(s, scene);
       if (scene !== 'launch' && scene !== 'fight' && scene !== 'finish') this.deck.suspend();
       if (scene === 'title') {
         this.title();
@@ -793,7 +805,7 @@ export class ArcadeUI {
       }
       if (scene === 'preview') $('stopDemo').hidden = false;
       if (scene === 'replay') {
-        $('skipReplay').textContent = this.clip.recording ? 'Recording · Cancel' : 'Replay · Skip';
+        $('skipReplay').textContent = this.clip.recording ? 'Cancel clip' : 'Skip ››';
         $('skipReplay').hidden = false;
       }
       if (['pit', 'results', 'paused'].includes(scene)) {
@@ -809,6 +821,7 @@ export class ArcadeUI {
             btn('home', 'Leave match');
       }
     }
+    if (scene === 'replay') $('tapeProgress').style.transform = 'scaleX(' + s.replay.progress + ')';
     if (scene === 'pit' && this.lastClock !== Math.ceil(s.remaining))
       $('pitClock').textContent = (this.lastClock = Math.ceil(s.remaining)) + 's';
     if (scene === 'fight' || scene === 'launch' || scene === 'finish') this.deck.update(dt);

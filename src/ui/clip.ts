@@ -118,10 +118,8 @@ export class Clip {
       c.fillRect(0, 0, width, height);
       c.drawImage(view, x, y, w, h);
       if (!fx.hidden && fx.width && fx.height) c.drawImage(fx, x, y, w, h);
-      const elapsed = now - r.first;
-      if (elapsed >= 1000 || !r.label) return;
+      if (!r.label) return;
       const unit = Math.min(width, height) / 24;
-      c.globalAlpha = Math.min(1, (1000 - elapsed) / 200);
       c.font = `italic 900 ${unit}px "Barlow Condensed", sans-serif`;
       c.textBaseline = 'middle';
       const length = Math.min(width - unit * 3, c.measureText(r.label).width);

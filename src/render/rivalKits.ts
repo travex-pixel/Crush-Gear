@@ -107,8 +107,21 @@ function gougetsu(b: Casting, f: Casting) {
     [0.21, 0.4, 0.029, 0.692, 0.793],
     [0.331, 0.161, 0.048, 0.658, 0.712],
   ]);
-  b.jewel(gold, [0, 0.796, 0.31], [0.154, 0.112, 0.128]);
-  b.jewel(mint, [0, 0.828, 0.344], [0.098, 0.079, 0.105]);
+  // Raised setting at the intersection of the two crests. A flush-set
+  // crystal here disappeared into the roof of the green helmet.
+  b.jewel(gold, [0, 0.805, 0.31], [0.16, 0.122, 0.148]);
+  b.jewel(mint, [0, 0.856, 0.357], [0.095, 0.106, 0.113]);
+  for (const s of [-1, 1]) {
+    // Layered cheek guards and the three vent fins of the helmet.
+    b.rod(gold, [s * 0.361, 0.533, 0.032], [s * 0.398, 0.533, 0.032], 0.074, 0.059, 8);
+    for (let i = 0; i < 3; i++)
+      b.box(
+        i === 2 ? gold : titanium,
+        [s * (0.369 - i * 0.014), 0.506, 0.129 + i * 0.062],
+        [0.028, 0.151, 0.032],
+        [0.29, 0, s * 0.17],
+      );
+  }
   b.paired(steel, [
     [-1.185, 0.272, 0.014, 0.456, 0.547],
     [-0.942, 0.236, 0.067, 0.471, 0.643],
@@ -242,6 +255,22 @@ function tigeraid(b: Casting, f: Casting) {
     [0.659, 0.165, 0.051, 0.238, 0.468],
     [0.739, 0.144, 0.007, 0.211, 0.241],
   ]);
+  // Swept tiger stripes on the outside faces of the two ivory fins.
+  // Keep the inner pair of forehead slashes clear for the overhead view.
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const z = -0.773 + i * 0.178;
+      const x = 0.453 - i * 0.013;
+      const y = 0.967 - i * 0.042;
+      b.panel(indigo, [
+        [s * x, y, z],
+        [s * (x + 0.022), y - 0.033, z + 0.119],
+        [s * (x + 0.079), y - 0.188, z + 0.203],
+      ]);
+    }
+    bearing(b, 0.551 * s, 0.647, -0.472, 0.044, indigo);
+    b.rod(gold, [0.362 * s, 0.49, 0.239], [0.442 * s, 0.49, 0.239], 0.047, 0.032, 6);
+  }
   // Linked armour sleeves over a tail pivot that follows the stance.
   b.joint([0, 0.528, -0.598], [0, 3, 0]);
   const chain: Vec[] = [
@@ -372,6 +401,8 @@ function jiraiya(b: Casting, f: Casting) {
     [-0.615, 0.28, 0.067, 0.577, 0.768],
     [-0.108, 0.341, 0.038, 0.555, 0.683],
   ]);
+  // Independently hinged lower canards, linked to the stance servo.
+  b.joint([0, 0.509, -0.018], [3, 0, 0]);
   b.paired(titanium, [
     [-0.574, 0.683, 0.01, 0.47, 0.515],
     [-0.181, 0.525, 0.109, 0.428, 0.523],
@@ -382,13 +413,21 @@ function jiraiya(b: Casting, f: Casting) {
     [-0.231, 0.528, 0.09, 0.487, 0.607],
     [0.252, 0.352, 0.024, 0.427, 0.536],
   ]);
+  b.joint();
+  b.paired(iris, [
+    [-0.559, 0.245, 0.012, 0.714, 0.785],
+    [-0.369, 0.229, 0.022, 0.705, 0.776],
+    [0.042, 0.219, 0.006, 0.735, 0.757],
+  ]);
   for (const s of [-1, 1]) {
+    b.rod(graphite, [0.439 * s, 0.523, -0.018], [0.55 * s, 0.523, -0.018], 0.061, 0.058, 10);
+    b.rod(iris, [0.55 * s, 0.523, -0.018], [0.558 * s, 0.523, -0.018], 0.036, 0.028, 6);
     for (let i = 0; i < 3; i++)
       b.box(
         violet,
-        [s * (0.412 + 0.037 * i), 0.672 + 0.012 * i, -0.35 - 0.094 * i],
-        [0.127, 0.027, 0.038],
-        [0.082, s * 0.49, -s * 0.25],
+        [s * (0.412 + 0.026 * i), 0.689 + 0.014 * i, -0.35 - 0.094 * i],
+        [0.143, 0.031, 0.041],
+        [0.145, s * 0.38, -s * 0.15],
       );
     b.rod(graphite, [s * 0.212, 0.497, -0.456], [s * 0.292, 0.557, -0.892], 0.123, 0.117, 10);
     b.rod(steel, [s * 0.292, 0.557, -0.892], [s * 0.292, 0.557, -0.95], 0.127, 0.117, 10);
@@ -508,6 +547,21 @@ function fenrer(b: Casting, f: Casting) {
       [z + 0.394, x + 0.102, 0.034, y + 0.02, y + 0.086],
       [z + 0.582, x + 0.056, 0.015, y - 0.013, y + 0.068],
     ]);
+  }
+  // A dark ferrule and a cyan locking stud tie each pair of overlapping
+  // fur plates down to the chassis. The outer layer also carries radiator slots.
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      const x = 0.242 + i * 0.147,
+        y = 0.754 - i * 0.061;
+      bearing(b, s * x, y + 0.123, -0.726 + i * 0.241, 0.043, sky);
+      b.box(
+        marine,
+        [s * (0.535 - i * 0.02), 0.738, -0.223 + i * 0.064],
+        [0.095, 0.02, 0.028],
+        [-0.11, s * 0.24, 0],
+      );
+    }
   }
   // Split vibration plate driven at its two lower hinge pins.
   f.shell(graphite, [

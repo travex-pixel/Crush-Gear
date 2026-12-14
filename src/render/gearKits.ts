@@ -138,9 +138,35 @@ function hub(c: Casting, g: Gear) {
     }
   }
 }
+// A roll exposes the service side in close-up. Keep the access cover,
+// contacts and runners inside the original wheel envelope, in the body batch.
+function undertray(body: Casting, gear: Gear) {
+  body.joint();
+  body.place([0, 0, 0]);
+  const stripe: Coat = [gear.accent, 0.34, 0.32];
+  body.box(graphite, [0, 0.046, -0.055], [0.47, 0.041, 0.77]);
+  body.box(carbon, [0, 0.026, -0.04], [0.328, 0.008, 0.538]);
+  for (const s of sides) {
+    const x = s * 0.184;
+    body.box(titanium, [x, 0.024, -0.066], [0.028, 0.016, 0.527]);
+    body.box(stripe, [s * 0.114, 0.018, 0.123], [0.039, 0.01, 0.116], [0, s * 0.53, 0]);
+    body.box(gold, [s * 0.079, 0.024, -0.365], [0.051, 0.011, 0.073]);
+    for (const z of [-0.382, 0.27]) {
+      body.rod(steel, [x, 0.03, z], [x, 0.012, z], 0.034, 0.028, 6);
+      body.box(carbon, [x, 0.011, z], [0.035, 0.003, 0.009]);
+    }
+  }
+  for (let i = 0; i < 5; i++)
+    body.box(titanium, [0, 0.021, -0.25 + 0.057 * i], [0.235, 0.013, 0.021], [0.38, 0, 0]);
+}
+
 export function castKit(gear: Gear): Kit {
   const id = gear.id;
-  if (id === 'eagle' || id === 'black') return eagleKit(id === 'black');
+  if (id === 'eagle' || id === 'black') {
+    const kit = eagleKit(id === 'black');
+    undertray(kit.body, gear);
+    return kit;
+  }
   const body = new Casting(),
     cell = new Casting(),
     wheel = new Casting(),
@@ -155,6 +181,7 @@ export function castKit(gear: Gear): Kit {
     else if (['mirage', 'phantom', 'mach'].includes(id)) aeroKit(body, front, id);
     else rivalKit(body, front, id);
   }
+  undertray(body, gear);
   if (gear.weapon === 'BEAK_TRIDENT') {
     const rear = new Casting();
     trident(front, rear);

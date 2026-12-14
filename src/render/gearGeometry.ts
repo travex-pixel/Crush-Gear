@@ -23,6 +23,7 @@ export interface MotorUniforms {
   fade: { value: number };
   studs: { value: number };
   stance: { value: number };
+  flex: { value: number };
 }
 export function kitMaterial(uniforms: MotorUniforms) {
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1 });
@@ -36,11 +37,27 @@ export function kitMaterial(uniforms: MotorUniforms) {
       kitFade: uniforms.fade,
       kitStuds: uniforms.studs,
       kitStance: uniforms.stance,
+      kitFlex: uniforms.flex,
     });
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute vec3 finish; varying vec3 vFinish, vKitPos; attribute vec3 axle; attribute vec3 pivot; uniform float kitMotor,kitStuds,kitStance; vec3 crank(vec3 v){float l=length(axle); if(l<0.001)return v; vec3 axis=axle/l; float a=l>2.9?kitStance*.21+sin(kitMotor*.22)*.06:kitMotor*l; return v*cos(a)+cross(axis,v)*sin(a)+axis*dot(axis,v)*(1.0-cos(a));}',
+        `#include <common>
+        attribute vec3 finish, axle, pivot;
+        varying vec3 vFinish, vKitPos;
+        uniform float kitMotor, kitStuds, kitStance, kitFlex;
+        // Axle length encodes gearing. Size 3 is a limited-travel jaw or
+        // aero linkage. Size 4 is a light vane with less throw and springback.
+        vec3 crank(vec3 v) {
+          float l=length(axle);
+          if(l<0.001) return v;
+          vec3 axis=axle/l;
+          float a=kitMotor*l;
+          if(l>3.9) a=kitStance*.08+sin(kitMotor*.22)*.01+kitFlex*.075;
+          else if(l>2.9) a=kitStance*.11+sin(kitMotor*.22)*.046+kitFlex*.08;
+          float c=cos(a);
+          return v*c+cross(axis,v)*sin(a)+axis*dot(axis,v)*(1.0-c);
+        }`,
       )
       .replace(
         '#include <begin_vertex>',
@@ -86,6 +103,17 @@ export function kitMaterial(uniforms: MotorUniforms) {
       .replace(
         '#include <emissivemap_fragment>',
         '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * max(vFinish.z,0.0) + vec3(.036,.25,1.0)*kitPulse*(.045 + max(vFinish.z,0.0));',
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `// A thin clear coat catches the edge of lacquered armour. Keep
+        // reflectance in the display gamut under both studio and stadium lights.
+        float facing=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+        float polish=1.-smoothstep(.32,.67,vFinish.x);
+        outgoingLight+=vec3(.17,.21,.26)*polish*facing*facing*facing;
+        vec3 excess=max(outgoingLight-vec3(.69),vec3(0.));
+        outgoingLight=min(outgoingLight,vec3(.69))+excess/(1.+excess*3.2258);
+        #include <opaque_fragment>`,
       );
   };
   return material;
