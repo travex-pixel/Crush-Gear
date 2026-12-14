@@ -1,3 +1,4 @@
+import { waitFor } from '../combat/tactics.ts';
 import type { Command, World } from '../types.ts';
 import { canSidestep, surgeLabel } from '../combatResolver.ts';
 import { challengeRemaining, signatureCanDuel } from '../combat/challenge.ts';
@@ -64,7 +65,27 @@ export function suggestion(w: World): Suggestion | undefined {
   const rival = w.fighters[f.target];
   if (!rival || rival.ko) return;
   const challenge = challengeRemaining(w, f);
-  if (challenge) return offer(w, 'duel', 'signature', 'Tap Signature to duel!', challenge, CLASH_WINDOW);
+  if (challenge)
+    return offer(w, 'duel', 'signature', 'Tap Signature to duel!', challenge, CLASH_WINDOW);
+  if (context === 'BLOCK!') {
+    // An agile machine with a clear escape lane can gamble on the late dodge.
+    // At the bank or with heavy running gear, plant the wheels early instead.
+    if (
+      f.gear.mass >= 1.15 ||
+      rimDistance(f.x, f.z) < 2.2 ||
+      mechanics(f).slipReady > w.time + rival.phaseTime
+    )
+      return offer(
+        w,
+        'block',
+        'surge',
+        'Surge to block the hit!',
+        rival.phaseTime - DODGE_WINDOW,
+        1.15,
+      );
+    return;
+  }
+  if (mechanics(f).blockUntil > w.time) return;
   if (f.counter > 0 || mechanics(f).evasion > 0) return;
   if (canSidestep(w, f, rival))
     return offer(
@@ -78,13 +99,20 @@ export function suggestion(w: World): Suggestion | undefined {
   if (context === 'COUNTER!')
     return offer(w, 'counter', 'surge', 'Tap Surge to counter!', rival.telegraph, 0.32);
   if (f.stun) return;
-  if (rival.telegraph && !rival.phase && rival.target === f.id && f.vt !== 'REAR_SPIN')
+  if (
+    !waitFor(w, f, 'spin') &&
+    rival.telegraph &&
+    !rival.phase &&
+    rival.target === f.id &&
+    f.vt !== 'REAR_SPIN'
+  )
     return offer(w, 'guard', 'spin', 'Tap Spin to deflect!', rival.telegraph, 0.32);
   const dx = rival.x - f.x,
     dz = rival.z - f.z;
   const distance = Math.hypot(dx, dz);
   if (signatureCanDuel(f) && distance < 7.5)
     return offer(w, 'finish', 'signature', 'Spirit full · Tap Signature!');
+  if (waitFor(w, f, 'dash') > 0) return;
   const opening = Math.max(rival.opening, rival.phase === 'RECOVERY' ? rival.phaseTime : 0);
   if (opening && !f.cooldown)
     return offer(w, 'punish', 'dash', 'Rival exposed · Tap Dash!', opening, 0.65);

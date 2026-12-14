@@ -67,13 +67,19 @@ until('finish');
 assert.equal(outcome(s).side, 'win');
 assert.equal(outcome(s).cause, 'Time up · less damage');
 const portraits = new Set<string>();
+const byFighter = new Map<string, string>();
 for (const g of gears)
   for (const mood of ['focus', 'hurt', 'shout', 'win'] as const) {
     const portrait = pilotPortrait(g.id, mood);
     assert.doesNotMatch(portrait, /NaN|undefined/);
+    const key = g.fighter + mood;
+    if (byFighter.has(key)) assert.equal(portrait, byFighter.get(key), key);
+    byFighter.set(key, portrait);
     portraits.add(portrait);
   }
 assert.equal(portraits.size, 4 * new Set(gears.map((g) => g.fighter)).size);
 console.log(
-  'Pass: knockout, draw, time, team split, spectator, royale, replay consistency and 44 pilot reactions.',
+  'Pass: knockout, draw, time, team split, spectator, royale, replay consistency and',
+  portraits.size,
+  'pilot reactions.',
 );

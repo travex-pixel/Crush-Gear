@@ -17,6 +17,7 @@ export type EventKind =
   | 'recover'
   | 'save'
   | 'rim'
+  | 'block'
   | 'counter'
   | 'reversal'
   | 'evade'

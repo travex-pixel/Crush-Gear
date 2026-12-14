@@ -1087,6 +1087,10 @@ export class CrushAudio {
         } else this.ping(0.7, pan);
         this.heat = 0.75;
         break;
+      case 'block':
+        if (e.value) this.answer('parry', t, pan);
+        else this.note({pitch: hz(60), end: hz(37), fm: 150, length: 0.16, level: 0.09, pan});
+        break;
       case 'counter':
         // COUNTER READY arms the move. The answering cadence belongs to the hit.
         this.note({ pitch: hz(54), end: hz(78), fm: 370, length: 0.21, level: 0.09, pan });

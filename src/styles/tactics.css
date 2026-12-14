@@ -1,0 +1,62 @@
+#board #points {
+  position: absolute;
+  bottom: calc(var(--base) + var(--height) + 6px);
+  left: var(--rail);
+  width: calc(var(--tile) * 2 + 6px);
+  height: 21px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: linear-gradient(110deg, #081633f5, #0b2138ee);
+  color: #74f9dd;
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  font: 700 13px/1 var(--fight-font);
+  white-space: nowrap;
+}
+#board #points[hidden] {
+  display: none;
+}
+#points span {
+  color: white;
+  margin-left: 3px;
+}
+#points i {
+  transform: skew(-16deg);
+  flex: 1;
+  height: 9px;
+  background: linear-gradient(90deg, currentColor var(--fill), #43566d var(--fill));
+  opacity: 0.6;
+}
+#points i.full {
+  opacity: 1;
+  box-shadow: 0 0 6px #3feacd59;
+}
+#points:is([data-state='Free Dash'], [data-state='Free Surge']) span {
+  color: var(--gold);
+}
+#points:is([data-state='Last point'], [data-state='Exposed!']) span {
+  color: #ffab68;
+}
+#board #tactics .tp-cost {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  font: bold 10px/1 sans-serif;
+  color: #79ffdf;
+  text-shadow: 0 1px 2px #011433;
+}
+#board #tactics button.out-tp .tp-cost {
+  color: #acc3cb;
+}
+@media (max-width: 535px), (orientation: portrait) {
+  #board #points {
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(64vw, 270px);
+    bottom: calc(var(--base) + var(--height) + 12px);
+  }
+  #board #eventTicker {
+    bottom: calc(var(--base) + var(--height) + 38px);
+  }
+}

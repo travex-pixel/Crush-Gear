@@ -1,7 +1,13 @@
+import { waitFor, spend, recharge, rewardRead } from './combat/tactics.ts';
 import { takeHit, updateVoltage } from './combat/wear.ts';
 import type { World, GearState, Command } from './types.ts';
 import { DODGE_WINDOW, onBeat, cue } from './combat/choreography.ts';
-import { componentContact, contactProfile, contactYaw, type ContactPose } from './physics/contact.ts';
+import {
+  componentContact,
+  contactProfile,
+  contactYaw,
+  type ContactPose,
+} from './physics/contact.ts';
 import { clamp } from './physics/math.ts';
 import { rimDistance, bankHeight } from './physics/bowlSdf.ts';
 import { drive, obstacles, enterFlip } from './physics/drive.ts';
@@ -65,11 +71,31 @@ function threat(f: GearState, w: World) {
     if (o !== f && !o.ko && !o.phase && o.telegraph > 0 && Math.hypot(f.x - o.x, f.z - o.z) < 5.6)
       return o;
 }
+// Before the final approach, commit to absorbing the impact. During the
+// last 0.4 s the line is locked and a late Spin can clear it entirely.
+export function canBlock(w: World, f: GearState, o = target(w, f)) {
+  return !!(
+    o &&
+    o.phase === 'APEX' &&
+    o.phaseTime > DODGE_WINDOW &&
+    o.target === f.id &&
+    !o.clash &&
+    !f.ko &&
+    !f.inverted &&
+    !f.rim &&
+    !f.phase &&
+    !f.stun &&
+    !f.airborne &&
+    !f.clash &&
+    !waitFor(w, f, 'surge')
+  );
+}
 export function surgeLabel(f: GearState, w: World) {
   if (f.rim > 0 && !f.saveUsed) return 'RIM SAVE!';
   if (f.inverted > 0) return 'RECOVER!';
   if (f.clash > 0) return 'CLASH!';
-  if (!f.phase && f.stun <= 0.28 && mechanics(f).snapCooldown <= 0 && threat(f, w)) return 'COUNTER!';
+  if (!f.phase && f.stun <= 0.28 && waitFor(w, f, 'surge') <= 0 && threat(f, w)) return 'COUNTER!';
+  if (canBlock(w, f)) return 'BLOCK!';
   return 'SNAP CUT';
 }
 // Share the motor's exact eligibility window with the tactical HUD.
@@ -83,6 +109,7 @@ export function canSidestep(w: World, f: GearState, o = target(w, f)) {
     f.phase ||
     f.stun ||
     f.airborne ||
+    waitFor(w, f, 'spin') > 0 ||
     w.time < mechanics(f).slipReady
   )
     return false;
@@ -131,10 +158,15 @@ export function command(w: World, f: GearState, key: Command): boolean {
   if (f.ko) return false;
   const m = mechanics(f);
   if (key === 'signature') return beginSignature(w, f);
+  if (waitFor(w, f, key) > 0) return false;
   if (key !== 'surge') {
     if (f.clash > 0 || f.inverted > 0 || f.rim > 0 || f.phase) return false;
     const next = key === 'dash' ? 'FRONT_DASH' : 'REAR_SPIN';
     const switched = f.vt !== next;
+    // Refreshing an already latched stance cannot redirect the smart pilot.
+    // A fresh warning, dash or real contact is a new decision.
+    if (key === 'dash' && f.stun) return false;
+    if (key === 'spin' && !switched && !canSidestep(w, f) && !threat(f, w)) return false;
     f.vt = next;
     if (switched) {
       const hull = hulls.get(f)!;
@@ -171,9 +203,13 @@ export function command(w: World, f: GearState, key: Command): boolean {
     if (key === 'spin') {
       m.returnRam = 0;
       f.telegraph = m.ram = m.baitedUntil = 0;
-      if (sidestep(w, f)) return true;
+      if (sidestep(w, f)) {
+        spend(w, f, key);
+        return true;
+      }
     }
-    if (key === 'spin' && switched) {
+    spend(w, f, key);
+    if (key === 'spin') {
       m.braceUntil = w.time + 0.75;
       f.spin = Math.max(f.spin, 8);
       if ((m.brake > 0.1 || f.stun > 0.05) && w.time - f.lastHit < 0.75) {
@@ -193,6 +229,7 @@ export function command(w: World, f: GearState, key: Command): boolean {
     }
     return true;
   }
+  if (f.rim > 0 && (!canRimSave(f) || f.saveUsed)) return false;
   if (f.rim > 0 && canRimSave(f) && !f.saveUsed) {
     f.saveUsed = true;
     f.rim = 0;
@@ -223,18 +260,20 @@ export function command(w: World, f: GearState, key: Command): boolean {
         m.beatHit = true;
         m.clashScore += 1.25;
       } else if (m.tapLock > 0) return false;
-      m.impulse = Math.min(1.7, m.impulse + 0.42);
-      m.tapLock = 0.32;
+      // One ignition per lock. The gold beat adds timing, never tap volume.
+      if (!m.tapLock) m.impulse = 0.42;
+      m.tapLock = 1;
       return true;
     }
     if (m.tapLock > 0) return false;
-    m.clashScore += 0.95;
-    m.tapLock = 0.11;
+    m.clashScore += 0.55;
+    m.tapLock = 1;
     return true;
   }
   if (f.phase || f.stun > 0.28 || m.snapCooldown > 0) return false;
   const incoming = threat(f, w);
   if (incoming) {
+    spend(w, f, key);
     f.counter = 0.32;
     f.aim = Math.atan2(incoming.x - f.x, incoming.z - f.z);
     f.yaw = f.aim;
@@ -247,12 +286,24 @@ export function command(w: World, f: GearState, key: Command): boolean {
   }
   const enemy = target(w, f);
   if (!enemy) return false;
+  const block = canBlock(w, f, enemy);
+  spend(w, f, key);
+  if (block) {
+    m.blockTarget = enemy.id;
+    m.blockUntil = w.time + enemy.phaseTime + 0.6;
+    f.vt = 'REAR_SPIN';
+    f.vx *= 0.4;
+    f.vz *= 0.4;
+    f.snap = m.ram = f.telegraph = m.returnUntil = m.returnRam = 0;
+    emit(w, 'block', f, enemy, 0, 'BRACED');
+    return true;
+  }
   // Cut into the rival's projected path. The wheels catch up to the new
   // heading over the assist window, retaining some of the incoming momentum.
   const dx = enemy.x + enemy.vx * 0.12 - f.x,
     dz = enemy.z + enemy.vz * 0.12 - f.z;
   f.aim = Math.atan2(dx, dz);
-  if (Math.hypot(dx, dz) < 7.5) f.spirit = clamp(f.spirit + 4.5, 0, 100);
+  // A steering order alone never farms Spirit.
   f.snap = 0.45;
   m.snapCooldown = 1.8;
   f.vx = f.vx * 0.45 + Math.sin(f.aim) * 5;
@@ -360,12 +411,16 @@ function collision(w: World, a: GearState, b: GearState) {
   const punish = defender.phase === 'RECOVERY' || defender.opening > 0;
   const power = attacker.gear.power * (1 - attacker.weaponDamage * 0.0015) * (punish ? 1.35 : 1);
   const spinning = attacker.vt === 'REAR_SPIN',
-    spinDef = defender.vt === 'REAR_SPIN';
+    spinDef =
+      defender.vt === 'REAR_SPIN' &&
+      (mechanics(defender).overrun <= 0 || mechanics(defender).braceUntil - w.time > 0.42);
   const dash = attacker.vt === 'FRONT_DASH';
   const severity = Math.min(20, approach * (dash ? 1.28 : 1) * (attacker.counter > 0 ? 1.45 : 1));
   const sliding = Math.abs(tangent) > approach * 0.73 || approach < 3.8;
   const force =
-    (clamp(severity * 0.3, 0, 5.6) * power * (tool === 'lift' ? 1.12 : tool === 'shield' ? 1.1 : 1)) /
+    (clamp(severity * 0.3, 0, 5.6) *
+      power *
+      (tool === 'lift' ? 1.12 : tool === 'shield' ? 1.1 : 1)) /
     defender.gear.mass;
   let damage = clamp(0.4 + severity * 0.4, 0.5, 12) * power;
   // Championship suspension separates cosmetic wheel scrapes from mounted
@@ -391,8 +446,18 @@ function collision(w: World, a: GearState, b: GearState) {
       const catchImpulse = Math.min(force, (j / defender.gear.mass) * (perfectGuard ? 0.5 : 0.19));
       defender.vx -= ax * catchImpulse;
       defender.vz -= az * catchImpulse;
-      takeHit(attacker, damage * (perfectGuard ? 1 : 0.35), attacker === a ? noseA : noseB, strikePart, c.x, c.z);
-      if (perfectGuard) attacker.opening = 0.65;
+      takeHit(
+        attacker,
+        damage * (perfectGuard ? 1 : 0.35),
+        attacker === a ? noseA : noseB,
+        strikePart,
+        c.x,
+        c.z,
+      );
+      if (perfectGuard) {
+        attacker.opening = 0.65;
+        rewardRead(defender);
+      }
       defender.spirit = Math.min(100, defender.spirit + (perfectGuard ? 7 : 3));
       attacker.stun = Math.max(attacker.stun, 0.14);
       if (attacker.damage >= 100) defeat(w, attacker, 'destruction');
@@ -493,8 +558,15 @@ function collision(w: World, a: GearState, b: GearState) {
       struckPart,
     );
   const motor = mechanics(attacker);
-  if (!guarded && !sliding && dash && !attacker.phase && motor.returnRam > w.time &&
-      motor.dodgeTarget === defender.id) {
+  if (
+    !guarded &&
+    !sliding &&
+    dash &&
+    !attacker.phase &&
+    motor.returnRam > w.time &&
+    motor.dodgeTarget === defender.id
+  ) {
+    rewardRead(attacker);
     motor.returnRam = motor.returnUntil = 0;
     const gained = Math.min(24, 100 - attacker.spirit);
     attacker.spirit += gained;
@@ -502,7 +574,7 @@ function collision(w: World, a: GearState, b: GearState) {
   }
   if (severity >= 13) slow(w, 0.16, 0.07);
   if (defender.damage >= 100) defeat(w, defender, 'destruction');
-  else if (!guarded && !sliding && (attacker.counter > 0 || severity >= 13))
+  else if (!guarded && !sliding && (attacker.counter > 0 || severity >= 11.5))
     earnEcho(w, attacker, defender, attacker.counter > 0 ? 'COUNTER RAM' : 'HEAVY HIT', c.x, c.z);
 }
 export function stepCombat(w: World, dt: number) {
@@ -531,7 +603,7 @@ export function stepCombat(w: World, dt: number) {
     m.snapCooldown = Math.max(0, m.snapCooldown - dt);
     m.hidden = Math.max(0, m.hidden - dt);
     m.breachRisk = Math.max(0, m.breachRisk - dt);
-    m.tapLock = Math.max(0, m.tapLock - dt / Math.max(0.08, w.scale));
+    recharge(f, dt);
     plan(w, f, dt, command);
     if (f.clash > 0) {
       hull.torque = 0;
@@ -566,7 +638,9 @@ export function stepCombat(w: World, dt: number) {
       f.spinYaw = 0;
     } else if (f.vt === 'REAR_SPIN' && !f.inverted && !f.ko)
       f.spinYaw = ((f.spinYaw ?? 0) + f.spin * dt) % (Math.PI * 2);
-    else f.spinYaw = Math.atan2(Math.sin(f.spinYaw ?? 0), Math.cos(f.spinYaw ?? 0)) * Math.exp(-14 * dt);
+    else
+      f.spinYaw =
+        Math.atan2(Math.sin(f.spinYaw ?? 0), Math.cos(f.spinYaw ?? 0)) * Math.exp(-14 * dt);
     f.yaw += hull.torque * dt;
     hull.torque *= Math.exp(-7 * dt);
   }

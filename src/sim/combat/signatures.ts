@@ -1,3 +1,4 @@
+import { rewardRead } from './tactics.ts';
 import { takeHit } from './wear.ts';
 import type { World, GearState } from '../types.ts';
 import { earnEcho, emit, mechanics, slow, target, defeat } from './state.ts';
@@ -28,7 +29,7 @@ export function beginSignature(w: World, f: GearState) {
   if (!enemy) return false;
   const m = mechanics(f);
   for (const o of w.fighters) o.echo = 0;
-  m.reserveUntil = 0;
+  m.blockUntil = m.reserveUntil = 0;
   f.spirit = 0;
   f.battery = Math.max(0, f.battery - cost);
   takeHit(f, sheet.wear, 1);
@@ -98,6 +99,7 @@ export function startClash(w: World, a: GearState, b: GearState, superClash = fa
     m.clashScore = superClash ? preload(f, nx * sign, nz * sign) : 0;
     if (!superClash) f.spirit = Math.min(100, f.spirit + 10);
     m.superClash = superClash;
+    f.surgeHeld = false;
     m.tapLock = m.impulse = 0;
     m.beatHit = false;
     f.phase = superClash ? 'APEX' : '';
@@ -115,7 +117,14 @@ export function startClash(w: World, a: GearState, b: GearState, superClash = fa
     f.yaw = Math.atan2(nx * sign, nz * sign);
   }
   if (superClash) slow(w, 0.25, SHOWDOWN_SECONDS);
-  emit(w, superClash ? 'super-clash' : 'clash', a, b, hold, superClash ? 'SUPER CLASH' : 'WEAPON LOCK');
+  emit(
+    w,
+    superClash ? 'super-clash' : 'clash',
+    a,
+    b,
+    hold,
+    superClash ? 'SUPER CLASH' : 'WEAPON LOCK',
+  );
 }
 function ascend(f: GearState, t: number) {
   const m = mechanics(f);
@@ -149,12 +158,16 @@ export function updateClash(w: World, f: GearState, dt: number) {
     gear.clash = Math.max(0, prior - realDt);
     if (superClash) {
       ascend(gear, 1 - gear.clash / SHOWDOWN_SECONDS);
-      // A sustained input supplies power. Extra taps top up the same capped
-      // reservoir. A single well-timed press on weapon contact adds a bonus.
-      if (gear.surgeHeld) own.impulse = Math.min(1.7, own.impulse + realDt * 0.8);
+      // A committed AI holds from the tick it elected to enter the lock.
+      if (gear.surgeHeld || (gear.ai && own.tapLock))
+        own.impulse = Math.min(1.7, own.impulse + realDt * 0.8);
       own.clashScore += realDt * (0.26 * gear.gear.mass + gear.rpm / 60000);
     } else {
-      own.clashScore += realDt * (0.45 * gear.gear.mass + gear.rpm / 40000 + (gear.surgeHeld ? 4.5 : 0));
+      own.clashScore +=
+        realDt *
+        (0.45 * gear.gear.mass +
+          gear.rpm / 40000 +
+          (gear.surgeHeld || (gear.ai && own.tapLock) ? 4.5 : 0));
     }
     gear.vx = gear.vz = 0;
   }
@@ -191,7 +204,9 @@ export function updateClash(w: World, f: GearState, dt: number) {
   }
   // A narrow victory displaces the target. A clean blow can throw it past
   // the rail, where normal rear-claw saves still apply.
-  const force = superClash ? (10 + Math.min(18, Math.abs(edge) * 7.5)) / Math.sqrt(loser.gear.mass) : 8;
+  const force = superClash
+    ? (10 + Math.min(18, Math.abs(edge) * 7.5)) / Math.sqrt(loser.gear.mass)
+    : 8;
   loser.vx = (dx / len) * force;
   loser.vz = (dz / len) * force;
   loser.stun = 0.52;
@@ -206,7 +221,14 @@ export function updateClash(w: World, f: GearState, dt: number) {
   takeHit(loser, superClash ? 24 : loser.championship ? 3.5 : 7, 1);
   winner.weaponDamage = Math.min(100, winner.weaponDamage + 2);
   winner.spirit = clamp(winner.spirit + (superClash ? 0 : 8), 0, 100);
-  emit(w, 'clash-win', winner, loser, superClash ? 2 : 1, superClash ? 'SUPER CLASH' : 'BREAKTHROUGH');
+  emit(
+    w,
+    'clash-win',
+    winner,
+    loser,
+    superClash ? 2 : 1,
+    superClash ? 'SUPER CLASH' : 'BREAKTHROUGH',
+  );
   if (loser.damage >= 100) defeat(w, loser, 'destruction');
   else if (!superClash) earnEcho(w, winner, loser, 'LOCK BREAK');
 }
@@ -242,7 +264,8 @@ function strike(w: World, f: GearState, o: GearState) {
   const dx = o.x - f.x,
     dz = o.z - f.z,
     dist = Math.hypot(dx, dz) || 0.001;
-  const wind = p === 'tornado' || p === 'booster' || p === 'inferno' || p === 'plow' || p === 'gale';
+  const wind =
+    p === 'tornado' || p === 'booster' || p === 'inferno' || p === 'plow' || p === 'gale';
   const sheet = signatureDefinition(f);
   if (!sheet || o.ko || o.rim > 0 || Math.abs(f.y - o.y) > sheet.height) return false;
   const nx = dx / dist,
@@ -258,11 +281,21 @@ function strike(w: World, f: GearState, o: GearState) {
   m.popups++;
   m.hitUntil = w.time + (sweeping ? 0.1 : 0.28);
   if (wind) clearMist(w, f, o);
-  const braced =
-    o.vt === 'REAR_SPIN' &&
-    !o.stun &&
+  const guard = mechanics(o);
+  const block =
+    guard.blockTarget === f.id &&
+    guard.blockUntil > w.time &&
     !o.inverted &&
-    (p === 'plow' || p === 'counter' || (!o.phase && !o.airborne));
+    !o.phase &&
+    !o.airborne &&
+    !o.stun &&
+    !o.rim;
+  const braced =
+    block ||
+    (o.vt === 'REAR_SPIN' &&
+      !o.stun &&
+      !o.inverted &&
+      (p === 'plow' || p === 'counter' || (!o.phase && !o.airborne)));
   let dmg = (sweeping ? 8 : 18) * f.gear.power * (braced ? 0.6 : 1);
   let forward = sweeping ? 2.6 : p === 'plow' ? 12 : p === 'gale' ? 10 : p === 'flash' ? 7.4 : 8;
   {
@@ -310,9 +343,19 @@ function strike(w: World, f: GearState, o: GearState) {
     o.airborne = 0.28;
     if (!braced && (p === 'upper' || p === 'dragon' || o.damage > 37)) enterFlip(w, o, f);
   }
+  if (block) {
+    // An anchored chassis still takes chip damage. Only the first actual
+    // contact returns charge. A miss, flank attack or interrupted block cannot.
+    guard.blockUntil = 0;
+    rewardRead(o);
+    dmg *= 0.52;
+    forward *= 0.42;
+    side *= 0.42;
+    w.events.emit('block', o.id, f.id, x, z, 1, 'BLOCK +1 TP', bPart, aPart);
+  }
   o.vx += (nx * forward - nz * side) / o.gear.mass;
   o.vz += (nz * forward + nx * side) / o.gear.mass;
-  o.stun = Math.max(o.stun, sweeping ? 0.16 : 0.42);
+  o.stun = Math.max(o.stun, block ? 0.08 : sweeping ? 0.16 : 0.42);
   takeHit(o, dmg, -nx * Math.sin(o.yaw) - nz * Math.cos(o.yaw), bPart, x, z);
   o.spirit = clamp(o.spirit + dmg * 0.28, 0, 100);
   if (!braced) mechanics(o).breachRisk = 0.65;

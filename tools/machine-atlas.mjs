@@ -21,8 +21,12 @@ window.capture=()=>{
   board.width=width*cols;board.height=height*Math.ceil(gears.length/cols);
   const c=board.getContext('2d');
   c.imageSmoothingQuality='high';
-  camera.position.set(0,3.9,5.4);
-  camera.lookAt(0,.43,0);
+  // Stock variants share a front. Vary the viewing angle, keeping the
+  // orthographic lens, so the rear struts and side decorations read clearly.
+  const takes={
+    yuuya:[-1.35,2.35], griffon:[-.64,3.45], tiger:[-1.13,3.25],
+    shoukou:[-1.06,3.35], breakburn:[-.7,3.35], kaiser:[-1.2,3.8],
+  };
   const w=512,h=384;
   renderer.setSize(w,h);
   const pixels=new Uint8Array(w*h*4);
@@ -35,7 +39,10 @@ window.capture=()=>{
     s.scene.background=null;
     const model=s.models[0], f=s.pose.fighters[0];
     f.x=f.z=0;
-    f.yaw=-.91;
+    const [yaw,elevation]=takes[gears[i].id]??[-.91,3.9];
+    camera.position.set(0,elevation,5.4);
+    camera.lookAt(0,.43,0);
+    f.yaw=yaw;
     model.update(f,0,true);
     renderer.render(s.scene,camera);
     s.scene.background=sky;

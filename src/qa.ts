@@ -1,3 +1,4 @@
+import { suggestion } from './sim/game/guidance.ts';
 import { DT, type Session } from './sim/game/session.ts';
 import { defaults } from './sim/game/tournament.ts';
 import { defeat } from './sim/combat/state.ts';
@@ -13,18 +14,10 @@ function playRound(s: Session, engage: boolean) {
   for (let i = 0; i < 10000 && s.screen !== 'results'; i++) {
     if (engage && s.screen === 'launch' && s.remaining < 0.3) s.perfect();
     if (engage && s.screen === 'fight' && i % 12 === 0) {
-      const [player, rival] = s.world.fighters;
+      // Take the actual offered action, leaving the pilot alone between plays.
+      const action = suggestion(s.world);
       s.input('surge', false);
-      s.input(
-        player.clash || player.inverted || rival.telegraph
-          ? 'surge'
-          : player.spirit === 100
-            ? 'signature'
-            : rival.vt === 'FRONT_DASH'
-              ? 'spin'
-              : 'dash',
-        true,
-      );
+      if (action) s.input(action.key, true);
     }
     s.advance(DT);
   }
@@ -46,6 +39,7 @@ export function fixture(name: string, s: Session, a: Actions, sync: (w: World) =
       'phoenix',
       'gaiki',
       'showdown',
+      'block',
       'crack',
       'rim',
       'duel',
@@ -60,7 +54,11 @@ export function fixture(name: string, s: Session, a: Actions, sync: (w: World) =
   const spectator = name === 'spectator';
   const arena = name === 'lock' ? 1 : name === 'zenith' || spectator ? 4 : 0;
   const flagship = !['journey', 'victory', 'defeat', 'signature'].includes(name);
-  s.configure({ ...defaults, arena: flagship && arena === 0 && name !== 'crack' ? 1 : arena, gear: flagship ? 1 : 0 });
+  s.configure({
+    ...defaults,
+    arena: flagship && arena === 0 && name !== 'crack' ? 1 : arena,
+    gear: flagship ? 1 : 0,
+  });
   if (name === 'journey') {
     s.configure({ tier: 1 });
     return false;
@@ -128,6 +126,13 @@ export function fixture(name: string, s: Session, a: Actions, sync: (w: World) =
                 : 96;
     for (let i = 0; i < frames; i++) s.advance(DT);
     r.ai = ai;
+  } else if (name === 'block') {
+    p.x = -2.6;
+    r.x = 2.6;
+    r.spirit = 100;
+    r.moveIndex = 0;
+    beginSignature(w, r);
+    for (let i = 0; i < 145 && r.phase !== 'APEX'; i++) s.advance(DT);
   } else if (name === 'crack') {
     Object.assign(p, { x: -1.7, z: 0.1, yaw: Math.PI / 2, damage: 91, spirit: 100 });
     Object.assign(r, { x: 1.7, z: 0, yaw: -Math.PI / 2, damage: 54 });

@@ -13,6 +13,7 @@ import {
   circle,
   wings,
 } from './artInk.ts';
+import { circuitSpirits } from './circuitSpirits.ts';
 const red = ['#ffa62d', '#fffbb0', '#fc5227', '#8c0d21', '#e53214', '#ffc338'];
 const ice = ['#2464a3', '#f3fffe', '#76fcff', '#1779e8', '#26568e', '#9affe6'];
 const storm = ['#7658ff', '#fff2ff', '#fa88ff', '#6413b7', '#250e7a', '#bdccff'];
@@ -345,8 +346,8 @@ function graphic(c: Ink, stem: string) {
   }
 }
 
-export function spirit(c: Ink, stem: string) {
-  const hue = stem.endsWith('mirage')
+function palette(stem: string) {
+  return stem.endsWith('mirage')
     ? storm
     : stem.endsWith('strike')
       ? dusk
@@ -357,6 +358,11 @@ export function spirit(c: Ink, stem: string) {
           : stem.endsWith('spinner') || stem.endsWith('apex')
             ? red
             : ice;
+}
+
+export function spirit(c: Ink, stem: string) {
+  const circuit = circuitSpirits[stem];
+  const hue = circuit?.hue ?? palette(stem);
   c.translate(512, 256);
   c.lineJoin = 'bevel';
   const glow = c.createRadialGradient(0, 0, 10, 0, 0, 254);
@@ -389,7 +395,8 @@ export function spirit(c: Ink, stem: string) {
   }
   c.restore();
   c.save();
-  graphic(c, stem);
+  if (circuit) circuit.draw(c, circuit.hue);
+  else graphic(c, stem);
   c.restore();
   for (let i = 0; i < 3; i++) {
     c.save();

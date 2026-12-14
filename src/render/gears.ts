@@ -10,6 +10,7 @@ import { kitMaterial, type MotorUniforms } from './gearGeometry.ts';
 import { loadStock, type LocalRig } from './localBuilder.ts';
 import { modelSource, supported, type LocalGear } from './gearPack.ts';
 import { castKit, type Mount } from './gearKits.ts';
+import { WHEELBASE } from './modelScale.ts';
 
 type Template = {
   body: THREE.BufferGeometry;
@@ -118,6 +119,8 @@ export class GearModel {
   private readonly wheels: THREE.InstancedMesh;
   private readonly template: Template;
   private readonly gear: Gear;
+  private readonly deckInsert: boolean;
+  private readonly stroke: number;
   private readonly wheelAngles = [0, 0, 0, 0];
   private previousVT: VT | null = null;
   private slide = 0;
@@ -155,6 +158,17 @@ export class GearModel {
 
   constructor(scene: THREE.Scene, gear: Gear) {
     this.gear = gear;
+    this.deckInsert = gear.id === 'eagle' || gear.id === 'black' || gear.id === 'yuuya';
+    // Reference stroke lengths at a wheelbase of 168 units. The punch
+    // reciprocates, whereas Blitz Vogel's beak spins on a longitudinal axle.
+    const distance = gear.weapon.startsWith('D_CUTTER_')
+      ? 25
+      : gear.weapon.startsWith('SILVER_BLADE_')
+        ? 19
+        : gear.id === 'yuuya'
+          ? 17
+          : 0;
+    this.stroke = (distance * WHEELBASE) / 168;
     this.template = acquire(gear);
     const t = this.template;
     const chassis = (this.chassis = new THREE.Mesh(t.body, this.material));
@@ -177,8 +191,7 @@ export class GearModel {
     }
     chassis.name = gear.chassis || gear.name;
     this.front.name = gear.weapon;
-    this.battery.name =
-      gear.id === 'eagle' || gear.id === 'black' ? 'Deck insert' : 'VT battery carriage';
+    this.battery.name = this.deckInsert ? 'Deck insert' : 'VT battery carriage';
     this.wheels.name = 'Four independent roller hubs';
     this.root.name = gear.name;
     this.root.add(this.carrier);
@@ -343,7 +356,7 @@ export class GearModel {
     const cocked = f.telegraph > 0.01 || f.phase === 'WINDUP' || f.phase === 'CALLOUT';
     const peak = f.phase === 'APEX' || f.phase === 'STRIKE' || f.phase === 'HITSTOP';
     const loaded = f.clash > 0;
-    const targetStance = peak
+    let targetStance = peak
       ? 1
       : cocked
         ? -1
@@ -352,6 +365,12 @@ export class GearModel {
           : f.vt === 'FRONT_DASH'
             ? -1
             : 0;
+    // Opposed cam jaws cock open and snap inwards at commitment.
+    // The shader's limited-travel linkage gives 0.11 radians per unit.
+    if (this.gear.id === 'suzaku')
+      targetStance = cocked ? 5.45 : peak || loaded || f.snap > 0 ? -1.25 : 0.7;
+    else if (this.gear.id === 'stag' || this.gear.id === 'griffon')
+      targetStance = cocked ? -1.94 : peak || loaded ? 0.48 : -0.44;
     this.unis.stance.value +=
       (targetStance - this.unis.stance.value) * (this.initialized ? 1 - Math.exp(-20 * d) : 1);
     const driven = f.ko || f.battery <= 0 ? 0 : rpm;
@@ -384,7 +403,7 @@ export class GearModel {
     const u = this.slideTime - 1;
     this.slide =
       this.slideFrom + (this.slideTo - this.slideFrom) * (1 + 2.70158 * u * u * u + 1.70158 * u * u);
-    const eagle = this.gear.id === 'eagle' || this.gear.id === 'black';
+    const eagle = this.deckInsert;
     this.battery.position.z = -0.76 + (eagle ? 0 : this.slide);
     this.battery.position.y =
       0.815 +
@@ -461,10 +480,17 @@ export class GearModel {
     const load = Math.min(1, driven * 4);
     // Each tool has a different action. Rotating assemblies keep their axis
     // fixed. Blades reciprocate. Lift and shield assemblies throw upwards.
-    const stroke = action === 'pierce' && this.gear.weapon !== 'TORNADO_DRILL';
+    const stroke =
+      this.stroke ||
+      (action === 'pierce' && this.gear.weapon !== 'TORNADO_DRILL' && this.gear.id !== 'blitz'
+        ? 0.064
+        : 0);
     const scoop = action === 'lift' || action === 'shield';
+    // A compressed spring cannot extend through a hit. Otherwise a punch
+    // near its forward peak can cancel the recoil on a heavier machine.
+    const compression = clamp(this.toolKick.offset * 14, 0, 1);
     const drive = stroke
-      ? -load * (0.032 - 0.032 * Math.sin(this.motorClock * 0.43))
+      ? -load * stroke * (0.5 - 0.5 * Math.sin(this.motorClock * 0.43) * (1 - compression))
       : action === 'shield'
         ? load * 0.014 * Math.sin(this.motorClock)
         : 0;

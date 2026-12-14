@@ -2,9 +2,15 @@ import type { Actions } from './actions.ts';
 import type { Session } from '../sim/game/session.ts';
 import type { Command, Launch, GearState, World } from '../sim/types.ts';
 import type { SimEvent } from '../sim/events.ts';
+import { TP_SECONDS, waitFor, cost } from '../sim/combat/tactics.ts';
 import { mechanics } from '../sim/combat/state.ts';
 import { pilotLine, pilotPortrait, type Mood } from './pilots.ts';
-import { CLASH_WINDOW, DODGE_WINDOW, onBeat, showdownProgress } from '../sim/combat/choreography.ts';
+import {
+  CLASH_WINDOW,
+  DODGE_WINDOW,
+  onBeat,
+  showdownProgress,
+} from '../sim/combat/choreography.ts';
 import { canSidestep, surgeLabel } from '../sim/combatResolver.ts';
 import { challengeRemaining, signatureCanDuel } from '../sim/combat/challenge.ts';
 import { signatureCost } from '../sim/combat/signatures.ts';
@@ -69,7 +75,7 @@ class Plate {
   <div class="fight-meter"><span>DMG</span><i><u></u></i><strong></strong></div>
   <div class="fight-meter fight-spirit"><span>Spirit</span><i><u></u></i><strong></strong></div>
   <div class="fight-live"><em></em><i><u></u></i><small></small></div>
-  <div class="fight-readings" hidden>${['Battery', 'Voltage', 'Motor', 'Weapon', 'Body', 'Wheels', 'Spirit'].map((name) => `<div>${name}<b></b></div>`).join('')}</div>`;
+  <div class="fight-readings" hidden>${['Battery', 'Voltage', 'Motor', 'Weapon', 'Body', 'Wheels', 'Spirit', 'Tactics'].map((name) => `<div>${name}<b></b></div>`).join('')}</div>`;
     this.cells = root.querySelectorAll('.fight-name > *, u, strong, em, .fight-live small');
     this.readings = root.lastElementChild as HTMLElement;
     this.readings.dataset.side = id;
@@ -122,7 +128,10 @@ class Plate {
       el[4].style.width = spirit;
       text(el[5], spirit);
     }
-    text(el[6], f.ko ? 'OUT' : f.vt === 'FRONT_DASH' ? 'DASH' : f.vt === 'REAR_SPIN' ? 'SPIN' : 'BAL');
+    text(
+      el[6],
+      f.ko ? 'OUT' : f.vt === 'FRONT_DASH' ? 'DASH' : f.vt === 'REAR_SPIN' ? 'SPIN' : 'BAL',
+    );
     if (el[7].style.width !== bat) el[7].style.width = bat;
     const rpm = Math.round(f.rpm) + ' RPM';
     text(el[8], rpm);
@@ -141,6 +150,7 @@ class Plate {
       text(v[4], pct(f.bodyDamage));
       text(v[5], pct(f.wheelDamage));
       text(v[6], spirit);
+      text(v[7], mechanics(f).tp.toFixed(1) + ' TP');
     }
   }
 }
@@ -151,6 +161,7 @@ export class FightDeck {
   private board = $('board');
   private bay = $('launchBay');
   private plates = [new Plate('leftGear'), new Plate('rightGear')];
+  private readonly points = document.createElement('div');
   private buttons: HTMLButtonElement[];
   private launchButton: HTMLButtonElement;
   private lines: NodeListOf<HTMLButtonElement>;
@@ -202,7 +213,11 @@ export class FightDeck {
     $('cleanBtn').onclick = () => {
       const clean = this.board.classList.toggle('clean-feed');
       attr($('cleanBtn'), 'aria-pressed', String(clean));
-      attr($('cleanBtn'), 'aria-label', clean ? 'Show broadcast graphics' : 'Hide broadcast graphics');
+      attr(
+        $('cleanBtn'),
+        'aria-label',
+        clean ? 'Show broadcast graphics' : 'Hide broadcast graphics',
+      );
     };
     $('muteBtn').onclick = () => a.mute();
     $('cameraBtn').onclick = () => a.camera();
@@ -212,13 +227,16 @@ export class FightDeck {
       this.detailDelay = 0;
       a.cue('move');
     };
+    this.points.id = 'points';
+    this.points.innerHTML = '<strong>TP</strong><i></i><i></i><i></i><span></span>';
+    this.board.append(this.points);
     $('tactics').innerHTML = commands
       .map(
         (
           key,
           i,
         ) => `<button data-command="${key}" title="${actions[key]}" aria-keyshortcuts="${'QWER'[i]} ${i + 1}">
-   <kbd>${'QWER'[i]}</kbd>
+   <kbd>${'QWER'[i]}</kbd><em class="tp-cost" aria-hidden="true"></em>
    <i>${i === 2 ? svg('M15 2 3 14h8l-2 8 12-13h-8z') : i === 3 ? svg('M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z') : ''}</i>
    <b>${key}</b><small></small></button>`,
       )
@@ -298,7 +316,8 @@ export class FightDeck {
         $('cleanBtn').click();
         return;
       }
-      if (!key && code !== 'KeyC' && code !== 'KeyM' && code !== 'KeyP' && code !== 'Escape') return;
+      if (!key && code !== 'KeyC' && code !== 'KeyM' && code !== 'KeyP' && code !== 'Escape')
+        return;
       e.preventDefault();
       if (e.repeat) return;
       if (code === 'KeyC') a.camera();
@@ -331,6 +350,14 @@ export class FightDeck {
     this.a.command(key, true);
     this.detailDelay = 0;
     this.unseen.delete(key);
+    if (
+      key !== 'signature' &&
+      !f.clash &&
+      !f.inverted &&
+      !f.rim &&
+      this.buttons[commands.indexOf(key)].classList.contains('out-tp')
+    )
+      this.say('Let your pilot drive · TP refills', 1, 1);
     if (key === 'signature' && !f.phase && !f.clash && !f.rim && !f.inverted) {
       if (f.damage >= 99) this.say('Chassis cracked · Signature offline', 2);
       else if (f.battery < signatureCost(f))
@@ -378,7 +405,10 @@ export class FightDeck {
     const bay = this.bay;
     // GO! lives in the world effects pass. Only the earned medal carries over.
     if (perfect) this.locked = true;
-    visible(bay, !go || (perfect && !f.phase && s.world.time < 0.94 && !(s.guided && suggestion(s.world))));
+    visible(
+      bay,
+      !go || (perfect && !f.phase && s.world.time < 0.94 && !(s.guided && suggestion(s.world))),
+    );
     if (bay.hidden) return;
     const simple = s.guided && !this.routes;
     bay.classList.toggle('solo-release', simple);
@@ -395,7 +425,9 @@ export class FightDeck {
       perfect
         ? 'Perfect launch!'
         : sweet
-          ? this.launchButton.classList.contains('held') ? 'Release!' : 'Tap now!'
+          ? this.launchButton.classList.contains('held')
+            ? 'Release!'
+            : 'Tap now!'
           : left > 1.95
             ? 'Gear fighters!'
             : left > 1.05
@@ -412,8 +444,20 @@ export class FightDeck {
     }
     const b = this.launchButton;
     if (b.disabled !== this.locked) b.disabled = this.locked;
-    text(b.querySelector('small')!, this.locked ? perfect ? 'Perfect!' : 'Early · Auto launch'
-      : sweet ? 'Now!' : b.classList.contains('held') ? 'Release on gold' : s.guided ? 'Tap on gold' : 'Release on gold');
+    text(
+      b.querySelector('small')!,
+      this.locked
+        ? perfect
+          ? 'Perfect!'
+          : 'Early · Auto launch'
+        : sweet
+          ? 'Now!'
+          : b.classList.contains('held')
+            ? 'Release on gold'
+            : s.guided
+              ? 'Tap on gold'
+              : 'Release on gold',
+    );
     b.style.setProperty('--ring', String(1 + Math.max(0, left - 0.3) * 0.34));
   }
   private say(label: string, priority: number, duration = 1.45) {
@@ -431,10 +475,16 @@ export class FightDeck {
     const mine = !f.ai && !f.ko;
     const rival = s.world.fighters[e.target];
     if (mine && s.quick && !s.showdown && !s.replay.playing) {
-      const call = e.type === 'reversal'
-        ? 'Reversal!' + (e.value >= 1 ? '  +' + Math.floor(e.value) + ' Spirit' : '')
-        : e.type === 'recover' && e.value ? 'Back on wheels!' : e.type === 'save' ? 'Claw save!'
-        : e.type === 'impact' && f.gear.moves.includes(e.text) ? 'Signature hit!' : '';
+      const call =
+        e.type === 'reversal'
+          ? 'Reversal!' + (e.value >= 1 ? '  +' + Math.floor(e.value) + ' Spirit' : '')
+          : e.type === 'recover' && e.value
+            ? 'Back on wheels!'
+            : e.type === 'save'
+              ? 'Claw save!'
+              : e.type === 'impact' && f.gear.moves.includes(e.text)
+                ? 'Signature hit!'
+                : '';
       if (call && performance.now() >= this.featUntil) {
         text(this.feat, call);
         this.featUntil = performance.now() + 1220;
@@ -447,7 +497,13 @@ export class FightDeck {
         return;
       }
     }
-    if (e.type === 'signature') {
+    if (e.type === 'block') {
+      this.say(
+        mine ? (e.value ? 'Blocked! +1 TP' : 'Brace set · Hold ground') : f.gear.name + ' blocks',
+        3,
+        1,
+      );
+    } else if (e.type === 'signature') {
       this.say(f.gear.fighter.split(' ')[0] + ' · ' + e.text + '!', 3, 1.25);
     } else if (e.type === 'impact' && e.text === 'COUNTER RAM') {
       this.say(f.gear.fighter.split(' ')[0] + ' · ' + pilotLine(f.gear.id, 'counter'), 3);
@@ -503,6 +559,20 @@ export class FightDeck {
             : beat < 0.43
               ? 'Hold Surge · Tap on gold'
               : 'Hold Surge · Push!';
+      } else if (
+        pilot &&
+        !f.phase &&
+        !f.clash &&
+        !f.rim &&
+        !f.inverted &&
+        !this.challenge &&
+        mechanics(f).blockUntil > w.time
+      ) {
+        line = 'Braced · Holding ground';
+      } else if (pilot && !s.guided && context === 'BLOCK!' && !this.challenge) {
+        line = 'Surge to block · or wait for Spin';
+        fraction = (rival.phaseTime - DODGE_WINDOW) / 1.15;
+        cue = 'surge';
       } else if (pilot && s.guided) {
         const tip = suggestion(w);
         const retry = s.drill;
@@ -511,13 +581,18 @@ export class FightDeck {
           line = 'Get ready · ' + objective(retry.cue);
         else if (tip) {
           cue = tip.key;
-          line = tip.hold && f.surgeHeld
-            ? tip.id === 'recover' ? 'Keep holding · Wheels turning' : 'Keep holding Surge!'
-            : tip.id === 'punish' && mechanics(f).returnUntil > w.time
-              ? 'Dash now · Reversal!'
-              : this.guide.line(tip);
+          line =
+            tip.hold && f.surgeHeld
+              ? tip.id === 'recover'
+                ? 'Keep holding · Wheels turning'
+                : 'Keep holding Surge!'
+              : tip.id === 'punish' && mechanics(f).returnUntil > w.time
+                ? 'Dash now · Reversal!'
+                : this.guide.line(tip);
           fraction = tip.duration ? tip.seconds / tip.duration : 1;
-        } else if (performance.now() < this.eventUntil) line = this.eventLabel;
+        } else if (context === 'BLOCK!') line = 'Wait for Spin · or block now';
+        else if (mechanics(f).overrun > 0) line = 'Exposed · Save your last TP';
+        else if (performance.now() < this.eventUntil) line = this.eventLabel;
         else if (!f.phase && f.battery < 20) line = 'Low battery · Conserve power';
         else if (!f.phase && !f.stun && !f.airborne) {
           if (w.time < 2.8) line = 'Watch for a charge · Spin to dodge';
@@ -556,6 +631,7 @@ export class FightDeck {
         !f.rim &&
         rival?.phase === 'APEX' &&
         rival.phaseTime > DODGE_WINDOW &&
+        !waitFor(w, f, 'spin') &&
         w.time >= mechanics(f).slipReady &&
         !rival.clash &&
         !f.stun &&
@@ -575,12 +651,14 @@ export class FightDeck {
         rival?.telegraph > 0 &&
         !rival.phase &&
         rival.target === f.id &&
+        !waitFor(w, f, 'spin') &&
         f.vt !== 'REAR_SPIN'
       ) {
         cue = 'spin';
         fraction = rival.telegraph / 0.32;
         line = 'Incoming · Spin to deflect';
-      } else if (driving && this.bothPrimed && w.time < this.primedUntil) {
+      } else if (driving && mechanics(f).overrun > 0) line = 'Exposed · Save your last TP';
+      else if (driving && this.bothPrimed && w.time < this.primedUntil) {
         line = 'Both charged · Tap Signature on gold';
       } else if (performance.now() < this.eventUntil) line = this.eventLabel;
       else if (!f.phase && pilot && f.battery < 20) line = 'Low battery · Conserve power';
@@ -590,6 +668,7 @@ export class FightDeck {
         pilot &&
         w.time > 1 &&
         w.time < 4.5 &&
+        !waitFor(w, f, 'dash') &&
         this.unseen.has('dash')
       )
         line = 'Dash to ram · Spin to deflect';
@@ -599,6 +678,7 @@ export class FightDeck {
         pilot &&
         w.time > 5 &&
         w.time < 9 &&
+        !waitFor(w, f, 'surge') &&
         this.unseen.has('surge') &&
         f.stun <= 0.28
       )
@@ -627,7 +707,9 @@ export class FightDeck {
         ? 'Pressure'
         : s.quick
           ? s.practice
-            ? s.drill ? 'Retry play' : 'Practice'
+            ? s.drill
+              ? 'Retry play'
+              : 'Practice'
             : s.settings.tier === 1
               ? 'Rookie'
               : 'Quick battle'
@@ -653,7 +735,10 @@ export class FightDeck {
       text(score, 'Practice');
     } else if (s.quick && !s.showdown && !s.practice) {
       const c = s.career;
-      text(score, (f.perfect ? '★' : '☆') + ' ' + (c.reversals ? '★' : '☆') + ' ' + (c.strikes ? '★' : '☆'));
+      text(
+        score,
+        (f.perfect ? '★' : '☆') + ' ' + (c.reversals ? '★' : '☆') + ' ' + (c.strikes ? '★' : '☆'),
+      );
     } else if (w.fighters.length > 2) {
       let alive = 0;
       for (const fighter of w.fighters) if (!fighter.ko) alive++;
@@ -686,7 +771,7 @@ export class FightDeck {
       !rival.ko &&
       (rival.opening > 0 || rival.phase === 'RECOVERY') &&
       !locked &&
-      !f.cooldown &&
+      !waitFor(this.s.world, f, 'dash') &&
       !f.stun &&
       !f.airborne
     );
@@ -714,22 +799,56 @@ export class FightDeck {
     // Losing control to a lock and regaining it isn't a fresh charge.
     if (ready || f.spirit < 100) this.armed = ready;
     const showdown = showdownProgress(f) >= 0;
+    const w = this.s.world,
+      motor = mechanics(f);
+    const chain = motor.returnUntil > w.time && !f.cooldown && !locked && !f.stun;
+    for (let n = 0; n < 3; n++) {
+      const cell = this.points.children[n + 1] as HTMLElement;
+      const fill = pct((motor.tp - n) * 100);
+      if (cell.style.getPropertyValue('--fill') !== fill) cell.style.setProperty('--fill', fill);
+      cell.classList.toggle('full', motor.tp >= n + 1);
+    }
+    const emergency = f.clash || f.rim || f.inverted;
+    const state = emergency
+      ? 'Free Surge'
+      : chain
+        ? 'Free Dash'
+        : motor.overrun > 0
+          ? 'Exposed!'
+          : motor.tp < 1
+            ? 'Recharging'
+            : motor.tp < 2
+              ? 'Last point'
+              : 'Tactics';
+    text(this.points.lastElementChild!, state);
+    attr(this.points, 'data-state', state);
     const timedTap = showdown && onBeat(f) && !mechanics(f).beatHit;
     for (let i = 0; i < this.buttons.length; i++) {
       const b = this.buttons[i];
       const active = (i === 0 && f.vt === 'FRONT_DASH') || (i === 1 && f.vt === 'REAR_SPIN');
-      const cd = i === 0 ? f.cooldown : i === 2 && !situational ? mechanics(f).snapCooldown : 0;
-      const remaining = i === 3 ? 100 - f.spirit : (cd * 100) / (i === 0 ? 1.18 : 1.8);
+      const key = commands[i];
+      const cd = waitFor(w, f, key);
+      const fee = i === 0 && chain ? 0 : cost(f, key);
+      const pips = fee === 2 ? '◆◆' : fee ? '◆' : '';
+      text(b.querySelector('.tp-cost')!, pips);
+      const empty = fee > motor.tp;
+      b.classList.toggle('out-tp', empty);
+      const remaining =
+        i === 3 ? 100 - f.spirit : (cd * 100) / (empty ? fee * TP_SECONDS : i === 0 ? 1.18 : 1.8);
       const cool = pct(remaining);
       if (b.style.getPropertyValue('--cool') !== cool) b.style.setProperty('--cool', cool);
       if (i < 2) attr(b, 'aria-pressed', String(active));
       if (i === 2) {
         visible(b, !f.coach);
         const hold = this.s.guided && (f.inverted > 0 || !!f.clash) && !showdown;
-        text(b.querySelector('b')!, timedTap ? 'Tap!' : hold ? 'Hold!' : situational ? context : 'Surge');
+        text(
+          b.querySelector('b')!,
+          timedTap ? 'Tap!' : hold ? 'Hold!' : situational ? context : 'Surge',
+        );
       }
       let hint: string;
-      if (i === 0) hint = this.opening ? 'Punish!' : active ? 'Front VT' : 'Ram';
+      if (i === 0)
+        hint = chain ? 'Return!' : this.opening ? 'Punish!' : active ? 'Front VT' : 'Ram';
       else if (i === 1) hint = canEvade ? 'Evade!' : active ? 'Rear VT' : 'Deflect';
       else if (i === 2) hint = situational ? 'Surge' : 'Snap cut';
       else if (f.phase) hint = 'Active';
@@ -740,7 +859,10 @@ export class FightDeck {
       else if (risk) hint = 'Wear risk!';
       else if (both) hint = 'Duel ready';
       else hint = ready ? 'Ready!' : pct(f.spirit);
-      text(b.querySelector('small')!, cd > 0 ? cd.toFixed(1) + ' s' : hint);
+      text(
+        b.querySelector('small')!,
+        empty ? fee + ' TP' : cd > 0 ? Math.max(0.1, cd).toFixed(1) + ' s' : hint,
+      );
       b.classList.toggle(
         'armed',
         !this.s.guided &&
@@ -755,7 +877,14 @@ export class FightDeck {
         b,
         'aria-disabled',
         String(
-          i === 3 ? !ready : i === 2 ? !situational && (cd > 0 || !!f.phase || f.stun > 0.28) : locked,
+          i === 3
+            ? !ready
+            : i === 2
+              ? !situational && (cd > 0 || !!f.phase || f.stun > 0.28)
+              : locked ||
+                cd > 0 ||
+                (i === 0 && !!f.stun) ||
+                (i === 1 && active && !canEvade && !rival?.telegraph),
         ),
       );
     }
@@ -794,6 +923,7 @@ export class FightDeck {
     this.board.classList.toggle('during-launch', s.screen === 'launch' && !f.ai);
     visible(this.feat, playing && performance.now() < this.featUntil);
     visible($('tactics'), playing);
+    visible(this.points, playing);
     if (s.screen === 'launch' || (s.screen === 'fight' && w.time < 1.2)) this.launch();
     else visible(this.bay, false);
     const cs = Math.max(0, Math.ceil(s.clock * 100));

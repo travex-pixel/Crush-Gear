@@ -24,7 +24,8 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
   if (!f.ai && !f.coach) return;
   const trait = f.gear.personality,
     tier = clamp(f.tier, 1, 4);
-  const between = ((enemy.x - f.x) * Math.sin(enemy.yaw) + (enemy.z - f.z) * Math.cos(enemy.yaw)) / dist;
+  const between =
+    ((enemy.x - f.x) * Math.sin(enemy.yaw) + (enemy.z - f.z) * Math.cos(enemy.yaw)) / dist;
   const rim = rimDistance(f.x + f.vx * 0.28, f.z + f.vz * 0.28);
   const enemyWeak =
     enemy.inverted > 0 ||
@@ -50,8 +51,28 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
     }
   }
   if (f.coach && !f.ai) {
-    if ((rim < 1.4 || enemy.phase === 'STRIKE') && reads && m.snapCooldown <= 0) dispatch(w, f, 'surge');
+    if ((rim < 1.4 || enemy.phase === 'STRIKE') && reads && m.snapCooldown <= 0)
+      dispatch(w, f, 'surge');
     return;
+  }
+  // Anchors make a single read per approach rather than rolling again
+  // on every planning tick. A failed read still leaves the late dodge.
+  if (
+    enemy.phase === 'APEX' &&
+    enemy.target === f.id &&
+    !enemy.clash &&
+    !f.airborne &&
+    enemy.phaseTime > DODGE_WINDOW &&
+    (trait === 'heavy' || trait === 'ambush' || rim < 1.5) &&
+    m.tp >= 2 &&
+    m.nextReaction <= w.time &&
+    f.spirit < 100
+  ) {
+    m.nextReaction = w.time + enemy.phaseTime - DODGE_WINDOW;
+    if (reads && dispatch(w, f, 'surge')) {
+      m.nextReaction = m.blockUntil;
+      return;
+    }
   }
   // React once, early in the committed phase. Flankers favour the sidestep,
   // while heavy pilots would rather gamble on an aerial clash.
@@ -127,10 +148,20 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
     }
   }
   m.holdPlan -= 0.1;
+  // Keep one point for a reversal unless this is an opening or an emergency.
+  if (m.tp < 2 && !enemyWeak && !enemy.telegraph && rim > 1.5) return;
   // Rookie Gaiki commits its rollers on the way in. Give the player a
   // readable crossing and a real flank to take if the motor charge misses.
-  if (tier === 1 && m.style < 0.5 && !enemy.ai && f.championship && trait === 'ambush' &&
-      w.time < 2.3 && f.vt === 'BALANCED' && !enemy.telegraph) {
+  if (
+    tier === 1 &&
+    m.style < 0.5 &&
+    !enemy.ai &&
+    f.championship &&
+    trait === 'ambush' &&
+    w.time < 2.3 &&
+    f.vt === 'BALANCED' &&
+    !enemy.telegraph
+  ) {
     if (dist <= 6.9 && dist > 3.8 && !enemyWeak) {
       dispatch(w, f, 'dash');
       m.holdPlan = 1.2;

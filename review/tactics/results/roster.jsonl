@@ -1,0 +1,5 @@
+{"pool":"full","policy":"rhythm","count":216,"wins":78,"draws":0,"commands":96.9,"seconds":17.2,"locks":31,"hits":760,"casts":143,"firstCast":"14.5","responses":0,"unavailable":0}
+{"pool":"full","policy":"read","count":216,"wins":113,"draws":1,"commands":5.6,"seconds":19.9,"locks":21,"hits":934,"casts":167,"firstCast":"14.2","responses":1220,"unavailable":0}
+{"policy":"read","versus":"rhythm","extra":67,"lost":32,"difference":0.16203703703703703,"approx95":[0.07417169930793291,0.24990237476614116]}
+{"pool":"full","policy":"hand","count":216,"wins":113,"draws":0,"commands":5,"seconds":20.5,"locks":29,"hits":900,"casts":153,"firstCast":"16.3","responses":1314,"unavailable":234}
+{"policy":"hand","versus":"rhythm","extra":61,"lost":26,"difference":0.16203703703703703,"approx95":[0.08001474692305936,0.2440593271510147]}

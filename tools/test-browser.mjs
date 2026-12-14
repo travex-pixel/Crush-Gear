@@ -16,7 +16,8 @@ let browser;
 try {
   browser = await chromium.launch({
     executablePath:
-      process.env.CHROMIUM_PATH ?? (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
+      process.env.CHROMIUM_PATH ??
+      (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined),
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
   });
   const page = await browser.newPage({ hasTouch: true, viewport: { width: 960, height: 560 } });
@@ -27,6 +28,9 @@ try {
   page.on('console', (m) => {
     if (m.type() === 'error') errors.push(m.text());
   });
+  page.on('requestfailed', (r) =>
+    console.log('Request failed', r.url().slice(0, 160), r.failure()),
+  );
   page.on('response', (r) => {
     if (r.status() >= 400) badHTTP.push(r.status() + ' ' + r.url());
   });
@@ -45,6 +49,7 @@ try {
     assert.ok(stats.calls > 0 && stats.calls < 35, JSON.stringify(stats));
     if (name) {
       shots[name] = stats;
+      console.log(name, stats.geometries, 'resident geometries,', stats.calls, 'calls');
       await page.screenshot({ path: out + '/pass2-' + name + '.jpg', quality: 88 });
     }
   }
@@ -127,11 +132,32 @@ try {
   });
   await page.keyboard.press('Space');
   assert.ok(await page.evaluate(() => turbo.session.world.fighters[0].perfect));
-  assert.ok(await page.locator('#launchPrompt canvas[data-art="badge-perfect-launch"]').isVisible());
+  assert.ok(
+    await page.locator('#launchPrompt canvas[data-art="badge-perfect-launch"]').isVisible(),
+  );
   assert.match(await page.locator('#setupCall').textContent(), /perfect launch/i);
   await until('fight');
   await draw('opening');
   assert.equal(await page.evaluate(() => turbo.audio.ctx?.state), 'running');
+  // The renderer is paused. Advance the real simulation through recharge
+  // and commitment before exercising another command on the same rig.
+  async function ready(key) {
+    const enabled = await page.evaluate((key) => {
+      const button = document.querySelector('[data-command=' + key + ']');
+      for (let i = 0; i < 720; i++) {
+        turbo.ui.update(0.1);
+        if (turbo.session.screen !== 'fight') return false;
+        if (
+          button.getAttribute('aria-disabled') === 'false' &&
+          (key !== 'surge' || button.querySelector('small').textContent === 'Snap cut')
+        )
+          return true;
+        turbo.session.advance(1 / 60);
+      }
+      return false;
+    }, key);
+    assert.ok(enabled, key + ' must become usable again');
+  }
   for (const [width, height] of [
     [390, 844],
     [844, 390],
@@ -153,7 +179,10 @@ try {
       JSON.stringify(sizes),
     );
     const blocked = await page.locator('#tactics button').evaluateAll((buttons) => {
-      const other = [...buttons, ...document.querySelectorAll('.fight-tools button, .fight-bug')];
+      const other = [
+        ...buttons,
+        ...document.querySelectorAll('.fight-tools button, .fight-bug, #points'),
+      ];
       return buttons
         .filter((button) => {
           const a = button.getBoundingClientRect();
@@ -172,9 +201,18 @@ try {
         })
         .map((button) => button.dataset.command);
     });
-    assert.deepEqual(blocked, [], 'Overlapping controls at ' + width + '×' + height + ': ' + blocked);
+    assert.deepEqual(
+      blocked,
+      [],
+      'Overlapping controls at ' + width + '×' + height + ': ' + blocked,
+    );
+    await ready('spin');
     await tap('[data-command=spin]');
     assert.equal(await page.evaluate(() => turbo.session.world.fighters[0].vt), 'REAR_SPIN');
+    await draw();
+    assert.ok(await page.locator('#points').isVisible());
+    assert.equal(await page.locator('[data-command=dash]').getAttribute('aria-disabled'), 'true');
+    await ready('dash');
     await tap('[data-command=dash]');
     assert.equal(await page.evaluate(() => turbo.session.world.fighters[0].vt), 'FRONT_DASH');
     await draw(width === 390 ? 'portrait' : 'landscape');
@@ -190,6 +228,7 @@ try {
   await page.keyboard.press('m');
   await page.keyboard.press('c');
   assert.equal(await page.evaluate(() => turbo.actions.director), 'LITE');
+  await ready('surge');
   await page.keyboard.press('Space');
   assert.ok(await page.evaluate(() => turbo.session.world.fighters[0].snap > 0));
   await page.evaluate(() => {
@@ -278,7 +317,9 @@ try {
       await page.evaluate(() => {
         const s = turbo.session;
         return (
-          s.world.arena.id === 'world' && s.settings.speed === 2 && s.world.fighters.every((f) => f.ai)
+          s.world.arena.id === 'world' &&
+          s.settings.speed === 2 &&
+          s.world.fighters.every((f) => f.ai)
         );
       }),
     );

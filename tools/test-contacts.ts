@@ -43,6 +43,33 @@ let variants = 0;
 }
 
 {
+  // The Octo Whip forks around a straight, centered blade. The outer tips
+  // should only catch it when the blade enters one of their actual lanes.
+  const octo = gears.findIndex((g) => g.id === 'tentacle');
+  const [a, b] = createWorld([octo, 0]).fighters;
+  Object.assign(a, { x: 0, z: 0, yaw: 0 });
+  Object.assign(b, { x: 0, z: 2.94, yaw: Math.PI });
+  assert.equal(componentContact(a, b), null);
+  const tip = contactProfile(a).weapon.parts.find((p) => p.x > 0 && p.z + p.r > 1.51);
+  assert(tip, 'Octo Whip lost its outer tip');
+  b.x = tip.x;
+  assert.equal(componentContact(a, b)?.aPart, 'front');
+
+  // Rotate the outermost tips onto a common axis. They can meet beyond
+  // the old 3.18-unit rejection radius, even when neither rig is moving.
+  b.gear = a.gear;
+  a.yaw = -Math.atan2(tip.x, tip.z);
+  b.yaw = Math.PI + a.yaw;
+  b.x = 0;
+  b.z = 2 * (Math.hypot(tip.x, tip.z) + tip.r) + 0.005;
+  assert.equal(componentContact(a, b), null);
+  b.z -= 0.01;
+  const touched = componentContact(a, b);
+  assert(touched && touched.aPart === 'front' && touched.bPart === 'front');
+  near(touched.depth, 0.005);
+}
+
+{
   const [a, b] = fresh().fighters;
   Object.assign(a, { x: 0, z: 4, yaw: 0 });
   Object.assign(b, { x: 0, z: 0, yaw: Math.PI });

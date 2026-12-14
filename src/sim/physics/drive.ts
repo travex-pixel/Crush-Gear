@@ -93,7 +93,7 @@ export function drive(w: World, f: GearState, dt: number) {
     const arc = f.launch === 'tornado' ? 1.4 : f.launch === 'bank' ? 0.76 : 0;
     aim += m.side * (1 - f.timer / 0.95) * arc;
   }
-  let throttle = m.drive * move;
+  let throttle = m.drive * move * (m.overrun > 0 && !f.telegraph && !f.phase && !f.snap ? 0.78 : 1);
   if (tipped) {
     throttle = held || m.recoveryDrive > 0 ? (f.gear.id === 'phoenix' ? 0.66 : 0.4) : 0.025;
     const spine = Math.max(-4, Math.min(4, f.x));
@@ -101,6 +101,13 @@ export function drive(w: World, f: GearState, dt: number) {
     aim = towardBlock
       ? Math.atan2(-f.x, -f.z)
       : Math.atan2(f.x - spine, Math.abs(f.z) > 0.01 ? f.z : m.side);
+  }
+  if (m.blockUntil > w.time && !tipped && !f.phase) {
+    const caster = w.fighters[m.blockTarget];
+    if (caster && !caster.ko) {
+      aim = Math.atan2(caster.x - f.x, caster.z - f.z);
+      throttle = 0.12;
+    }
   }
   const yawError = wrapYaw(aim - f.yaw);
   const steer =

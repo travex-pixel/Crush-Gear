@@ -7,7 +7,7 @@ import { Session } from './session.ts';
 const LIMIT = 32768;
 const commands: Command[] = ['dash', 'spin', 'surge', 'signature'];
 const leadTicks = 84;
-const protect = ['guard', 'evade', 'counter'];
+const protect = ['guard', 'evade', 'counter', 'block'];
 const weight: Record<string, number> = {
   hook: 30,
   recover: 26,
@@ -17,6 +17,7 @@ const weight: Record<string, number> = {
   counter: 7,
   lock: 7,
   guard: 6,
+  block: 6,
   punish: 5,
   flank: 3,
 };

@@ -24,6 +24,9 @@ const css = read(styles).replace(/url\(["']?(?:\.\/)?([^"')]+\.woff2)["']?\)/g, 
   'url("data:font/woff2;base64,' + fs.readFileSync('dist/assets/' + file).toString('base64') + '")',
 );
 const html = page
+  .replace('href="./assets/share/turbo-icon.png"', () =>
+    'href="data:image/png;base64,' + fs.readFileSync('dist/assets/share/turbo-icon.png').toString('base64') + '"',
+  )
   .replace('src="./assets/audio/opening.mp3"', () =>
     'src="data:audio/mpeg;base64,' + fs.readFileSync('dist/assets/audio/opening.mp3').toString('base64') + '"',
   )

@@ -1,3 +1,4 @@
+import { cupHub, cupKit, yuuyaTrim } from './cupKits.ts';
 import { phoenixChassis, trident } from './phoenix.ts';
 import { eagleKit } from './eagle.ts';
 import { dragonRollers, gaikiBody } from './gaiki.ts';
@@ -97,6 +98,7 @@ function hub(c: Casting, g: Gear) {
     c.rod(stud, point(-0.065, 0.174, a), point(-0.065, 0.22, a), 0.016, 0.008, 5);
     if (!racer) c.rod(outer, point(0, 0.184, a), point(0.117, 0.156, a), 0.009, 0.007, 5);
   }
+  if (cupHub(c, g.id)) return;
   if (racer) {
     c.ring(steel, [0.155, 0, 0], 0.137, 0.009, 'x', 16);
     for (let i = 0; i < 6; i++) {
@@ -162,8 +164,9 @@ function undertray(body: Casting, gear: Gear) {
 
 export function castKit(gear: Gear): Kit {
   const id = gear.id;
-  if (id === 'eagle' || id === 'black') {
+  if (id === 'eagle' || id === 'black' || id === 'yuuya') {
     const kit = eagleKit(id === 'black');
+    if (id === 'yuuya') yuuyaTrim(kit.body);
     undertray(kit.body, gear);
     return kit;
   }
@@ -179,7 +182,7 @@ export function castKit(gear: Gear): Kit {
     if (id === 'gaiki') gaikiBody(body, !!gear.rear);
     else if (['bull', 'bullet', 'spartan', 'phalanx'].includes(id)) powerKit(body, front, id);
     else if (['mirage', 'phantom', 'mach'].includes(id)) aeroKit(body, front, id);
-    else rivalKit(body, front, id);
+    else if (!cupKit(body, front, gear)) rivalKit(body, front, id);
   }
   undertray(body, gear);
   if (gear.weapon === 'BEAK_TRIDENT') {

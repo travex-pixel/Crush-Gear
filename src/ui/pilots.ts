@@ -3,7 +3,26 @@
 // faces and costumes are interpretations. No video frames or disc artwork.
 export type Mood = 'focus' | 'shout' | 'hurt' | 'win';
 type Beat = 'intro' | 'hit' | 'counter' | 'win' | 'loss';
+// Yuuya and the guest racers have independent designs. The guest names,
+// costumes and dialogue are original circuit fiction.
 const lines = {
+  yuuya: [
+    'Trust your gear.',
+    'Keep flying!',
+    'There’s the gap!',
+    'A beautiful run.',
+    'Teach me that one.',
+  ],
+  akane: ['Watch both blades!', 'Too close!', 'Coming around!', 'What a spin!', 'Out of rhythm.'],
+  nagi: ['Try to get past me.', 'Bent the chassis!', 'Caught you.', 'No way through.', 'Left a gap.'],
+  koh: ['Straight through!', 'Shake it off!', 'Make way!', 'No brakes!', 'I rushed in.'],
+  rei: ['I’m taking flight.', 'Lost altitude!', 'From above!', 'Perfect landing.', 'Wrong angle.'],
+  mio: ['Stay on my tail!', 'Keep your line!', 'Side swipe!', 'Stripes win!', 'I drifted wide.'],
+  rin: ['Eyes on the prize.', 'A scratch!', 'Spring the trap!', 'That’s my ring.', 'Got me there.'],
+  aoi: ['Catch the wind!', 'Whoa, turbulence!', 'Updraft!', 'Clear skies!', 'Need more lift.'],
+  goro: ['Ready for impact?', 'Solid hit!', 'Stand aside!', 'Held the line.', 'Lost my footing.'],
+  ban: ['Let it burn!', 'It’s heating up!', 'Back at you!', 'Red hot!', 'Burnt out.'],
+  haru: ['Follow the flash!', 'Still rolling!', 'Quick as light!', 'What a rush!', 'A second short.'],
   kouya: [
     'Try to keep up!',
     'We can still fly!',
@@ -48,6 +67,18 @@ const lines = {
 };
 type Pilot = keyof typeof lines;
 const pilots: Record<string, Pilot> = {
+  yuuya: 'yuuya',
+  suzaku: 'akane',
+  tentacle: 'nagi',
+  stag: 'koh',
+  griffon: 'rei',
+  zebra: 'mio',
+  tiger: 'rin',
+  aero: 'aoi',
+  shoukou: 'goro',
+  breakburn: 'ban',
+  blitz: 'haru',
+  kaiser: 'satoru',
   eagle: 'kouya',
   phoenix: 'kouya',
   bull: 'jirou',
@@ -77,6 +108,140 @@ const outline = (color: string, d: string, width = 1.65) =>
 const line = (color: string, d: string, width = 1) =>
   `<path fill="none" stroke="#${color}" stroke-width="${width}" d="${d}"/>`;
 const hair: Record<Pilot, string> = {
+  yuuya:
+    outline(
+      '682337',
+      'M32 73L10 78 17 64 8 65 20 49 6 52 19 36 9 33 25 25 20 15 46 15 37 4 67 10 86 6 80 13 110 11 99 23 112 23 103 32 110 50 93 39 97 49 81 36 73 49 74 36 51 51 57 38 38 54 37 68 32 61Z',
+    ) +
+    fill(
+      '351d33',
+      'M17 70L35 42 28 59 51 29 42 45 58 35 38 55 35 64 31 58ZM61 34L77 27 72 34 78 30 61 43 68 34ZM82 32L90 36 98 30 105 44 93 36 95 43Z',
+    ) +
+    fill(
+      'b55439',
+      'M14 45L30 29 24 38 46 18 43 25 64 16 94 14 69 19 76 21 52 25 55 21 41 29 44 25ZM93 26L106 25 95 30Z',
+    ) +
+    fill('ffbb6e', 'M54 20L72 16 63 20ZM31 33L37 26 37 30ZM77 16L86 16 79 18Z'),
+  akane:
+    outline(
+      'a4143f',
+      'M24 59C14 44 21 18 40 15Q68 -3 95 20L106 36 100 34 108 61 91 39 84 49 77 32 54 51 60 37 42 48 42 78 35 60Z',
+    ) +
+    fill(
+      '5b143c',
+      'M23 50L36 25 31 42 54 22 41 44 51 41 40 49 41 72 34 54 29 57ZM64 24L58 45 74 30 64 35ZM83 26L97 33 104 52 92 36 84 43Z',
+    ) +
+    fill('fe5961', 'M34 30Q61 0 91 21L75 17 78 22 58 16 61 19 45 24 51 19ZM92 22L101 32 95 30Z') +
+    outline('ffe864', 'M25 39L42 24 35 36 49 31 31 47 35 37Z', 1.15) +
+    fill('fff', 'M49 22L55 19 51 22ZM71 16L78 17 75 19Z'),
+  nagi:
+    outline(
+      '214253',
+      'M25 58Q4 48 19 28Q11 33 4 25Q22 29 31 19Q59 -3 94 19Q110 25 110 41L104 38Q109 52 104 59L96 43 88 33Q82 47 60 50L68 39Q42 57 49 82Q30 70 32 53Z',
+    ) +
+    fill(
+      '132444',
+      'M21 52Q17 41 32 29L27 39 48 23 41 37Q55 27 64 29Q40 45 45 75L35 50ZM74 40L87 28 83 37 64 48ZM93 23L103 32 101 32 105 53Z',
+    ) +
+    fill(
+      '2596a5',
+      'M18 43Q47 5 81 17L63 18 70 23 53 20 46 26 48 22 35 30 38 24ZM80 23L94 24 101 30ZM55 42L74 29 65 39Z',
+    ) +
+    fill('a8fff3', 'M31 31L41 24 38 29ZM46 21L52 18 49 21ZM63 18L69 17 68 19Z'),
+  koh:
+    outline(
+      '462038',
+      'M29 58L16 61 19 47 5 32 22 36 15 9 41 24 40 12 54 19 65 10 76 19 89 7 89 23 111 5 102 34 114 33 102 48 92 40 84 48 78 40 67 52 57 38 43 48 38 68Z',
+    ) +
+    fill(
+      '972451',
+      'M21 18L46 31 42 19 58 31 68 22 72 39 84 22 82 33 106 15 94 36 90 31 81 39 74 36 66 46 55 34 44 41 43 36 31 48 35 35Z',
+    ) +
+    fill('ff5d70', 'M20 15L40 29 29 25ZM47 22L62 33 56 32ZM91 30L106 15 98 27 100 21Z') +
+    outline('50dfc0', 'M20 38L32 43 27 45 32 48 22 46Z'),
+  rei:
+    outline(
+      '312048',
+      'M23 57L14 45 26 47 6 32 25 35 7 7 44 20 37 4 70 16 66 8 101 21 113 35 101 31 105 42 91 34 94 48 83 36 74 50 70 36 42 43 37 63 31 54Z',
+    ) +
+    fill(
+      '7044ac',
+      'M12 12L48 22 44 12 63 23 53 25 75 30 51 31 29 21 41 30 31 27 39 38ZM70 12L94 21 76 20 96 28 80 26Z',
+    ) +
+    fill('caaeff', 'M29 19L44 22 39 24ZM48 19L57 22 52 23ZM85 22L96 25 92 26Z') +
+    line('74ffe2', 'M24 40L35 45 28 46 35 50', 2.5),
+  mio:
+    outline(
+      '3a2446',
+      'M27 37C3 43 1 12 20 9Q33 6 37 21C68 -3 107 15 104 48L96 40 88 44 88 36 81 42 69 35 70 42 49 46 50 37 43 43 42 82 34 58 23 60Z',
+    ) +
+    fill(
+      'bc4685',
+      'M11 31Q1 12 24 12Q9 17 17 32ZM27 42Q32 8 72 15L53 19 44 31 45 23 35 39ZM69 18L79 15 100 33 85 28 75 21 76 32Z',
+    ) +
+    fill('ffacd5', 'M10 23Q13 8 28 16L19 15ZM36 29L47 18 43 26ZM48 21L55 18 51 22ZM76 21L86 22 84 25Z') +
+    outline('fff5e7', 'M27 30L39 24 37 32 28 36Z') +
+    line('f787cc', 'M31 39L37 74', 2.3),
+  rin:
+    outline(
+      '842f2b',
+      'M28 70L10 75 19 57 10 49 20 45 6 24 29 35 23 4 51 20 61 7 67 18 92 5 90 21 111 12 104 34 114 46 81 36 39 52 37 68 32 58Z',
+    ) +
+    fill(
+      'f78428',
+      'M12 27L33 38 29 11 46 26 48 20 54 28 61 14 65 26 86 11 76 32 89 23 89 28 107 17 101 36 32 47Z',
+    ) +
+    fill('ffdd71', 'M31 15L43 26 35 22ZM60 18L63 28 58 26ZM82 16L77 25 73 23ZM95 28L105 20 99 29Z') +
+    outline('301d35', 'M19 44Q49 26 100 30L103 43Q63 35 23 56Z') +
+    fill('ffd45b', 'M32 40L41 39 37 46ZM44 38L54 35 50 43ZM73 33L85 33 79 38Z'),
+  aoi:
+    outline(
+      'dddcee',
+      'M29 63L9 68 27 49 1 53 22 39 4 26 34 25 15 9 54 16 50 6 74 14 83 6 87 18 115 15 103 33 110 40 100 39 102 47 91 35 84 47 77 35 68 49 69 38 48 49 54 40 38 55 36 67Z',
+    ) +
+    fill(
+      '8269b6',
+      'M13 61L37 40 21 45 42 29 34 29 52 23 46 31 63 29 34 54 37 47ZM62 34L79 26 70 43 72 34 57 44ZM85 20L111 17 98 25 84 28Z',
+    ) +
+    fill('fff', 'M15 29L44 27 34 32ZM48 18L66 18 59 21ZM78 15L80 11 82 19ZM87 20L101 18 90 21Z') +
+    outline('e733ad', 'M25 52L36 43 32 51 38 48 28 58Z', 1.05),
+  goro:
+    outline(
+      '311c2b',
+      'M25 58L16 45 16 27 9 16 36 18 41 9 53 14 89 9 108 19 114 34 98 37 94 45 79 38 65 42 50 37 40 46 38 63 32 55Z',
+    ) +
+    fill(
+      '793835',
+      'M20 40L24 30 16 21 49 25 44 16 69 21 90 13 105 22 82 20 96 25 69 24 82 29 38 32 29 39Z',
+    ) +
+    fill('c9874c', 'M29 25L50 27 42 29ZM48 19L60 21 56 24ZM86 17L93 16 99 20Z') +
+    outline('f4ae3a', 'M17 39L55 33 70 36 100 31 102 41 81 41 70 46 58 42 20 51Z') +
+    fill('8a3531', 'M24 41L42 37 36 44 23 47ZM54 36L68 39 76 37 70 42Z'),
+  ban:
+    outline(
+      '9d1832',
+      'M29 64L19 73 17 60 4 56 15 50 7 41 19 40 6 18 27 27 23 5 46 18 45 5 68 20 76 1 82 17 106 8 101 27 116 24 102 40 105 50 90 37 85 48 78 37 65 50 63 39 54 48 51 38 39 52 36 65Z',
+    ) +
+    fill(
+      'f4581c',
+      'M14 26L36 36 29 13 58 33 52 14 70 28 76 9 81 25 101 14 91 31 105 31 85 37 77 31 67 43 65 34 56 39 51 31 37 44 35 39 25 51Z',
+    ) +
+    fill('ffc94f', 'M30 15L46 29 37 26ZM56 18L68 27 62 26ZM78 27L96 19 83 30ZM35 34L40 32 44 34Z') +
+    line('691732', 'M16 45L23 46 19 54 39 43'),
+  haru:
+    outline(
+      'ffc549',
+      'M31 68L16 77 22 63 9 67 16 52 4 46 22 38 11 21 31 26 31 12 45 16 65 3 73 14 87 10 89 21 111 16 104 34 110 50 91 40 88 50 78 42 66 55 64 43 42 55 36 66 30 58Z',
+    ) +
+    fill(
+      'c67039',
+      'M17 65L29 49 18 51 35 36 55 32 47 46 70 36 58 45 41 53 35 62 30 55ZM69 49L70 35 80 35ZM87 44L84 35 106 44 91 40Z',
+    ) +
+    fill('fffdac', 'M23 39L32 32 30 38ZM38 23L49 20 45 24ZM52 15L64 6 66 13ZM91 30L107 19 101 30Z') +
+    outline('243053', 'M18 32L45 22 96 17 101 25 22 43Z') +
+    outline('47cfee', 'M40 23L68 17 77 24 69 35 49 37ZM82 17L101 16 102 27 91 32 83 29Z', 3.1) +
+    fill('eaffff', 'M46 24L58 22 48 30ZM51 34L66 21 71 24 60 34ZM86 19L97 18 87 26Z'),
+
   kouya:
     outline(
       '79313a',
@@ -202,6 +367,17 @@ const hair: Record<Pilot, string> = {
 // The key light comes from the opposing player. The far side is mirrored
 // as a whole by the versus/HUD containers.
 const wardrobes: Record<Pilot, [string, string, string]> = {
+  yuuya: ['194bba', '172765', 'ffb132'],
+  akane: ['be1743', '5e173d', 'f7c939'],
+  nagi: ['564770', '272842', '6efad5'],
+  koh: ['832244', '411935', '61fcd0'],
+  rei: ['723eb3', '351b63', '9bffed'],
+  mio: ['efffff', 'a0a0bc', 'ee4db9'],
+  rin: ['fc9630', '9c4827', '332745'],
+  aoi: ['532f90', '251236', 'ff62da'],
+  goro: ['b8662d', '693633', 'fcd878'],
+  ban: ['f65b1d', '82243d', 'ffdf41'],
+  haru: ['eefbff', '7198c7', 'ffea09'],
   kouya: ['fffef0', '79bacf', 'd71f38'],
   jirou: ['343453', '13182e', 'f68224'],
   jin: ['eeb02c', '984833', 'fff1ae'],
@@ -215,6 +391,17 @@ const wardrobes: Record<Pilot, [string, string, string]> = {
   alex: ['edf5ff', '7482a4', '307ce3'],
 };
 const faces: Record<Pilot, [string, string, string, string]> = {
+  yuuya: ['ffcd99', 'd9794a', '964239', '398ade'],
+  akane: ['ffc9a6', 'e68a75', 'a4324a', 'db6432'],
+  nagi: ['ffe0c4', 'f59577', 'af5154', '2db6ac'],
+  koh: ['d48c69', 'a7504c', '663144', '47897f'],
+  rei: ['f1b790', 'c06462', '77294c', '7441ad'],
+  mio: ['fddbc1', 'ed9780', 'b24849', '7358b4'],
+  rin: ['e69865', 'c25a49', '842e3b', 'f89118'],
+  aoi: ['ffdbbd', 'ea9683', '923c59', '518fdf'],
+  goro: ['bd7454', '924036', '542440', '515061'],
+  ban: ['f4b07c', 'c96140', '8b3030', '9c3924'],
+  haru: ['ffd495', 'e6915c', '8d4e3b', '227faa'],
   kouya: ['ffd0a0', 'de855d', 'a44742', '4687c5'],
   jirou: ['eaa66d', 'b75642', '853338', 'a84222'],
   jin: ['ffd8b3', 'ed9575', 'ae4650', '5e7b9b'],
@@ -315,7 +502,14 @@ function jacket(p: Pilot) {
       outline('3e5087', 'M7 112L36 109 60 122 31 118 39 123 22 123Z'),
       fill('8fdfff', 'M16 88L38 96 29 95ZM98 95L106 89 99 95ZM11 113L30 111 39 115Z'),
     ].join('');
-  const peaked = p === 'kouya' || p === 'takeshi' || p === 'alex';
+  const peaked =
+    p === 'kouya' ||
+    p === 'takeshi' ||
+    p === 'alex' ||
+    p === 'yuuya' ||
+    p === 'rei' ||
+    p === 'aoi' ||
+    p === 'ban';
   return [
     outline(shade, 'M12 122L26 96 64 81 104 81 94 100 108 109 118 122Z'),
     fill(trim, 'M82 104L95 85 100 84 92 98Z'),
@@ -346,8 +540,9 @@ function jacket(p: Pilot) {
 
 function eyes(p: Pilot, m: Mood) {
   const [, shadow, deep, iris] = faces[p];
-  const broad = p === 'jirou' || p === 'alex';
-  const young = p === 'kouya' || p === 'jin' || p === 'wang';
+  const broad = p === 'jirou' || p === 'alex' || p === 'goro' || p === 'koh';
+  const young =
+    p === 'kouya' || p === 'jin' || p === 'wang' || p === 'haru' || p === 'mio' || p === 'akane';
   const hurt = m === 'hurt',
     win = m === 'win',
     shout = m === 'shout';
@@ -366,7 +561,10 @@ function eyes(p: Pilot, m: Mood) {
       line(deep, 'M54 68L61 67M66 63L70 65M92 64L97 67', 0.8) +
       outline('c5efff', 'M32 51Q39 60 33 59Q29 58 32 51Z', 0.7)
     );
-  if (win && (p === 'jin' || p === 'jirou' || p === 'wang' || p === 'brad'))
+  if (
+    win &&
+    (p === 'jin' || p === 'jirou' || p === 'wang' || p === 'brad' || p === 'haru' || p === 'rin')
+  )
     return brows + fill(ink, 'M45 64Q57 42 74 64Q56 50 45 64ZM87 61Q96 46 100 60Q95 54 87 61Z');
   const h =
     (young ? 1 : p === 'takeshi' || broad ? 0.6 : p === 'kuroudo' ? 0.69 : 0.79) +
@@ -414,12 +612,12 @@ const mouth: Record<Mood, string> = {
 };
 function head(p: Pilot, m: Mood) {
   const [skin, shadow, deep] = faces[p];
-  const broad = p === 'jirou' || p === 'alex';
+  const broad = p === 'jirou' || p === 'alex' || p === 'goro' || p === 'koh';
   const jaw = broad
     ? 'M34 44L73 19 97 28 103 64 102 84 94 97 73 100 39 81'
-    : p === 'jin' || p === 'brad'
+    : p === 'jin' || p === 'brad' || p === 'mio' || p === 'haru'
       ? 'M34 44L64 24 96 28 102 52 99 67Q105 85 81 96 61 97 41 79'
-      : p === 'kuroudo' || p === 'carlos'
+      : p === 'kuroudo' || p === 'carlos' || p === 'nagi' || p === 'rei'
         ? 'M35 45L64 24 96 28 100 53 97 69 93 82 79 99 42 80'
         : p === 'satoru' || p === 'takeshi'
           ? 'M34 44L64 24 96 28 101 53 98 66 97 80 85 97 72 97 40 80'
@@ -428,17 +626,24 @@ function head(p: Pilot, m: Mood) {
   const tilt =
     { focus: -2, shout: 4, win: -6, hurt: -8 }[m] +
     (p === 'kuroudo' || p === 'dan' ? -3 : p === 'carlos' || p === 'brad' ? 2 : 0);
-  const leader = p === 'kuroudo' || p === 'dan' || p === 'takeshi' || p === 'carlos';
+  const leader =
+    p === 'kuroudo' ||
+    p === 'dan' ||
+    p === 'takeshi' ||
+    p === 'carlos' ||
+    p === 'yuuya' ||
+    p === 'nagi' ||
+    p === 'rei';
   const lips =
     m === 'win' && leader
       ? line(ink, 'M62 78Q72 86 89 77', 1.6) + fill('fff1de', 'M69 79L79 78 82 80 71 80Z')
-      : m === 'focus' && (p === 'wang' || p === 'brad')
+      : m === 'focus' && (p === 'wang' || p === 'brad' || p === 'haru' || p === 'rin')
         ? line(ink, 'M65 77Q76 83 88 78', 1.3)
         : m === 'shout' && broad
           ? '<g transform="translate(-18 -11) scale(1.25 1.14)">' + mouth[m] + '</g>'
           : mouth[m];
   const cheeks =
-    p === 'wang'
+    p === 'wang' || p === 'rin'
       ? fill('b94431', 'M42 67L54 74 43 72ZM43 74L54 78 46 78ZM90 71L97 65 96 70Z')
       : p === 'brad'
         ? fill('be5940', 'M50 68L53 71 49 70ZM55 71L58 73 55 73ZM48 72L52 74 49 74ZM91 69L94 68 93 72Z')
@@ -467,18 +672,26 @@ function head(p: Pilot, m: Mood) {
   );
 }
 
+const backHair: Partial<Record<Pilot, string>> = {
+  kuroudo: outline('a07333', 'M12 57L89 19 109 63 88 96 54 89 16 90Z'),
+  carlos: outline('201c36', 'M19 54L89 29 98 68 105 92 14 96Z'),
+  akane:
+    outline('73143b', 'M41 27Q-2 4 8 62L5 98 16 84 11 107Q30 90 34 50Z') +
+    fill('db2b53', 'M25 28Q4 35 13 77L17 45 17 69Z'),
+  nagi: outline(
+    '132444',
+    'M20 47L89 20Q108 65 99 71L112 89 89 91 73 86 37 105 42 91 13 111 20 92 7 95 22 71Z',
+  ),
+  mio: outline('632654', 'M87 25Q96 -2 112 14Q126 33 99 38L110 100 86 89 31 92 15 105 20 40Z'),
+  rin: outline('301d35', 'M29 42L3 81 17 74 4 99 24 85 40 46Z'),
+};
 const cache = new Map<string, string>();
 export function pilotPortrait(gearId: string, mood: Mood = 'focus') {
   const pilot = pilots[gearId] ?? 'kouya',
     key = pilot + mood;
   let portrait = cache.get(key);
   if (!portrait) {
-    const back =
-      pilot === 'kuroudo'
-        ? outline('a07333', 'M12 57L89 19 109 63 88 96 54 89 16 90Z')
-        : pilot === 'carlos'
-          ? outline('201c36', 'M19 54L89 29 98 68 105 92 14 96Z')
-          : '';
+    const back = backHair[pilot] ?? '';
     portrait = `<svg class="pilot-portrait" viewBox="0 0 120 120" aria-hidden="true"><g stroke="#${ink}" stroke-linecap="round" stroke-linejoin="round">${back}${jacket(pilot)}${head(pilot, mood)}</g></svg>`;
     cache.set(key, portrait);
   }

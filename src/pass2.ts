@@ -476,7 +476,7 @@ function frame(now: number) {
   if (view && !ui.viewingRing) {
     ui.update(dt);
     if (session.paused) return;
-    zenith.update(camera, null, false);
+    zenith.reset();
     spirits.reset();
     zenithActive = false;
     overlay.hidden = true;

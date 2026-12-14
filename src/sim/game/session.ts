@@ -357,6 +357,8 @@ export class Session {
           Math.floor(this.unusedSpirit) +
           's. Tap Signature when your rival commits.';
     }
+    if (mechanics(owner).overrun > 0 && owner.ko)
+      this.tip = 'Caught with no TP. Keep one point to dodge, then Dash for free.';
     if (this.spentChassis && owner.ko === 'destruction')
       this.tip = 'Your Signature broke the chassis. When it says Self KO, use Spin to deflect.';
     if (this.quick && !this.showdown && !this.practice && this.winner === 0 && s.tier === 1)

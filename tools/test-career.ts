@@ -1,3 +1,4 @@
+import { suggestion } from '../src/sim/game/guidance.ts';
 import assert from 'node:assert/strict';
 import { Session, DT } from '../src/sim/game/session.ts';
 import { tuning } from '../src/sim/game/career.ts';
@@ -10,18 +11,10 @@ function complete(engage: boolean) {
   for (let i = 0; i < 20000 && game.screen !== 'results'; i++) {
     if (engage && game.screen === 'launch' && game.remaining < 0.3) game.perfect();
     if (engage && game.screen === 'fight' && i % 12 === 0) {
-      const [p, r] = game.world.fighters;
+      // Take the actual offered action, leaving the pilot alone between plays.
+      const action = suggestion(game.world);
       game.input('surge', false);
-      game.input(
-        p.clash || p.inverted || r.telegraph
-          ? 'surge'
-          : p.spirit >= 100
-            ? 'signature'
-            : r.vt === 'FRONT_DASH'
-              ? 'spin'
-              : 'dash',
-        true,
-      );
+      if (action) game.input(action.key, true);
     }
     if (game.screen === 'pit') game.pit('go');
     game.advance(DT);

@@ -38,6 +38,18 @@ export function stockCatalog(program) {
     phantom: stock(22, 24),
     tigeraid: stock(7, 23),
     black: stock(6, 23),
+    yuuya: stock(5, 23),
+    suzaku: stock(8, 24),
+    tentacle: stock(9, 23),
+    stag: stock(10, 23),
+    griffon: stock(11, 23),
+    zebra: stock(12, 23),
+    tiger: stock(13, 23),
+    aero: stock(14, 24),
+    shoukou: stock(15, 24),
+    breakburn: stock(16, 24),
+    kaiser: stock(17, 24),
+    blitz: stock(18, 23),
   };
 }
 

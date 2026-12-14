@@ -68,6 +68,9 @@ export class Guidance {
     } else if (id === 'guard' && e.type === 'grind' && e.text === 'DEFLECTION') {
       key = 'spin';
       feedback = 'Charge deflected!';
+    } else if (id === 'block' && e.type === 'block' && e.value) {
+      key = 'surge';
+      feedback = 'Blocked! +1 TP';
     } else if (id === 'counter' && e.type === 'counter') {
       key = 'surge';
       feedback = 'Counter armed · Spirit rising!';

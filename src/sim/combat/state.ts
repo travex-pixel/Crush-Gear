@@ -37,6 +37,11 @@ export interface MotorState {
   clashScore: number;
   clashTime: number;
   superClash: boolean;
+  committedUntil: number;
+  tp: number;
+  overrun: number;
+  blockTarget: number;
+  blockUntil: number;
   tapLock: number;
   recoveryDrive: number;
   recoveryHeld: boolean;
@@ -110,6 +115,11 @@ export function resetMechanics(w: World, f: GearState) {
     clashScore: 0,
     clashTime: 0,
     superClash: false,
+    committedUntil: 0,
+    tp: 3,
+    overrun: 0,
+    blockTarget: -1,
+    blockUntil: 0,
     tapLock: 0,
     recoveryDrive: 0,
     recoveryHeld: false,

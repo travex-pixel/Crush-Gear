@@ -48,9 +48,21 @@ export function support(f: GearState, n: number) {
   const hull = 0.74 + 0.48 * Math.abs(n);
   if (n < 0) return hull;
   switch (f.gear.weapon) {
+    case 'SILVER_BLADE_1':
+    case 'SILVER_BLADE_2':
+    case 'SILVER_BLADE_3':
+    case 'SILVER_BLADE_4':
+      return hull + 0.27 * n * n;
+    case 'S_CRUSHER_1':
+    case 'S_CRUSHER_2':
+      return hull + 0.24 * n;
+    case 'OCTO_WHIP':
+      return hull + 0.3 * n;
+    case 'EISEN_SCHNABEL':
     case 'BEAK_SWORD':
     case 'TORNADO_DRILL':
       return hull + 0.31 * n * n;
+    case 'TWIN_BLADE':
     case 'BEAK_TRIDENT':
     case 'SHUANGYAREN':
       return hull + 0.25 * n;
@@ -59,6 +71,8 @@ export function support(f: GearState, n: number) {
     case 'VIBRATION_SHIELD':
     case 'DRAGON_WEDGE_ROLLERS':
       return hull + Math.min(1, n * 4) * (0.2 + 0.16 * n * (1 - n));
+    case 'D_CUTTER_1':
+    case 'D_CUTTER_2':
     case 'SINGLE_BUZZ_SAW':
     case 'SPIN_SAW':
     case 'DOUBLE_UZZ_SAW':
@@ -97,7 +111,63 @@ function nose(
   }
   return { action, parts };
 }
+// Shared stock assemblies keep their sweep across variants. Stag and
+// Griffon use the same jaws but load them vertically and laterally.
+const silverBlade = nose(
+  'pierce',
+  [0, 1.362, 0.128],
+  [0, 1.14, 0.177],
+  [0, 0.917, 0.23],
+  [0, 0.722, 0.17],
+);
+const crusher = nose(
+  'lift',
+  [0.127, 1.34, 0.12],
+  [0.282, 1.184, 0.137],
+  [0.332, 0.95, 0.148],
+  [0.273, 0.715, 0.16],
+);
+const cutter = nose(
+  'grind',
+  [0, 1.25, 0.17],
+  [0, 1.067, 0.164],
+  [0.221, 1.02, 0.118],
+  [0, 0.805, 0.159],
+);
 const tools: Record<string, WeaponDefinition> = {
+  TWIN_BLADE: nose(
+    'hook',
+    [0.325, 1.345, 0.125],
+    [0.292, 1.133, 0.141],
+    [0.249, 0.898, 0.155],
+    [0.218, 0.677, 0.159],
+  ),
+  OCTO_WHIP: nose(
+    'hook',
+    [0.513, 1.403, 0.117],
+    [0.422, 1.197, 0.112],
+    [0.351, 0.995, 0.122],
+    [0.286, 0.803, 0.126],
+    [0.147, 1.243, 0.107],
+    [0.108, 1.029, 0.112],
+    [0.097, 0.833, 0.107],
+  ),
+  S_CRUSHER_1: crusher,
+  S_CRUSHER_2: { ...crusher, action: 'hook' },
+  D_CUTTER_1: cutter,
+  D_CUTTER_2: cutter,
+  SILVER_BLADE_1: silverBlade,
+  SILVER_BLADE_2: silverBlade,
+  SILVER_BLADE_3: silverBlade,
+  SILVER_BLADE_4: silverBlade,
+  EISEN_SCHNABEL: nose(
+    'pierce',
+    [0, 1.404, 0.126],
+    [0, 1.174, 0.165],
+    [0.205, 1.049, 0.125],
+    [0, 0.886, 0.232],
+    [0.268, 0.826, 0.162],
+  ),
   BEAK_SWORD: nose('pierce', [0, 1.4, 0.13], [0, 1.19, 0.15], [0, 0.97, 0.18], [0.205, 0.74, 0.162]),
   BEAK_TRIDENT: nose(
     'pierce',
@@ -145,6 +215,10 @@ const tools: Record<string, WeaponDefinition> = {
   ),
   VIBRATION_SHIELD: nose('shield', [0, 1.114, 0.306], [0.277, 1.018, 0.291], [0, 0.758, 0.24]),
 };
+// Octo Whip reaches farther diagonally than straight ahead. Use the full
+// swept radius of the longest attachment for the broad phase in every pose.
+const pairSpan =
+  2 * Math.max(...Object.values(tools).flatMap((w) => w.parts.map((p) => Math.hypot(p.x, p.z) + p.r)));
 const profiles = new WeakMap<GearState['gear'], Map<GearState['wheel'], ContactProfile>>();
 export function contactProfile(f: GearState): ContactProfile {
   const { gear, wheel } = f;
@@ -155,7 +229,10 @@ export function contactProfile(f: GearState): ContactProfile {
     const weapon = tools[gear.weapon];
     if (!weapon) throw Error('Unknown contact profile ' + gear.weapon);
     const parts: ContactPart[] = [...weapon.parts];
-    const x = gear.id === 'eagle' || gear.id === 'black' ? 0.521 : gear.id === 'phoenix' ? 0.481 : 0.49;
+    const x = gear.weapon === 'BEAK_SWORD' ? 0.521 : gear.id === 'phoenix' ? 0.481 : 0.49;
+    if (weapon === cutter) {
+      for (const side of [-1, 1]) parts.push({ kind: 'chassis', x: side * 0.405, z: 0.88, r: 0.134 });
+    }
     const hub = wheel === 'WIDE_GRIP' ? 0.26 : wheel === 'HIGH_SPEED_SPIKE' ? 0.216 : 0.235;
     for (const side of [-1, 1]) {
       for (const z of [-0.335, 0.335]) parts.push({ kind: 'wheel', x: side * x, z, r: hub });
@@ -246,7 +323,7 @@ export function componentContact(
   const x = b.x - a.x,
     z = b.z - a.z;
   const maxTravel =
-    3.18 +
+    pairSpan +
     pad +
     Math.abs((fromA?.x ?? a.x) - a.x) +
     Math.abs((fromA?.z ?? a.z) - a.z) +

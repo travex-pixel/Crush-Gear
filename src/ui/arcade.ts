@@ -20,6 +20,7 @@ import { outcome } from './outcome.ts';
 import '../styles/guidance.css';
 import '../styles/podium.css';
 import '../styles/opener.css';
+import '../styles/tactics.css';
 
 const $ = (id: string) => document.getElementById(id)!;
 const icon = (path: string) =>
@@ -44,6 +45,18 @@ const roles: Record<string, string[]> = {
   stealth: ['Stealth', 'Vanish on approach. Watch for wind attacks.'],
   vault: ['Aerial', 'Vault an incoming ram and strike on landing.'],
   adaptive: ['Tactician', 'Read their approach and switch between Spin and Dash.'],
+};
+// One short scouting read per fighting style, kept off the launch controls.
+const scout: Record<string,string> = {
+  striker: 'Spin as the nose lines up',
+  heavy: 'Dodge the heavy charge',
+  spinner: 'Dash after the sweep',
+  flanker: 'Spin to guard your side',
+  ambush: 'Bait a charge, then Spin',
+  draft: 'Spin as they pass',
+  stealth: 'Save TP for the reveal',
+  vault: 'Dash as they land',
+  adaptive: 'Vary your approach',
 };
 const modes: Record<Mode, string> = {
   singles: 'Best of three',
@@ -313,6 +326,11 @@ export class ArcadeUI {
     else if (verb === 'tune') {
       this.pick = false;
       this.tab = 'tune';
+    } else if (verb === 'hunt') {
+      ($('utility') as HTMLDialogElement).close();
+      const rival = Number(value);
+      a.configure({ mode:'singles', rival, gear:c.gear === rival ? 0 : c.gear });
+      a.start('singles',true);
     } else if (verb === 'use') {
       a.configure(tuning(Number(value)));
       this.open(false, 'singles');
@@ -451,7 +469,7 @@ export class ArcadeUI {
         '<h2>GearBuilder</h2><small>Machine models</small>' +
         '<p role="status" id="modelMessage">' +
         (modelSource.enabled
-          ? '11 stock machines active.'
+          ? modelSource.count + ' stock machines active.'
           : 'Use your GearBuilder v1 ZIP or select its game folder.') +
         '</p>' +
         (isServer
@@ -465,16 +483,16 @@ export class ArcadeUI {
     }
     if (kind === 'guide')
       body =
-        '<h2>How to fight</h2><p>Your gear steers. Tap Launch or release Space on gold. Dodge with Spin, then land a Dash to earn up to 24 Spirit.</p>' +
+        '<h2>How to fight</h2><p>Your pilot steers. Launch on gold. Each diamond costs one TP. Save the last point for a response or risk exposing your gear.</p>' +
         [
-          'Q / 1 · Dash into an opening',
-          'W / 2 · Spin just before a charge',
-          'E / 3 / Space · Hold Surge when flipped. Tap at the rim.',
+          'Q / 1 · Dash at an opening · Free after a dodge',
+          'W / 2 · Spin late to dodge · Dash back for Spirit',
+          'E / 3 / Space · Surge to counter or block a finisher',
           'R / 4 · Signature at full Spirit',
         ]
           .map((x) => '<b>' + x + '</b>')
           .join('') +
-        '<p>Force a ring-out, break their chassis or keep them flipped for five seconds.</p>' +
+        '<p>Rescues cost no TP. Hold Surge in a lock or flip. Tap it to hook the rim. Win by ring-out, destruction or a five-second flip.</p>' +
         '<small>Rookie guide · ' +
         this.deck.guide.count +
         ' / 4 moves tried</small>' +
@@ -484,7 +502,9 @@ export class ArcadeUI {
         '<h2>Build codes</h2><input id="buildCode" aria-label="Build code" placeholder="Paste a build code"><p id="codeMsg">Share your tuning and match settings.</p>' +
         btn('export', 'Export') +
         btn('import', 'Import');
-    if (kind === 'records')
+    if (kind === 'records') {
+      const next = gears.findIndex((_,i) => !book.collection.includes(i) && i !== s.settings.gear);
+      const prize = next < 0 ? gears.findIndex((_,i) => !book.collection.includes(i)) : next;
       body =
         '<h2>Trophy room</h2><p>Earn a perfect launch, a Spin-to-Dash reversal and a Signature hit. Medals count even on a loss.</p><p>' +
         countLabel(book.wins, 'win') +
@@ -508,9 +528,12 @@ export class ArcadeUI {
         ' / ' +
         gears.length +
         '</b>' +
+        (prize < 0 ? '<b>All prize builds collected!</b>' :
+          btn('hunt:' + prize, 'Challenge ' + gears[prize].name + ' →')) +
         book.collection.map((i) => btn('use:' + i, gears[i].name + ' · Equip')).join('');
+    }
     dlg.classList.toggle('catalog', kind === 'roster');
-    if (kind === 'roster') body = catalog(this.hero, this.tab === 'rival');
+    if (kind === 'roster') body = catalog(this.hero, this.tab === 'rival', book.collection);
     $('utilityBody').innerHTML = body;
     ink($('utilityBody'));
     if (!dlg.open) dlg.showModal();
@@ -527,7 +550,7 @@ export class ArcadeUI {
       '<small>' +
       (this.featured
         ? 'First duel &nbsp; / &nbsp; vs Gaiki'
-        : g.code + ' &nbsp; / &nbsp; ' + roles[g.personality][0]) +
+        : [g.code,roles[g.personality][0]].filter(Boolean).join(' &nbsp; / &nbsp; ')) +
       '</small><b>' +
       g.name +
       '</b>' +
@@ -689,7 +712,7 @@ export class ArcadeUI {
       w.fighters
         .map(
           (f, i) =>
-            `<span style="--c:${tone(f.gear.accent)}"><small>${f.gear.fighter}</small><b>${f.gear.name}</b><i>${roles[f.gear.personality][0]}</i></span>`,
+            `<span style="--c:${tone(f.gear.accent)}"><small>${f.gear.fighter}</small><b>${f.gear.name}</b><i>${headToHead && i === 1 && !w.fighters[0].ai ? scout[f.gear.personality] : roles[f.gear.personality][0]}</i></span>`,
         )
         .join('') +
       '</div>' +

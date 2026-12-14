@@ -62,5 +62,5 @@ for (let i = 0; i < gears.length; i++) {
 console.log(
   'Rig checks passed',
   cases,
-  'side & nose impulses (15 rigs x 30/60/120 Hz x 2 sides), VT spin, destruction, reset and disposal.',
+  'side & nose impulses (27 rigs x 30/60/120 Hz x 2 sides), VT spin, destruction, reset and disposal.',
 );

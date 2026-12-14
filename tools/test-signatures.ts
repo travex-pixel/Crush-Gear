@@ -122,8 +122,8 @@ for (const [index, g] of gears.entries())
     assert.equal(source.phaseTime, 0);
     assert.equal(miss.scale, 1);
   }
-assert.equal(moves.size, 17);
-assert.equal(tested.size, 22);
+assert.equal(moves.size, 28);
+assert.equal(tested.size, 34);
 assert.equal(tested.size, choreography.length);
 spirits.dispose();
 assert.equal(scene.children.length, 0);

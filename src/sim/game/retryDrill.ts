@@ -11,6 +11,7 @@ const lessons: Record<string, [string, string]> = {
   duel: ['Match their Signature', 'Showdown won!'],
   evade: ['Spin as they charge', 'Sidestep timed!'],
   counter: ['Surge on the charge', 'Counter hit!'],
+  block: ['Surge to brace', 'Finisher blocked!'],
   guard: ['Spin to deflect', 'Deflected!'],
   punish: ['Dash into the opening', 'Return hit!'],
   flank: ['Dash into their side', 'Flank hit!'],
@@ -48,6 +49,7 @@ export class RetryDrill {
         (id === 'recover' && e.type === 'recover') ||
         (id === 'hook' && e.type === 'save') ||
         (id === 'evade' && e.type === 'evade') ||
+        (id === 'block' && e.type === 'block' && e.value > 0) ||
         (id === 'guard' && e.type === 'grind' && e.text === 'DEFLECTION') ||
         (id === 'counter' && e.type === 'impact' && e.text === 'COUNTER RAM') ||
         ((id === 'lock' || id === 'beat' || id === 'duel') && e.type === 'clash-win') ||

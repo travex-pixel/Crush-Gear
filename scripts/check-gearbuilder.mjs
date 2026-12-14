@@ -39,6 +39,13 @@ assert.deepEqual(
 );
 const { kitFor } = await import('../src/render/gearPack.ts');
 const { loadStock } = await import('../src/render/localBuilder.ts');
+assert.equal(Object.keys(catalog).length, 23);
+assert.deepEqual(
+  Object.values(catalog)
+    .map((kit) => kit.parts.body)
+    .sort((a, b) => a - b),
+  Array.from({ length: 23 }, (_, i) => i),
+);
 let count = 0;
 for (const [id, kit] of Object.entries(catalog)) {
   assert.deepEqual(kitFor(id), { body: kit.body, weapon: kit.weapon, wheels: kit.wheels });
@@ -69,6 +76,13 @@ for (const [id, kit] of Object.entries(catalog)) {
           Math.floor(i / 30),
         );
         model.root.updateMatrixWorld();
+        if (id === 'blitz' && i % 30 === 0) {
+          const shell = model.body.nodes[1];
+          const fins = shell.children.find((child) => child.material?.transparent);
+          assert(fins && !fins.material.depthWrite);
+          assert.equal(fins.material.map, shell.material.map);
+          assert(fins.material.map.image.data.some((value, k) => k % 4 === 3 && value === 128));
+        }
         model.root.traverse((n) => assert(n.matrixWorld.elements.every(Number.isFinite)));
         if (i < 60)
           positions.add(
@@ -79,12 +93,12 @@ for (const [id, kit] of Object.entries(catalog)) {
                 : front.position.z,
           );
       }
-      assert(positions.size > 3, 'Expected moving weapon');
+      assert(positions.size > 3, id + ' expected moving weapon');
       model.dispose();
       count++;
     }
 }
-assert.equal(count, 39);
+assert.equal(count, 75);
 console.log(
   'Verified',
   count,

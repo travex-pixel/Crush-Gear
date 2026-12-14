@@ -39,12 +39,12 @@ try {
     assert.equal(await meta('og:image:height'), '630');
     assert.equal(await meta('twitter:card'), 'summary_large_image');
     image ??= await meta('og:image');
-    icon ??= await page.locator('link[rel=apple-touch-icon]').getAttribute('href');
+    icon ??= await page.locator('link[rel=apple-touch-icon]').evaluate((el) => el.href);
     assert.equal(await meta('og:image'), image);
     assert.equal(await meta('og:image:secure_url'), image);
     assert.equal(await meta('twitter:image'), image);
     assert.ok(await meta('og:image:alt'));
-    assert.equal(await page.locator('link[rel=apple-touch-icon]').getAttribute('href'), icon);
+    assert.equal(await page.locator('link[rel=apple-touch-icon]').evaluate((el) => el.href), icon);
     console.log('Static preview tags passed', path || '/');
   }
   for (const [url, w, h] of [

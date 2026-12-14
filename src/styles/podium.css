@@ -3,7 +3,7 @@
   display: block;
   aspect-ratio: 256 / 168;
   background: var(--casting-atlas) no-repeat;
-  background-size: 500% 300%;
+  background-size: var(--casting-size);
   filter: drop-shadow(0 4px 3px #000a);
   pointer-events: none;
 }
@@ -27,42 +27,70 @@
   padding: 1px 3px;
 }
 #utility.catalog {
-  width: min(96vw, 910px);
+  width: min(calc(100vw - var(--left) - var(--right) - 16px), 740px);
   padding: 12px;
-  max-height: calc(100dvh - var(--top) - var(--bottom) - 18px);
-  overflow: hidden;
+  max-height: calc(100dvh - var(--top) - var(--bottom) - 12px);
+  overflow: auto;
 }
 #utility.catalog #utilityBody {
-  gap: 9px;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
 }
 #utility.catalog h2 {
-  margin: 4px 0 7px 5px;
-  font-size: clamp(24px, 6.9vw, 32px);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  margin: 0 46px 0 4px;
+  font-size: clamp(22px, 6.9vw, 32px);
+}
+.prize-count {
+  color: var(--gold);
+  font: 500 12px/1 var(--mono);
+  white-space: nowrap;
 }
 #utility.catalog .close {
   top: 6px;
 }
-.catalog .roster-grid {
-  --rows: 3;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 6px;
-  max-height: calc(100dvh - var(--top) - var(--bottom) - 103px);
-  overflow: auto;
-  overscroll-behavior: contain;
+machine-shelf {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
   touch-action: pan-y;
+}
+.catalog .shelf-keys,
+.catalog .roster-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+#utility .shelf-keys button {
+  min-height: 44px;
+  padding: 0;
+  letter-spacing: 0.08em;
+  color: #b8d4ed;
+  background: #153966;
+  border-color: #285284;
+  clip-path: var(--slab);
+}
+#utility .shelf-keys button[aria-pressed='true'] {
+  background: linear-gradient(165deg, #faffff, #4ad7ff);
+  color: #071b34;
+}
+#utility .shelf-keys button:focus-visible,
+#utility .roster-grid button:focus-visible {
+  outline-offset: -4px;
 }
 #utility .roster-grid button {
   position: relative;
   display: grid;
-  grid-template-rows: 1fr auto;
-  gap: 0;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
   text-align: center;
   align-items: center;
-  justify-content: stretch;
-  height: clamp(82px, calc((100dvh - var(--top) - var(--bottom) - 132px) / var(--rows)), 156px);
-  border-radius: 0;
+  height: clamp(92px, calc((100dvh - var(--top) - var(--bottom) - 158px) / 3), 183px);
   background: radial-gradient(
-    ellipse at 50% -15%,
+    ellipse at 50% -12%,
     color-mix(in srgb, var(--paint) 45%, #26507d),
     #061427 92%
   );
@@ -70,61 +98,117 @@
   clip-path: var(--slab);
   touch-action: pan-y;
 }
-#utility .roster-grid small {
-  font-size: 10px;
-  color: #cdeeff;
+#utility .roster-grid small,
+.roster-grid .prize {
   position: absolute;
-  top: 4px;
-  right: 6px;
-  opacity: 0.85;
+  top: 5px;
+  left: 8px;
+  color: #e1f8ff;
+  font-size: 11px;
+  text-shadow: 0 1px 3px #03071c;
+}
+.roster-grid .prize {
+  left: auto;
+  right: 7px;
+  color: var(--gold);
+  font: bold 15px/1 sans-serif;
 }
 #utility .roster-grid .casting {
-  width: min(100%, 23dvh);
-  margin: 3px auto 0;
+  max-width: 183px;
+  margin: auto;
+  /* Fit to the smaller axis while retaining the original casting proportions. */
+  width: min(100%, calc((100dvh - var(--top) - var(--bottom) - 354px) * 0.5));
 }
 #utility .roster-grid b {
   display: grid;
   place-content: center;
   text-wrap: balance;
-  height: 2.25em;
-  font: italic 900 clamp(14px, 2.3vw, 18px) / 0.99 var(--display);
-  background: #071122ad;
+  height: 2.2em;
+  font: italic 900 clamp(14px, 3.9vw, 19px) / 0.99 var(--display);
   padding-inline: 2px;
+  background: #071122ba;
+}
+#utility .roster-grid em {
+  font: 500 11px/1 var(--mono);
+  padding: 2px 0 7px;
+  color: var(--ice);
+  letter-spacing: 0.07em;
+  background: #071122ba;
 }
 #utility .roster-grid [aria-pressed='true'] {
-  background: radial-gradient(ellipse at 50% 0%, #ffcf65, #6a3320);
+  background: radial-gradient(ellipse at 50% 0%, #ffcb5e, #683216);
   border-color: var(--gold);
 }
-#utility .roster-grid [aria-pressed='true'] b {
+#utility .roster-grid [aria-pressed='true'] b,
+#utility .roster-grid [aria-pressed='true'] em {
   background: var(--gold);
   color: #081832;
-}
-#utility .roster-grid button:focus-visible {
-  outline-offset: -4px;
 }
 @media (hover: hover) {
   .roster-grid button:hover .casting {
     scale: 1.08;
   }
 }
-@media (max-aspect-ratio: 10/11), (max-width: 570px) {
-  .catalog .roster-grid {
-    --rows: 5;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+@media (max-height: 530px) and (orientation: landscape) {
+  #utility.catalog {
+    padding: 8px 10px;
+  }
+  #utility.catalog #utilityBody,
+  machine-shelf {
+    gap: 5px;
+  }
+  #utility.catalog h2 {
+    font-size: 24px;
+    min-height: 44px;
+  }
+  #utility .roster-grid button {
+    grid-template-columns: 46% 54%;
+    grid-template-rows: 1fr 20px;
+    height: clamp(56px, calc((100dvh - var(--top) - var(--bottom) - 142px) / 3), 128px);
   }
   #utility .roster-grid .casting {
-    width: min(99%, 15dvh);
-  }
-}
-@media (max-height: 500px) and (orientation: landscape) {
-  #utility .roster-grid .casting {
-    width: min(85%, 20dvh);
+    grid-row: 1/3;
+    width: min(96%, calc((100dvh - var(--top) - var(--bottom) - 154px) * 0.47));
   }
   #utility .roster-grid b {
-    font-size: 14px;
+    height: 100%;
+    align-content: end;
+    font-size: clamp(14px, 2.2vw, 18px);
+    padding-bottom: 3px;
+  }
+  #utility .roster-grid em {
+    font-size: 10px;
+    padding-bottom: 8px;
+  }
+  #utility .roster-grid small {
+    font-size: 9px;
+    top: 2px;
+    left: 7px;
+  }
+  #utility .roster-grid .prize {
+    font-size: 11px;
+    top: 2px;
+    right: 5px;
   }
 }
-
+@media (max-width: 365px) {
+  #utility.catalog {
+    padding: 8px;
+  }
+  #utility.catalog h2 {
+    font-size: 20px;
+    gap: 7px;
+  }
+  .prize-count {
+    font-size: 10px;
+  }
+  #utility .roster-grid em {
+    font-size: 10px;
+  }
+  #utility .roster-grid b {
+    font-size: 13px;
+  }
+}
 /* The adjudicated result remains visible during the knockout and rewind. */
 #verdict,
 .result-copy {

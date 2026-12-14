@@ -15,6 +15,7 @@ export interface ZenithCue {
  * The light stays registered at zero intensity to keep the shader count stable.
  */
 export class ZenithRig {
+  private prepared = false;
   private readonly spot = new SpotLight(0xffedcc, 0, 19, 0.53, 0.65, 2);
   private readonly focus = new Vector3();
   private readonly uniforms = {
@@ -76,11 +77,20 @@ export class ZenithRig {
     scene.add(this.spot, this.spot.target, this.halo);
   }
 
+  reset() {
+    this.halo.visible = false;
+    this.spot.intensity = 0;
+    this.uniforms.gain.value = 0;
+  }
+
   update(camera: PerspectiveCamera, cue: ZenithCue | null, enabled: boolean) {
     if (!cue || !enabled || cue.u >= 1) {
-      this.halo.visible = false;
-      this.spot.intensity = 0;
-      this.uniforms.gain.value = 0;
+      this.reset();
+      // Register this permanent screen quad with the first arena render.
+      // Zero vertices until the first knockout, like the spirit passes.
+      this.halo.visible = !this.prepared;
+      if (!this.prepared) this.halo.geometry.setDrawRange(0, 0);
+      this.prepared = true;
       return 0;
     }
     const gain = Math.min(1, 0.12 + 9 * cue.u) * Math.min(1, (1 - cue.u) * 3.2);
@@ -93,6 +103,8 @@ export class ZenithRig {
     this.uniforms.mark.value.set(this.focus.x, this.focus.y);
     this.uniforms.aspect.value = camera.aspect;
     this.uniforms.gain.value = gain;
+    this.prepared = true;
+    this.halo.geometry.setDrawRange(0, 6);
     this.halo.visible = true;
     return gain;
   }

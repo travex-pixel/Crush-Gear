@@ -79,14 +79,74 @@ try {
   await tap('quick');
   await tap('roster');
   const cells = page.locator('.roster-grid button');
-  assert.equal(await cells.count(), 15);
+  assert.equal(await cells.count(), 27);
   assert.equal(await page.locator('.roster-grid canvas').count(), 0);
   assert.equal(
     await page
       .locator('.roster-grid .casting')
       .evaluateAll((nodes) => new Set(nodes.map((n) => getComputedStyle(n).backgroundPosition)).size),
-    15,
+    27,
   );
+  // Verify the bitmap as well as the CSS. A stale 15-entry atlas still has
+  // unique background positions on the new grid but stretches the wrong art.
+  const castings = await page
+    .locator('.roster-grid .casting')
+    .first()
+    .evaluate(async (el) => {
+      const image = new Image();
+      image.src = getComputedStyle(el).backgroundImage.slice(5, -2);
+      await image.decode();
+      const tile = document.createElement('canvas');
+      tile.width = 256;
+      tile.height = 168;
+      const ctx = tile.getContext('2d');
+      const unique = new Set();
+      for (let i = 0; i < 27; i++) {
+        ctx.clearRect(0, 0, 256, 168);
+        ctx.drawImage(image, -(i % 5) * 256, -Math.floor(i / 5) * 168);
+        unique.add(tile.toDataURL());
+      }
+      return [image.width, image.height, unique.size];
+    });
+  assert.deepEqual(castings, [1280, 1008, 27]);
+  async function pages(prefix) {
+    for (const i of [1, 2, 0]) {
+      await page.tap('[data-shelf="' + i + '"]');
+      const visible = page.locator('.roster-grid button:visible');
+      assert.equal(await visible.count(), 9);
+      assert.deepEqual(
+        await visible.evaluateAll((buttons) => buttons.map((btn) => btn.dataset.do)),
+        Array.from({ length: 9 }, (_, j) => 'pick:' + (i * 9 + j)),
+      );
+      const clipped = await visible.evaluateAll((buttons) =>
+        buttons
+          .filter((btn) => {
+            const title = btn.querySelector('b');
+            const rect = btn.getBoundingClientRect();
+            return (
+              title.scrollHeight - title.clientHeight > 2 ||
+              title.scrollWidth - title.clientWidth > 2 ||
+              rect.height < 56 ||
+              rect.top < 0 ||
+              rect.bottom > innerHeight
+            );
+          })
+          .map((btn) => btn.dataset.do),
+      );
+      assert.deepEqual(clipped, []);
+      await fit('#utility');
+      if (i !== 0) await shot(prefix + '-' + (i + 1));
+    }
+  }
+  await pages('picker');
+  await page.focus('[data-shelf="0"]');
+  await page.keyboard.press('ArrowLeft');
+  assert.equal(await page.isVisible('.roster-grid [data-do="pick:26"]'), true);
+  await page.tap('.roster-grid [data-do="pick:26"]');
+  assert.equal(await page.evaluate(() => turbo.session.settings.gear), 26);
+  await tap('roster');
+  assert.equal(await page.isVisible('.roster-grid [data-do="pick:26"]'), true);
+  await page.tap('[data-shelf="0"]');
   await shot('picker');
   await fit('.roster-grid');
   await page.tap('.roster-grid [data-do="pick:6"]');
@@ -133,6 +193,7 @@ try {
   await page.tap('#intermission [data-do=garage]');
   await tap('tab:rival');
   await tap('roster');
+  await pages('wide-picker');
   await shot('wide-picker');
   await fit('.roster-grid');
   await page.tap('.roster-grid [data-do="pick:5"]');

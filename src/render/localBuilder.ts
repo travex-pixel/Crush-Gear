@@ -60,7 +60,8 @@ function texture(source: ArrayBuffer, palettes: number[], paint: number) {
     h = u16(image + 10);
   const rgba = new Uint8Array(w * h * 4 * palettes.length);
   palettes.forEach((id, slot) => {
-    let offset = 20 + 32 * id;
+    const stock = 20 + 32 * id;
+    let offset = stock;
     const shift = u16(16) * 8 * paint;
     if (offset + shift + 32 <= image) offset += shift;
     for (let i = 0; i < w * h; i++) {
@@ -70,7 +71,9 @@ function texture(source: ArrayBuffer, palettes: number[], paint: number) {
       rgba[dest] = ((c & 31) * 255) / 31;
       rgba[dest + 1] = (((c >> 5) & 31) * 255) / 31;
       rgba[dest + 2] = (((c >> 10) & 31) * 255) / 31;
-      rgba[dest + 3] = c === 0 ? 0 : 255;
+      // Blitz Vogel's translucent fins retain the stock palette flag even
+      // after switching paint. All other stock groups are fully opaque or cut out.
+      rgba[dest + 3] = c === 0 ? 0 : (u16(stock + index * 2) & 0x8000) ? 128 : 255;
     }
   });
   const map = new T.DataTexture(rgba, w, h * palettes.length);
@@ -248,6 +251,7 @@ export class LocalRig {
   private paint = 0;
   private readonly scale: number;
   private readonly shell: T.MeshStandardMaterial;
+  private readonly fins?: T.MeshStandardMaterial;
   private readonly wear = { value: 0 };
   private readonly scar = { value: new T.Vector2(1, 0.12) };
   constructor(
@@ -286,6 +290,24 @@ export class LocalRig {
           'outgoingLight=armourCrack(outgoingLight,vShellPos,kitDamage);\n#include <opaque_fragment>',
         );
     };
+    if (id === 'blitz') {
+      // GearBuilder group 021 uses half-alpha only on part00. A second
+      // pass keeps its fins from cutting holes into the solid body or deck.
+      this.shell.alphaTest = 0.75;
+      this.fins = this.shell.clone();
+      this.fins.transparent = true;
+      this.fins.depthWrite = false;
+      this.fins.alphaTest = 0.25;
+      this.fins.side = T.FrontSide;
+      this.fins.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <alphatest_fragment>',
+          '#include <alphatest_fragment>\nif (diffuseColor.a >= 0.75) discard;',
+        );
+      };
+      const cowl = this.body.nodes[1];
+      cowl.add(new T.Mesh(cowl.geometry, this.fins));
+    }
     this.weapon = new Assembly(weapon);
     this.wheels = new Assembly(wheels, true);
     this.root.add(this.body.root, this.weapon.root, this.wheels.root);
@@ -324,6 +346,7 @@ export class LocalRig {
     if (this.paint !== paint) {
       this.paint = paint;
       this.shell.map = this.body.data.material(paint).map;
+      if (this.fins) this.fins.map = this.shell.map;
     }
     const move = this.weapon.data.period;
     this.clock = (this.clock + Math.min(move * 7.5, 15360) * dt * rpm) % move;
@@ -345,6 +368,7 @@ export class LocalRig {
   dispose() {
     this.root.removeFromParent();
     this.shell.dispose();
+    this.fins?.dispose();
     this.body.data.release();
     this.weapon.data.release();
     this.wheels.data.release();
