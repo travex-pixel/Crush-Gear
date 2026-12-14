@@ -2,10 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover"
-    />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#111c2b" />
     <title>Crush Gear Turbo · Gear Fight Circuit</title>
     <link
@@ -16,103 +13,74 @@
       // Preserve challenge links generated before the tournament edition.
       if (location.hash.startsWith('#rival=')) {
         location.replace(
-          (location.pathname.match(/\/play\/(index\.html)?$/)
-            ? '../legacy.html'
-            : './legacy.html') +
+          (location.pathname.match(/\/play\/(index\.html)?$/) ? '../legacy.html' : './legacy.html') +
             location.search +
             location.hash,
         );
       }
     </script>
-    <script type="module" crossorigin src="../assets/index-DzLpH5Lz.js"></script>
-    <link rel="modulepreload" crossorigin href="../assets/three.module-at1eWc4T.js">
-    <link rel="stylesheet" crossorigin href="../assets/index-CKimKj3J.css">
+    <script type="module" crossorigin src="../assets/index-D88IVwdC.js"></script>
+    <link rel="modulepreload" crossorigin href="../assets/zenith-nD65nE3F.js">
+    <link rel="stylesheet" crossorigin href="../assets/index-CJLhvQu7.css">
   </head>
   <body>
     <canvas id="view" aria-label="Gear Fight Circuit arena"></canvas>
     <canvas id="fx" aria-hidden="true"></canvas>
     <main id="arcade">
-      <section id="home" class="sheet cover">
-        <div class="cover-print" aria-hidden="true"><i></i><b></b></div>
-        <header class="mast">
-          <div class="brand">
-            <i class="slash-logo" aria-hidden="true"></i> GEAR FIGHT
-            <em>CIRCUIT</em>
-          </div>
-          <nav>
-            <button data-do="guide">How to play</button
-            ><button data-do="options" class="gear-options">Settings</button>
-          </nav>
-        </header>
-
-        <div class="cover-copy">
-          <div class="strip-label"><i></i> GEAR FIGHT CHAMPIONSHIP</div>
-          <h1>CRUSH<br />GEAR <em>TURBO</em></h1>
-          <p>Your gear steers. You choose when to strike.</p>
-          <div class="hero-actions">
-            <button class="action" id="quickBattle" data-do="quick">
-              <i class="play-icon"></i> Quick battle
-              <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 19 18 6M6 6h12v12" />
-              </svg></button
-            ><button id="tournament" data-do="tour" class="secondary">
-              Tournament
-              <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 12h17m-7-7 7 7-7 7" />
-              </svg></button
-            ><button id="openGarage" data-do="garage" class="secondary">
-              Garage / Spectate
-              <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M3 12h17m-7-7 7 7-7 7" />
-              </svg>
-            </button>
-          </div>
-        </div>
-        <div class="live-plate">
-          <b><i class="led"></i> LIVE</b><span id="liveArena">Tobita Club</span>
-        </div>
-        <footer class="cover-foot">
-          <div><i class="checker"></i> GEAR FIGHT CIRCUIT</div>
-          <a href="../legacy.html"
-            >Classic edition
-            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 19 18 6M6 6h12v12" /></svg
-          ></a>
-        </footer>
-      </section>
-
-      <section
-        id="paddock"
-        class="sheet paddock"
-        aria-label="Garage and match setup"
-        hidden
-      >
-        <div class="panel pit-panel">
-          <header class="panel-head">
-            <button class="back" data-do="home" aria-label="Return to title">
-              <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M20 12H4m7-7-7 7 7 7" />
-              </svg>
-            </button>
-            <div>
-              <small class="kicker">GEAR FIGHT CIRCUIT</small>
-              <h2 id="garageHeading">Machine garage</h2>
-            </div>
-          </header>
-          <div id="configuration" class="scroll"></div>
-          <button class="action full" data-do="enter" id="enterMatch">
-            To the launch bay
-            <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M5 19 18 6M6 6h12v12" />
+      <div id="musicDock" class="front">
+        <div class="tools">
+          <button id="musicKey" aria-label="Menu music" aria-controls="musicPanel" aria-expanded="false">
+            <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 17V5l12-2v12M9 9l12-2"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="18" cy="15" rx="3" ry="2.5"/>
             </svg>
           </button>
         </div>
-        <aside id="dossier">
-          <small class="kicker" id="gearCode"></small
-          ><strong id="gearName"></strong><span id="pilotName"></span>
+        <aside id="musicPanel" aria-label="Menu music" hidden>
+          <header><b>Menu music</b><a href="https://open.spotify.com/track/7zSNoNgrE1KoF6bhdqrYAx" target="_blank" rel="noopener noreferrer">Open Spotify ↗</a></header>
+          <div id="musicPlayer"></div>
+          <audio id="openingTrack" src="../assets/audio/opening.mp3" preload="none" loop controls hidden></audio>
+          <p id="musicStatus" role="status"></p>
+          <div>
+            <button id="musicChoose">Choose audio</button>
+            <input id="musicInput" type="file" accept="audio/*" hidden />
+            <button id="musicStop" hidden>Stop Spotify</button>
+            <button id="musicRemove" hidden>Remove</button>
+          </div>
         </aside>
+      </div>
+      <section id="home" class="front" aria-label="Main menu">
+        <div class="rays"></div>
+        <div class="front-top">
+          <button class="pilot" data-do="records" id="pilot"></button>
+          <div class="tools">
+            <button data-do="guide" aria-label="How to play">?</button
+            ><button data-do="options" aria-label="Settings" class="cog"></button>
+          </div>
+        </div>
+        <div class="splash">
+          <h1 aria-label="Crush Gear Turbo">
+            <span class="flight">GEAR FIGHT CIRCUIT</span>
+            <span class="word" data-title="CRUSH">CRUSH</span
+            ><span class="word second" data-title="GEAR">GEAR</span>
+            <em data-title="TURBO">TURBO</em>
+          </h1>
+          <div class="main-keys">
+            <button class="ignite" id="quickBattle" data-do="quick">
+              <i class="go-arrow"></i>Battle<i class="chevs"></i>
+            </button>
+            <div class="sub-keys">
+              <button id="openGarage" data-do="garage">Garage</button
+              ><button id="tournament" data-do="tour">Cup</button
+              ><button id="watchBattle" data-do="spectate">Watch</button>
+            </div>
+          </div>
+        </div>
+        <button id="showName" data-do="garage"></button>
+        <a class="classic-link" href="../legacy.html">Classic edition</a>
       </section>
-
+      <section id="paddock" class="front" aria-label="Machine selection" hidden></section>
+      <section id="versus" class="front" aria-label="Rival introduction" hidden></section>
+      <button id="stopDemo" class="compact" data-do="end-preview" hidden>Close preview</button>
       <section id="board" aria-label="Battle telemetry" hidden>
         <div class="hud-strip">
           <div class="competitor" id="leftGear"></div>
@@ -122,15 +90,9 @@
           <div class="competitor opponent" id="rightGear"></div>
         </div>
         <div id="eventTicker" aria-live="polite"></div>
-        <div id="tactics"></div>
+        <div id="battleDeck"><div id="tactics"></div></div>
         <div class="deck-tools">
-          <button
-            id="speedBtn"
-            data-do="speed"
-            hidden
-            aria-label="Change broadcast speed"
-          >
-            1×</button
+          <button id="speedBtn" data-do="speed" hidden aria-label="Change broadcast speed">1×</button
           ><button id="muteBtn" data-do="mute">Sound</button
           ><button id="cameraBtn" data-do="camera">Camera</button
           ><button id="pauseBtn" data-do="pause" aria-label="Pause match">
@@ -140,18 +102,14 @@
           </button>
         </div>
       </section>
-      <section
-        id="launchBay"
-        class="dock"
-        aria-label="Launch setup"
-        hidden
-      ></section>
-      <section id="ladder" class="card-overlay" hidden>
+      <section id="launchBay" class="dock" aria-label="Launch setup" hidden></section>
+      <section id="ladder" class="front" hidden>
         <div class="panel" id="ladderBody"></div>
       </section>
       <section id="intermission" class="card-overlay" hidden>
         <div class="panel" id="intermissionBody"></div>
       </section>
+      <aside id="verdict" role="status" aria-atomic="true" hidden></aside>
       <button id="skipReplay" class="compact" data-do="skip-replay" hidden>REPLAY · SKIP</button>
       <aside id="toast" role="status" aria-live="polite"></aside>
       <dialog id="utility">
