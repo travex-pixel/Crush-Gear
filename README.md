@@ -1,8 +1,8 @@
 # Crush Gear Turbo • Smart Pilot
 
-**Pick Battle → Standard → Launch.** Garuda Phoenix drives, attacks and gets out of trouble. Watch the highlighted button. Tap Spin to dodge a charge or hold Surge during a lock. Spend full Spirit on a Signature. New profiles open against Rookie Gaiki. Existing players can start a free practice through Help → Replay guide.
+**Pick Battle → Fight → tap Launch on gold.** Garuda Phoenix drives, attacks and gets out of trouble. Watch the highlighted button. Spin to dodge, then Dash back for up to 24 Spirit. Hold Surge in locks. After a loss, use Retry play when offered to practise the missed moment. Spend full Spirit on a Signature. New profiles open against Rookie Gaiki. Existing players can start a free practice through Help → Replay guide.
 
-[Download the offline game](https://github.com/travex-pixel/Crush-Gear/raw/refs/heads/studio/smart-pilot/review/smart/Crush-Gear-Smart-Pilot.zip) · [Visual review](review/podium/visual-review.pdf) · [Winning replay](review/podium/replay.mp4) · [Presentation and QA](PRESENTATION.md) · [Smart Pilot](SMART_PILOT.md)
+[Download the offline game](https://github.com/travex-pixel/Crush-Gear/raw/refs/heads/studio/smart-pilot/review/smart/Crush-Gear-Smart-Pilot.zip) · [First minute](FIRST_MINUTE.md) · [Opening screenshots](review/smart/First-Minute.pdf) · [Visual review](review/podium/visual-review.pdf) · [Winning replay](review/podium/replay.mp4) · [Presentation and QA](PRESENTATION.md) · [Smart Pilot](SMART_PILOT.md)
 
 Extract the ZIP and open **Crush-Gear-Smart-Pilot.html** in a WebGL2 browser. This branch has its own build. The public Pages site has a different version.
 

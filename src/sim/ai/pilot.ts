@@ -127,6 +127,16 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
     }
   }
   m.holdPlan -= 0.1;
+  // Rookie Gaiki commits its rollers on the way in. Give the player a
+  // readable crossing and a real flank to take if the motor charge misses.
+  if (tier === 1 && m.style < 0.5 && !enemy.ai && f.championship && trait === 'ambush' &&
+      w.time < 2.3 && f.vt === 'BALANCED' && !enemy.telegraph) {
+    if (dist <= 6.9 && dist > 3.8 && !enemyWeak) {
+      dispatch(w, f, 'dash');
+      m.holdPlan = 1.2;
+    }
+    return;
+  }
   // Guard the initial crossing with rollers. A forward ram is a follow-up,
   // leaving a visible window to go around the guard instead of locking noses.
   if (w.time < 2.3 && trait === 'ambush' && f.vt === 'BALANCED' && dist < 11.5) {

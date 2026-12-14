@@ -19,7 +19,9 @@
     "test:opening": "node tools/test-opening.mjs",
     "test:models": "node tools/test-model-scale.ts",
     "test:presentation": "node tools/test-outcome.ts && node --experimental-transform-types tools/test-motion.mjs && node tools/test-podium.mjs",
-    "test:smart": "node tools/test-smart.ts"
+    "test:smart": "node tools/test-smart.ts",
+    "test:opener": "node tools/test-second-chance.ts && node tools/test-retry.ts && node tools/study-opening.ts 100",
+    "test:opener-browser": "node tools/test-opener.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.4",

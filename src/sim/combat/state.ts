@@ -24,6 +24,9 @@ export interface MotorState {
   ram: number;
   baitedUntil: number;
   evasion: number;
+  dodgeTarget: number;
+  returnUntil: number;
+  returnRam: number;
   hitUntil: number;
   hazardUntil: number;
   lastSignature: number;
@@ -94,6 +97,9 @@ export function resetMechanics(w: World, f: GearState) {
     ram: 0,
     baitedUntil: 0,
     evasion: 0,
+    dodgeTarget: -1,
+    returnUntil: 0,
+    returnRam: 0,
     hitUntil: -99,
     hazardUntil: -99,
     lastSignature: -99,

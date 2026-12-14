@@ -9,6 +9,7 @@ import { canSidestep, surgeLabel } from '../sim/combatResolver.ts';
 import { challengeRemaining, signatureCanDuel } from '../sim/combat/challenge.ts';
 import { signatureCost } from '../sim/combat/signatures.ts';
 import { asset, BADGES } from '../render/assetManifest.ts';
+import { objective } from '../sim/game/retryDrill.ts';
 import { Guidance } from './guidance.ts';
 import { suggestion } from '../sim/game/guidance.ts';
 import { intentLabel } from '../sim/ai/pilot.ts';
@@ -171,6 +172,9 @@ export class FightDeck {
   private detailDelay = 0;
   private surge = '';
   private armed = false;
+  private routes = false;
+  private featUntil = 0;
+  private readonly feat = document.createElement('div');
   private lethal = false;
   private shownDamage = -1;
   private charged = false;
@@ -240,15 +244,23 @@ export class FightDeck {
         }
       };
     });
+    this.feat.id = 'playCall';
+    this.feat.hidden = true;
+    this.board.append(this.feat);
     this.bay.innerHTML = `<div id="launchPrompt" aria-live="polite"><b id="setupCall"></b><i class="launch-track" aria-hidden="true"></i></div>
-  <div id="rookieBrief" hidden><span>Your gear drives itself. <strong>Time the lit move!</strong></span><button id="skipGuide">Skip guide</button></div>
+  <div id="rookieBrief" hidden><button id="routesKey" aria-expanded="false">Routes</button><span>Tap Launch <strong>on gold!</strong></span><button id="skipGuide">Skip guide</button></div>
   <div class="launch-inputs">${lines.map(([id, name, path]) => `<button data-do="line-${id}">${svg(path)}${name}</button>`).join('')}
   <button id="releaseGear" aria-label="Launch, release on gold" aria-keyshortcuts="Space"><i></i><span>Launch<small>Release on gold</small></span></button></div>`;
     $('launchPrompt').prepend(asset(BADGES.perfectLaunch));
+    $('routesKey').onclick = () => {
+      this.routes = !this.routes;
+      a.cue('move');
+      this.launch();
+    };
     $('skipGuide').onclick = () => {
       a.cue('back');
       if (s.guided) a.toggle('guidance');
-      visible($('rookieBrief'), false);
+      this.launch();
     };
     this.lines = this.bay.querySelectorAll('button[data-do]');
     for (const line of this.lines)
@@ -366,9 +378,13 @@ export class FightDeck {
     const bay = this.bay;
     // GO! lives in the world effects pass. Only the earned medal carries over.
     if (perfect) this.locked = true;
-    visible(bay, !go || (perfect && !f.phase && s.world.time < 0.94));
+    visible(bay, !go || (perfect && !f.phase && s.world.time < 0.94 && !(s.guided && suggestion(s.world))));
     if (bay.hidden) return;
+    const simple = s.guided && !this.routes;
+    bay.classList.toggle('solo-release', simple);
     visible($('rookieBrief'), s.guided && !go && !f.ai);
+    attr($('routesKey'), 'aria-expanded', String(this.routes));
+    text($('routesKey'), this.routes ? 'Close' : 'Routes');
     visible(bay.lastElementChild as HTMLElement, !go && !f.ai);
     const track = bay.querySelector<HTMLElement>('.launch-track')!;
     visible(track, !f.ai && !go && !this.locked);
@@ -379,7 +395,7 @@ export class FightDeck {
       perfect
         ? 'Perfect launch!'
         : sweet
-          ? 'Release!'
+          ? this.launchButton.classList.contains('held') ? 'Release!' : 'Tap now!'
           : left > 1.95
             ? 'Gear fighters!'
             : left > 1.05
@@ -396,7 +412,8 @@ export class FightDeck {
     }
     const b = this.launchButton;
     if (b.disabled !== this.locked) b.disabled = this.locked;
-    text(b.querySelector('small')!, this.locked ? 'Armed' : sweet ? 'Now!' : 'Release on gold');
+    text(b.querySelector('small')!, this.locked ? perfect ? 'Perfect!' : 'Early · Auto launch'
+      : sweet ? 'Now!' : b.classList.contains('held') ? 'Release on gold' : s.guided ? 'Tap on gold' : 'Release on gold');
     b.style.setProperty('--ring', String(1 + Math.max(0, left - 0.3) * 0.34));
   }
   private say(label: string, priority: number, duration = 1.45) {
@@ -413,6 +430,16 @@ export class FightDeck {
     if (!f) return;
     const mine = !f.ai && !f.ko;
     const rival = s.world.fighters[e.target];
+    if (mine && s.quick && !s.showdown && !s.replay.playing) {
+      const call = e.type === 'reversal'
+        ? 'Reversal!' + (e.value >= 1 ? '  +' + Math.floor(e.value) + ' Spirit' : '')
+        : e.type === 'recover' && e.value ? 'Back on wheels!' : e.type === 'save' ? 'Claw save!'
+        : e.type === 'impact' && f.gear.moves.includes(e.text) ? 'Signature hit!' : '';
+      if (call && performance.now() >= this.featUntil) {
+        text(this.feat, call);
+        this.featUntil = performance.now() + 1220;
+      }
+    }
     if (s.guided && !s.replay.playing) {
       const praise = this.guide.acknowledge(e);
       if (praise) {
@@ -478,13 +505,25 @@ export class FightDeck {
               : 'Hold Surge · Push!';
       } else if (pilot && s.guided) {
         const tip = suggestion(w);
-        if (tip) {
+        const retry = s.drill;
+        if (retry?.success) line = retry.success;
+        else if (retry && w.time < retry.cue.at - 0.04 && tip?.id !== retry.cue.id)
+          line = 'Get ready · ' + objective(retry.cue);
+        else if (tip) {
           cue = tip.key;
-          line = this.guide.line(tip);
+          line = tip.hold && f.surgeHeld
+            ? tip.id === 'recover' ? 'Keep holding · Wheels turning' : 'Keep holding Surge!'
+            : tip.id === 'punish' && mechanics(f).returnUntil > w.time
+              ? 'Dash now · Reversal!'
+              : this.guide.line(tip);
           fraction = tip.duration ? tip.seconds / tip.duration : 1;
         } else if (performance.now() < this.eventUntil) line = this.eventLabel;
         else if (!f.phase && f.battery < 20) line = 'Low battery · Conserve power';
-        else if (!f.phase && !f.stun && !f.airborne) line = 'Smart pilot · ' + intentLabel(f);
+        else if (!f.phase && !f.stun && !f.airborne) {
+          if (w.time < 2.8) line = 'Watch for a charge · Spin to dodge';
+          else if (mechanics(f).returnRam > w.time) line = 'Dash committed!';
+          else line = 'Smart pilot · ' + intentLabel(f);
+        }
       } else if (pilot && context === 'CLASH!') {
         cue = 'surge';
         fraction = f.clash / mechanics(f).clashTime;
@@ -588,7 +627,7 @@ export class FightDeck {
         ? 'Pressure'
         : s.quick
           ? s.practice
-            ? 'Practice'
+            ? s.drill ? 'Retry play' : 'Practice'
             : s.settings.tier === 1
               ? 'Rookie'
               : 'Quick battle'
@@ -610,6 +649,11 @@ export class FightDeck {
       text(score, '');
       score.style.setProperty('--share', share);
       attr(score, 'aria-label', f.gear.name + ' pressure ' + share);
+    } else if (s.drill) {
+      text(score, 'Practice');
+    } else if (s.quick && !s.showdown && !s.practice) {
+      const c = s.career;
+      text(score, (f.perfect ? '★' : '☆') + ' ' + (c.reversals ? '★' : '☆') + ' ' + (c.strikes ? '★' : '☆'));
     } else if (w.fighters.length > 2) {
       let alive = 0;
       for (const fighter of w.fighters) if (!fighter.ko) alive++;
@@ -681,7 +725,8 @@ export class FightDeck {
       if (i < 2) attr(b, 'aria-pressed', String(active));
       if (i === 2) {
         visible(b, !f.coach);
-        text(b.querySelector('b')!, timedTap ? 'Tap!' : situational ? context : 'Surge');
+        const hold = this.s.guided && (f.inverted > 0 || !!f.clash) && !showdown;
+        text(b.querySelector('b')!, timedTap ? 'Tap!' : hold ? 'Hold!' : situational ? context : 'Surge');
       }
       let hint: string;
       if (i === 0) hint = this.opening ? 'Punish!' : active ? 'Front VT' : 'Ram';
@@ -733,6 +778,8 @@ export class FightDeck {
       this.guide.input();
       if (this.board.classList.contains('clean-feed') && s.settings.mode !== 'spectator')
         $('cleanBtn').click();
+      this.featUntil = 0;
+      this.routes = false;
       this.armed = this.lethal = this.locked = this.expanded = false;
       this.challenge = this.primedUntil = 0;
       this.bothPrimed = this.primedHintShown = false;
@@ -745,6 +792,7 @@ export class FightDeck {
     visible(this.board, true);
     const playing = s.screen === 'fight' && !f.ai && !f.ko;
     this.board.classList.toggle('during-launch', s.screen === 'launch' && !f.ai);
+    visible(this.feat, playing && performance.now() < this.featUntil);
     visible($('tactics'), playing);
     if (s.screen === 'launch' || (s.screen === 'fight' && w.time < 1.2)) this.launch();
     else visible(this.bay, false);

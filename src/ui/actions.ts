@@ -9,6 +9,8 @@ export interface Actions {
   guidance: boolean;
   practice(): void;
   graduate(): void;
+  retryMoment(): void;
+  leaveDrill(): void;
   toggle(key: 'guidance' | 'reducedMotion' | 'reducedFlashes' | 'assist'): void;
   vibrate(): void;
   demo(): void;

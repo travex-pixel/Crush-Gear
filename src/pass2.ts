@@ -56,7 +56,7 @@ function restoreBuild(s: Settings) {
   return session.configure({ ...defaults, ...s });
 }
 function persist() {
-  if (scenario) return;
+  if (scenario || session.drill) return;
   try {
     localStorage.setItem(
       storage,
@@ -97,6 +97,23 @@ const actions: Actions = {
     launchCursor = session.world.events.count;
     session.start('singles', true, false, true);
     ui.startIntro(true);
+    persist();
+  },
+  retryMoment() {
+    if (!session.retryMoment()) {
+      session.drillReport = 'Replay unavailable · Try a rematch';
+      return;
+    }
+    audio.stop();
+    audio.select('confirm');
+    consumed = session.world.events.count;
+    launchCursor = undefined;
+    ui.startIntro(true);
+  },
+  leaveDrill() {
+    session.drill?.restore();
+    unpause();
+    audio.stop();
     persist();
   },
   graduate() {
@@ -404,6 +421,7 @@ function frame(now: number) {
       resize();
     }
   }
+  const inDrill = session.drill;
   const finishing = session.screen === 'finish';
   if (demo) {
     demo.advance(wall);
@@ -414,7 +432,17 @@ function frame(now: number) {
   else if (!frozen) {
     const rate =
       actions.assist && session.screen === 'fight' ? decisionRate(session.world, session.guided) : 1;
-    session.advance(wall * rate);
+    // Let a new player react to gold even when a frame arrives late.
+    // As soon as they release, resume the normal launch beat.
+    if (session.screen === 'launch' && actions.assist && session.guided && session.waitingForLaunch) {
+      const untilGold = Math.max(0, session.remaining - 0.3);
+      session.advance(Math.min(wall, untilGold) + Math.min(0.1, Math.max(0, wall - untilGold) * 0.46));
+    } else session.advance(wall * rate);
+  }
+  if (inDrill && !session.drill) {
+    audio.stop();
+    audio.select(session.drillWon ? 'confirm' : 'back');
+    persist();
   }
   // Run the recorded finish once on a live, decisive KO. Entering the
   // results screen directly or closing a replay never starts it again.

@@ -114,6 +114,9 @@ function sidestep(w: World, f: GearState) {
   f.spin = Math.max(f.spin, 17);
   f.battery = clamp(f.battery - 1.25, 0, 100);
   m.evasion = 0.35;
+  m.dodgeTarget = o.id;
+  m.returnUntil = w.time + 1.35;
+  m.returnRam = 0;
   // A sidestep sets up a punish only if the committed dash really misses.
   // Changing a telegraphed dash to Spin before release cancels the bait.
   if (!committed && o.championship && mechanics(o).ram > 0)
@@ -157,11 +160,16 @@ export function command(w: World, f: GearState, key: Command): boolean {
     }
     if (key === 'dash' && f.cooldown <= 0 && f.stun <= 0) {
       f.cooldown = 1.18;
+      // A real sidestep followed by a fresh Dash arms one return strike.
+      // Pressing either button alone can never earn the bonus.
+      m.returnRam = m.returnUntil > w.time ? w.time + 1.05 : 0;
+      m.returnUntil = 0;
       f.telegraph = 0.32;
       m.ram = 0.32;
       emit(w, 'telegraph', f, target(w, f), 0.32, 'DASH');
     }
     if (key === 'spin') {
+      m.returnRam = 0;
       f.telegraph = m.ram = m.baitedUntil = 0;
       if (sidestep(w, f)) return true;
     }
@@ -362,7 +370,7 @@ function collision(w: World, a: GearState, b: GearState) {
   let damage = clamp(0.4 + severity * 0.4, 0.5, 12) * power;
   // Championship suspension separates cosmetic wheel scrapes from mounted
   // blows. Committed counters and punishes still bite through the armour.
-  if (defender.championship) damage *= sliding ? 0.23 : punish || attacker.counter ? 0.54 : 0.36;
+  if (defender.championship) damage *= sliding ? 0.23 : punish || attacker.counter ? 0.78 : 0.36;
   if (spinning && flank < 0.67) damage *= 1.42;
   if (tool === 'grind' && sliding) damage *= 1.8;
   if (tool === 'pierce' && struckPart === 'wheel') damage *= 1.25;
@@ -484,6 +492,14 @@ function collision(w: World, a: GearState, b: GearState) {
       strikePart,
       struckPart,
     );
+  const motor = mechanics(attacker);
+  if (!guarded && !sliding && dash && !attacker.phase && motor.returnRam > w.time &&
+      motor.dodgeTarget === defender.id) {
+    motor.returnRam = motor.returnUntil = 0;
+    const gained = Math.min(24, 100 - attacker.spirit);
+    attacker.spirit += gained;
+    w.events.emit('reversal', attacker.id, defender.id, c.x, c.z, gained, 'REVERSAL');
+  }
   if (severity >= 13) slow(w, 0.16, 0.07);
   if (defender.damage >= 100) defeat(w, defender, 'destruction');
   else if (!guarded && !sliding && (attacker.counter > 0 || severity >= 13))

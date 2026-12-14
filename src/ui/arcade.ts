@@ -14,10 +14,12 @@ import { asset } from '../render/assetManifest.ts';
 import type { Exhibit } from '../render/showroom.ts';
 import { FightDeck } from './fightDeck.ts';
 import { casting, catalog, gearIndex } from './machineCard.ts';
+import { objective } from '../sim/game/retryDrill.ts';
 import { showVerdict } from './verdict.ts';
 import { outcome } from './outcome.ts';
 import '../styles/guidance.css';
 import '../styles/podium.css';
+import '../styles/opener.css';
 
 const $ = (id: string) => document.getElementById(id)!;
 const icon = (path: string) =>
@@ -128,6 +130,7 @@ export class ArcadeUI {
     if (this.s.screen === 'garage')
       return this.pick ? 'choose' : this.tab === 'rival' ? 'opponent' : 'garage';
     if (this.s.screen === 'title' && this.idle < 23.5) return 'home';
+    if (this.s.screen === 'results' && this.s.drillWon) return 'victory';
     if (this.s.screen === 'results') return this.s.winner < 0 ? 'draw' : this.s.winner === 0 ? 'victory' : 'defeat';
     return null;
   }
@@ -137,6 +140,7 @@ export class ArcadeUI {
   get hero() {
     if (this.ladder) return this.s.ladder.rival;
     if (this.s.screen === 'title' && this.featured) return 1;
+    if (this.s.screen === 'results' && this.s.drillWon) return this.s.settings.gear;
     if (this.s.screen === 'results' || this.s.screen === 'launch')
       return gearIndex(this.s.winningGear?.id ?? this.s.world.fighters[0].gear.id);
     return this.s.screen === 'garage' && this.tab === 'rival'
@@ -333,7 +337,9 @@ export class ArcadeUI {
       ($('utility') as HTMLDialogElement).close();
       a.practice();
       if (keepSkipped) a.toggle('guidance');
-    } else if (verb === 'graduate') a.graduate();
+    } else if (verb === 'retry-moment') a.retryMoment();
+    else if (verb === 'leave-drill') a.leaveDrill();
+    else if (verb === 'graduate') a.graduate();
     else if (verb === 'skip-guidance') a.toggle('guidance');
     else if (verb === 'again') a.start(c.mode, s.quick, true, s.showdown);
     else if (verb === 'challenger') {
@@ -459,11 +465,11 @@ export class ArcadeUI {
     }
     if (kind === 'guide')
       body =
-        '<h2>How to fight</h2><p>Your gear drives itself. Release Launch or Space on gold, then time the highlighted move.</p>' +
+        '<h2>How to fight</h2><p>Your gear steers. Tap Launch or release Space on gold. Dodge with Spin, then land a Dash to earn up to 24 Spirit.</p>' +
         [
           'Q / 1 · Dash into an opening',
           'W / 2 · Spin just before a charge',
-          'E / 3 / Space · Surge to counter, escape or recover',
+          'E / 3 / Space · Hold Surge when flipped. Tap at the rim.',
           'R / 4 · Signature at full Spirit',
         ]
           .map((x) => '<b>' + x + '</b>')
@@ -480,7 +486,7 @@ export class ArcadeUI {
         btn('import', 'Import');
     if (kind === 'records')
       body =
-        '<h2>Trophy room</h2><p>' +
+        '<h2>Trophy room</h2><p>Earn a perfect launch, a Spin-to-Dash reversal and a Signature hit. Medals count even on a loss.</p><p>' +
         countLabel(book.wins, 'win') +
         ' · ' +
         countLabel(book.matches, 'fight') +
@@ -515,14 +521,12 @@ export class ArcadeUI {
     $('pilot').innerHTML =
       icons.records +
       '<span><b>Trophy room</b><small>' +
-      countLabel(b.wins, 'win') +
-      '&nbsp; / &nbsp;' +
-      countLabel(b.medals.length, 'medal') +
+      (b.matches ? countLabel(b.wins, 'win') + '&nbsp; / &nbsp;' + countLabel(b.medals.length, 'medal') : 'First challenge') +
       '</small></span>';
     $('showName').innerHTML =
       '<small>' +
       (this.featured
-        ? 'Featured duel &nbsp; / &nbsp; vs Gaiki'
+        ? 'First duel &nbsp; / &nbsp; vs Gaiki'
         : g.code + ' &nbsp; / &nbsp; ' + roles[g.personality][0]) +
       '</small><b>' +
       g.name +
@@ -587,7 +591,7 @@ export class ArcadeUI {
     const profile = this.exhibition
       ? 'Open in mid-air. Hold Surge, then tap again on gold.'
       : this.pick && cfg.tier === 1 && this.a.guidance
-        ? 'Your gear drives itself. Tap the highlighted move.'
+        ? 'Your gear drives itself. Spin to dodge, then Dash.'
         : venue
           ? [
               'A clean oval with room to learn',
@@ -601,9 +605,15 @@ export class ArcadeUI {
             : gear.id === 'gaiki'
               ? 'Hold the centre. Surge just as they charge.'
               : role[1];
+    const challenge = this.pick && !this.exhibition;
+    const medalsWon = this.s.career.book.medals;
+    const targets = ['Perfect launch', 'Reversal', 'Signature hit'];
+    const quests = '<div class="duel-targets">' + targets.map((goal) =>
+      '<span class="' + (medalsWon.includes(goal) ? 'scored' : '') + '"><i></i>' + goal + '</span>'
+    ).join('') + '</div>';
     const block = `<div class="idplate"><span>${venue ? 'VENUE ' + num(id + 1) : [gear.code, gear.team].filter(Boolean).join(' &nbsp; / &nbsp; ')}</span><h2>${name}</h2>
  <b>${venue ? '' : gear.fighter + ' &nbsp; · &nbsp; ' + role[0]}</b></div>
- <div class="benchStats">${venue ? '' : stats.map(([k, v]) => `<label>${k}<i style="--fill:${v * 100}%"></i></label>`).join('')}</div>
+ ${challenge ? quests : `<div class="benchStats">${venue ? '' : stats.map(([k, v]) => `<label>${k}<i style="--fill:${v * 100}%"></i></label>`).join('')}</div>`}
  <p class="principle">${profile}</p>`;
     const preview = btn(
       'preview',
@@ -711,7 +721,27 @@ export class ArcadeUI {
     const prize = gears[c.acquired];
     const rookie = s.quick && !s.showdown && !s.practice && s.settings.tier === 1;
     const eligible = rookie && win && s.rookieWins >= 3;
-    const secondary = cup
+    const retry = s.secondChance.offer(s);
+    const clips = `<div class="highlight-keys"><button data-do="best"><small>▶ Best play</small><b>${s.replay.label || s.reason}</b></button><span id="clipKeys">${this.clip.controls()}</span></div>`;
+    if (s.drillReport) {
+      const pilot = gears[s.settings.gear];
+      const badge = s.drillWon ? pilot : victor;
+      $('intermissionBody').innerHTML =
+        `<div class="result-copy" data-side="${s.drillWon ? 'win' : 'draw'}">
+          <small>Practice · Unranked</small>
+          <h2>${s.drillWon ? 'Play cleared!' : 'Try again'}</h2>
+          <div class="podium-name">${badge ? pilotPortrait(badge.id, 'win') : ''}
+            <div><h3>${s.drillReport}</h3><small>Original match · ${decision.name} won</small></div>
+          </div>
+         </div>
+         ${primary('again', 'Rematch')}
+         ${clips}
+         <div class="result-keys">${btn('retry-moment', 'Retry play', 'metal replay-lesson')}${btn('watch', 'Replay')}${btn('garage', 'Garage')}${btn('home', 'Home')}</div>`;
+      return;
+    }
+    const secondary = retry
+      ? btn('retry-moment', 'Retry play', 'metal replay-lesson')
+      : cup
       ? btn(win ? 'again' : 'tour', win ? 'Fight again' : 'Ladder')
       : s.practice
         ? btn('quick', 'Battle')
@@ -720,7 +750,9 @@ export class ArcadeUI {
           : s.quick && !s.showdown && !win
             ? btn('practice', 'Practice')
             : btn('challenger', 'Next rival');
-    const result = watch
+    const result = retry
+      ? 'Retry play · ' + objective(retry)
+      : watch
       ? 'Broadcast complete'
       : s.showdown
         ? 'Showdown · Unranked'
@@ -753,11 +785,11 @@ export class ArcadeUI {
  <h2>${resultLabel}</h2>
  <div class="podium-name">${victor ? pilotPortrait(victor.id, 'win') : ''}
  <div><h3>${victoryLine}</h3><small>${label}</small></div></div>
- ${victor ? `<aside class="reaction"><i>“${pilotLine(victor.id, 'win')}”</i></aside>` : ''}
+ ${s.quick && !s.practice && !s.showdown && c.earned.length ? `<aside class="reaction reward"><i>★ ${c.earned[0]}${c.earned.length>1?' +'+(c.earned.length-1):''}</i></aside>` : victor ? `<aside class="reaction"><i>“${pilotLine(victor.id, 'win')}”</i></aside>` : ''}
  ${watch || s.showdown || s.practice ? '' : `<div class="rating"><b>${grade(c.rating)}</b><span>${c.rating} / 100 &nbsp; · &nbsp; ${b.streak} streak<br>${countLabel(c.counters, 'counter')} &nbsp; · &nbsp; ${countLabel(c.locks, 'lock')} won</span></div>`}
  <p>${result}</p></div>
  ${primary(cup && win ? 'tour' : 'again', cup && win ? 'Next round' : 'Rematch')}
- <div class="highlight-keys"><button data-do="best"><small>▶ Best play</small><b>${s.replay.label || s.reason}</b></button><span id="clipKeys">${this.clip.controls()}</span></div>
+ ${clips}
  <div class="result-keys">${secondary}${btn('watch', 'Replay')}${btn('garage', 'Garage')}${btn('home', 'Home')}</div>`;
   }
   event(e: SimEvent) {
@@ -816,7 +848,7 @@ export class ArcadeUI {
           $('intermissionBody').innerHTML =
             '<h2>Paused</h2>' +
             primary('resume', 'Resume') +
-            (s.guided ? btn('skip-guidance', 'Skip guide') : '') +
+            (s.drill ? btn('leave-drill', 'Back to result') : s.guided ? btn('skip-guidance', 'Skip guide') : '') +
             btn('options', 'Settings') +
             btn('home', 'Leave match');
       }

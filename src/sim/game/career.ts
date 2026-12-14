@@ -31,6 +31,9 @@ export const medals = [
   'Claw save',
   'Hat trick',
   'Cup champion',
+  'Reversal',
+  'Signature hit',
+  'Back on wheels',
 ];
 export function tuning(gear: number): Partial<Settings> {
   const pilot = gears[gear].personality;
@@ -47,6 +50,8 @@ export class Career {
   acquired = -1;
   counters = 0;
   cleanHits = 0;
+  reversals = 0;
+  recoveries = 0;
   locks = 0;
   saves = 0;
   perfects = 0;
@@ -66,6 +71,8 @@ export class Career {
     this.acquired = -1;
     this.earned.length = 0;
     this.counters =
+      this.reversals =
+      this.recoveries =
       this.cleanHits =
       this.locks =
       this.saves =
@@ -79,6 +86,12 @@ export class Career {
   private observe(e: SimEvent) {
     if (e.actor !== 0) return;
     switch (e.type) {
+      case 'reversal':
+        this.reversals++;
+        break;
+      case 'recover':
+        if (e.value) this.recoveries++;
+        break;
       case 'counter':
         this.counters++;
         break;
@@ -99,11 +112,14 @@ export class Career {
         break;
     }
   }
-  endRound(w: World, winner: number, final: boolean, champion: boolean) {
+  follow(w: World) {
     const bus = w.events;
     for (let i = Math.max(this.cursor, bus.count - 256); i < bus.count; i++)
       this.observe(bus.slots[i & 255]);
     this.cursor = bus.count;
+  }
+  endRound(w: World, winner: number, final: boolean, champion: boolean) {
+    this.follow(w);
     this.duration += w.time;
     if (!final) return;
     const b = this.book;
@@ -131,7 +147,7 @@ export class Career {
       ),
     );
     b.bestRating = Math.max(b.bestRating, this.rating);
-    [this.perfects, this.counters, this.locks, this.saves, b.streak >= 3, champion].forEach(
+    [this.perfects, this.counters, this.locks, this.saves, b.streak >= 3, champion, this.reversals, this.strikes, this.recoveries].forEach(
       (condition, i) => {
         if (condition && !b.medals.includes(medals[i])) {
           this.earned.push(medals[i]);

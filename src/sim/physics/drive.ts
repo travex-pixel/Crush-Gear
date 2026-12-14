@@ -60,7 +60,7 @@ export function drive(w: World, f: GearState, dt: number) {
       f.airborne = 0.2;
       f.stun = 0.12;
       m.flipGuard = 1.1;
-      emit(w, 'recover', f, undefined, f.inverted, 'SELF RIGHT');
+      emit(w, 'recover', f, undefined, held ? 1 : 0, 'SELF RIGHT');
     }
   }
   const move = f.phase === 'CALLOUT' || f.phase === 'HITSTOP' || f.clash > 0 ? 0 : 1;

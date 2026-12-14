@@ -1,4 +1,5 @@
 // Original synthesizer patches and score. This module needs no sound files.
+import { signatureCanDuel } from '../sim/combat/challenge.ts';
 import { cue as attackCue, phaseProgress, showdownProgress } from '../sim/combat/choreography.ts';
 import {
   voices,
@@ -30,7 +31,19 @@ interface Motor {
   pan: StereoPannerNode;
 }
 
-// Four bars in B minor. The final round adds an upper-register answer on the offbeats.
+// Short answers to the B–F♯ launch call. A higher resolution signals a
+// stronger play. Reserve the full octave climb for a usable signature.
+const answers = {
+  perfect: [71, 78, 83],
+  evade: [78, 81],
+  parry: [74, 78],
+  punish: [66, 71, 78],
+  counter: [71, 74, 83],
+  break: [66, 71, 78, 83],
+  recover: [59, 66, 71],
+  save: [59, 66, 74, 78],
+  charged: [71, 74, 78, 81, 83],
+} as const;
 const gates: Readonly<Partial<Record<string, number>>> = {
   vt: 0.075,
   telegraph: 0.12,
@@ -42,6 +55,7 @@ const gates: Readonly<Partial<Record<string, number>>> = {
   'super-clash': 0.2,
   rim: 0.24,
 };
+// Four bars in B minor. The final round adds an upper-register answer on the offbeats.
 const roots = [35, 31, 38, 33];
 const bassSteps = [0, -1, 0, 12, -1, 7, 10, -1];
 const leadBars = [
@@ -84,6 +98,8 @@ export class CrushAudio {
   private lastTitle = -10;
   private clashLength = 0.78;
   private nextArc = 0;
+  private nextAnswer = 0;
+  private announcedCharge = false;
   private nextSelection = 0;
   private nextZenith = 0;
   private hitIndex = 0;
@@ -485,6 +501,16 @@ export class CrushAudio {
     if (!c || c.state !== 'running' || this.paused || !this.fx) return;
     const t = c.currentTime;
     this.manifestation(w, t);
+    // Resolve after contact cues, once per charge. A lock may end with a full
+    // gauge, but wait for an actual safe cast before inviting the player.
+    const player = w.fighters[0];
+    if (this.racing && !this.watching && player && !player.ai) {
+      if (player.spirit < 100) this.announcedCharge = false;
+      else if (!this.announcedCharge && t >= this.nextAnswer && signatureCanDuel(player)) {
+        this.announcedCharge = true;
+        if (!this.muted) this.answer('charged', t, 0);
+      }
+    }
     this.heat = Math.max(0, this.heat - Math.min(0.2, dt) * 0.39);
     // Inversion warnings follow simulation time, independent of the motor mixer.
     if (this.staged) {
@@ -759,6 +785,32 @@ export class CrushAudio {
     }
   }
 
+  // FM chime with a soft octave underneath the landing note. Keep the
+  // contact transient in front. Collisions in a pile-up get one phrase.
+  private answer(key: keyof typeof answers, t: number, pan: number): void {
+    if (this.watching || t < this.nextAnswer || !(key === 'perfect' ? this.staged : this.racing)) return;
+    const phrase = answers[key];
+    const charged = key === 'charged';
+    const step = charged ? 0.069 : 0.052;
+    this.nextAnswer = t + step * phrase.length + 0.12;
+    if (charged) this.duck(t, 0.26);
+    for (let i = 0; i < phrase.length; i++) {
+      const at = t + 0.024 + i * step;
+      const pitch = hz(phrase[i]);
+      const last = i === phrase.length - 1;
+      this.note({
+        at, pitch, pan: pan * 0.55, fm: pitch * 2.01, index: pitch * 0.64,
+        length: last ? (charged ? 0.53 : 0.24) : 0.12,
+        hold: 0.016, level: 0.071 + i * 0.009,
+      });
+      if (last && phrase.length > 2)
+        this.note({
+          at, kind: 'triangle', pitch: pitch / 2, pan: -pan * 0.24,
+          length: charged ? 0.46 : 0.21, hold: 0.023, level: 0.068,
+        });
+    }
+  }
+
   private signature(e: SimEvent): void {
     const voice = voices[e.text] ?? voices['Shining Sword Breaker'];
     this.cueByActor.set(e.actor, voice);
@@ -931,17 +983,19 @@ export class CrushAudio {
         this.stinger([59, 66], 0.085);
         break;
       case 'go':
-        this.stinger([66, 71, 78], 0.062, 0.13);
+        // A last-frame perfect already supplied the treble part of GO.
+        if (t >= this.nextAnswer) this.stinger([66, 71, 78], 0.062, 0.13);
         this.note({ pitch: 155, end: 41, length: 0.23, level: 0.21 });
         this.heat = 0.58;
         this.note({ kind: 'noise', pitch: 3900, length: 0.25, level: 0.22 });
         break;
       case 'perfect':
-        this.stinger([76, 83], 0.052);
+        if (e.actor === 0) this.answer('perfect', t, pan);
         break;
       case 'evade':
       case 'unpin':
       case 'boost':
+        if (e.type === 'evade' && e.actor === 0) this.answer('evade', t, pan);
         this.note({
           kind: 'noise',
           pitch: 680,
@@ -1016,6 +1070,10 @@ export class CrushAudio {
         else if (e.targetPart === 'chassis')
           this.note({ pitch: 134, end: 42, length: 0.118, level: 0.083 * severity, pan });
         this.ping(e.text === 'PUNISH' ? 1 : severity, pan);
+        if (e.actor === 0) {
+          if (e.text === 'PUNISH') this.answer('punish', t, pan);
+          if (e.text === 'COUNTER RAM') this.answer('counter', t, pan);
+        }
         this.heat = Math.max(this.heat, 0.15 + 0.48 * severity);
         break;
       case 'clash':
@@ -1030,13 +1088,18 @@ export class CrushAudio {
         this.heat = 0.75;
         break;
       case 'counter':
+        // COUNTER READY arms the move. The answering cadence belongs to the hit.
+        this.note({ pitch: hz(54), end: hz(78), fm: 370, length: 0.21, level: 0.09, pan });
+        break;
       case 'clash-win':
-        if (e.type === 'clash-win' && e.value === 2) this.cue('airBreak', pan);
+        if (e.value === 2) this.cue('airBreak', pan);
         this.ping(0.92, pan);
-        this.stinger(e.type === 'counter' ? [71, 78] : [66, 73, 78], 0.046, 0.071);
+        if (e.actor === 0) this.answer('break', t, pan);
+        else if (e.target === 0 && !this.watching && this.racing) this.stinger([62, 59], 0.069);
         this.heat = 0.9;
         break;
       case 'grind':
+        if (e.actor === 0 && e.text === 'DEFLECTION') this.answer('parry', t, pan);
         this.note({
           kind: 'noise',
           pitch: 750 + 1300 * severity,
@@ -1053,7 +1116,8 @@ export class CrushAudio {
         break;
       case 'recover':
       case 'save':
-        this.stinger([59, 66, 71], 0.047);
+        this.note({ pitch: 120, end: 405, length: 0.14, level: 0.082, pan });
+        if (e.actor === 0) this.answer(e.type, t, pan);
         this.heat = Math.max(this.heat, 0.76);
         break;
       case 'signature':
@@ -1105,6 +1169,8 @@ export class CrushAudio {
 
   stop(): void {
     this.staged = this.racing = this.climax = false;
+    this.announcedCharge = false;
+    this.nextAnswer = 0;
     this.marker.fill(-1);
     this.tension = 1;
     if (this.ctx) this.bed?.gain.setTargetAtTime(1, this.ctx.currentTime, 0.014);

@@ -5,6 +5,7 @@ import { cue, signatureDefinition, showdownProgress } from '../sim/combat/choreo
 import { bankHeight } from '../sim/physics/bowlSdf.ts';
 import { asset } from '../render/assetManifest.ts';
 import { signatureInk } from './signatureInk.ts';
+import { tacticalInk } from './tacticalInk.ts';
 import { Ink } from './projector.ts';
 
 const TAU = 2 * Math.PI;
@@ -776,30 +777,13 @@ export class Effects {
     for (const f of world.fighters) {
       const tr = this.sample(f, dt);
       this.trails(f, tr);
-      // A contracting red marker tracks the actual counter window at the nose.
-      if (!f.ko && f.telegraph > 0 && !f.clash && !f.phase) {
-        const x = f.x + Math.sin(f.yaw) * 1.22,
-          z = f.z + Math.cos(f.yaw) * 1.22;
-        const u = clamp(f.telegraph / 0.32, 0, 1);
-        ink.ring(x, f.y + 0.23, z, 0.42 + u * 0.7, '#fc503e', 3, 0.92);
-        if (ink.project(x, f.y + 1.05, z)) {
-          c.save();
-          c.translate(ink.sx, ink.sy);
-          c.rotate(Math.PI * 0.25);
-          c.fillStyle = '#d02827';
-          c.fillRect(-9, -9, 18, 18);
-          c.strokeStyle = '#fff5de';
-          c.lineWidth = 1.6;
-          c.strokeRect(-9, -9, 18, 18);
-          c.rotate(-Math.PI * 0.25);
-          c.fillStyle = '#fff';
-          c.font = '900 16px sans-serif';
-          c.textAlign = 'center';
-          c.fillText('!', 0, 6);
-          c.restore();
-        }
-      }
       if (!f.ko && f.phase) signatureInk(ink, f, world.fighters[f.target], this.time);
+    }
+    const page = document.body.dataset.page;
+    const clean = document.getElementById('board')?.classList.contains('clean-feed') ?? false;
+    if (!finish && !clean && (page === 'launch' || page === 'fight') && this.callout <= 0) {
+      const cracked = this.tracks.get(world.fighters[0].id)!.breakAge < 1.14;
+      tacticalInk(ink, world, page === 'launch', this.reducedMotion, this.goTime > 0 || cracked);
     }
     if (this.arcHold > 0) {
       this.arcHold -= dt;
@@ -859,6 +843,7 @@ export class Effects {
     for (const n of this.notes)
       if (n.life > 0) {
         n.life -= dt;
+        if (clean) continue;
         const height = n.y + (1 - n.life / n.max) * 0.95;
         // Once the machine clears the rail its original contact mark can fall
         // outside the lens. Keep the result on the lower broadcast safe line.
@@ -882,9 +867,9 @@ export class Effects {
         if (finish) continue;
         this.pop(n.x, height, n.z, n.text, n.color, clamp(n.life * 4, 0, 1));
       }
-    for (const f of world.fighters) this.crackInk(f, this.tracks.get(f.id)!, finish);
+    for (const f of world.fighters) this.crackInk(f, this.tracks.get(f.id)!, finish || clean);
     for (const f of world.fighters)
-      if (f.inverted > 0 && !f.ko)
+      if (!clean && f.inverted > 0 && !f.ko)
         this.pop(f.x, f.y + 1.42, f.z, String(Math.ceil(f.inverted)), '#ff3c37', 0.82, true);
     if (this.tunnel > 0) {
       this.tunnel -= dt;
@@ -914,7 +899,7 @@ export class Effects {
         c.fillRect(0, 0, ink.w, ink.h);
       }
     }
-    if (this.goTime > 0 && world.time > 0.44) this.goTime = 0;
+    if (clean || world.time > 0.44) this.goTime = 0;
     if (this.goTime > 0) {
       this.goTime -= dt;
       c.save();
@@ -931,7 +916,7 @@ export class Effects {
     }
     if (this.callout > 0) {
       const f = world.fighters[this.callActor];
-      if (f) this.call(f);
+      if (f && !clean) this.call(f);
       this.callout -= dt;
     }
   }

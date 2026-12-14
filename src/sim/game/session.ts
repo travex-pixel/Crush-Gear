@@ -1,5 +1,7 @@
 import { manualOrder, launchHeading } from '../ai/pilot.ts';
 import { assemble } from './workshop.ts';
+import { RetryDrill } from './retryDrill.ts';
+import { SecondChance } from './secondChance.ts';
 import { Career } from './career.ts';
 import { Highlight } from './highlight.ts';
 import { command, resetCombat, stepCombat } from '../combatResolver.ts';
@@ -13,6 +15,25 @@ export const DT = 1 / 60;
 type Screen = 'title' | 'garage' | 'launch' | 'fight' | 'pit' | 'results' | 'finish';
 
 export class Session {
+  readonly secondChance = new SecondChance();
+  drill: RetryDrill | undefined = undefined;
+  drillReport = '';
+  drillWon = false;
+
+  retryMoment() {
+    const cue = this.secondChance.offer(this);
+    if (!cue) return false;
+    const practice = this.secondChance.retry(this);
+    if (!practice) return false;
+    // Keep the stable session handle held by the HUD, input and renderer.
+    // Swap its own state as a unit. All mutable physics, tape, AI and career
+    // objects belong to the independent branch until the restore callback.
+    const original = { ...this };
+    Object.assign(this, practice);
+    this.drill = new RetryDrill(cue, this.world.events.count, () => Object.assign(this, original));
+    return true;
+  }
+
   readonly career = new Career();
   quick = false;
   showdown = false;
@@ -91,6 +112,7 @@ export class Session {
     this.accumulator = 0;
   }
   home() {
+    this.drill?.restore();
     this.showdown = this.practice = this.guided = false;
     this.screen = 'title';
     this.replace([1, 8], 0);
@@ -112,6 +134,9 @@ export class Session {
     resetCombat(this.world);
   }
   start(mode: Mode, quick = false, showdown = false, practice = false) {
+    this.drill?.restore();
+    this.drillReport = '';
+    this.drillWon = false;
     this.practice = practice && mode === 'singles' && quick && !showdown;
     this.guided = this.practice;
     this.quick = quick && mode === 'singles';
@@ -177,6 +202,9 @@ export class Session {
     f.launch = kind;
     if (kind !== 'tornado' || gears[this.settings.gear].tornado) this.settings.launch = kind;
   }
+  get waitingForLaunch() {
+    return this.screen === 'launch' && !this.launchAttempt;
+  }
   perfect() {
     const f = this.world.fighters[0];
     if (this.screen !== 'launch' || this.paused || f.ai || this.launchAttempt) return;
@@ -203,6 +231,7 @@ export class Session {
     }
     if (this.screen !== 'title') {
       this.screen = 'fight';
+      this.secondChance.begin(this);
       this.remaining = 0;
       w.events.emit('go', 0, -1, 0, 0, 1, 'Go!');
       // Optional exhibition. Spend the real battery and wear costs, and use
@@ -220,10 +249,12 @@ export class Session {
     }
   }
   input(key: Command, down: boolean) {
+    this.secondChance.input(this, key, down);
     const f = this.world.fighters[0];
     if (key === 'surge' && !down) f.surgeHeld = false;
     if (!down || this.paused || this.screen !== 'fight' || f.ai || f.ko) return;
     if (key === 'surge' && f.coach) return;
+    this.drill?.press(this, key);
     if (key === 'surge') f.surgeHeld = true;
     if (command(this.world, f, key)) {
       manualOrder(this.world, f, key);
@@ -392,6 +423,7 @@ export class Session {
     w.time += DT;
     const first = w.events.count;
     stepCombat(w, DT);
+    if (this.quick && !this.showdown && !this.practice) this.career.follow(w);
     if (w.fighters[0].spirit >= 100) this.unusedSpirit += DT;
     for (let i = first; i < w.events.count; i++) {
       const e = w.events.slots[i & 255];
@@ -422,6 +454,7 @@ export class Session {
       this.countdown(Math.min(elapsed, 0.5));
       return;
     }
+    this.secondChance.frame(this, elapsed);
     const speed =
       this.settings.mode === 'spectator' && this.screen === 'fight' ? this.settings.speed : 1;
     const wall = Math.min(elapsed * speed, 2 * DT);
@@ -432,6 +465,7 @@ export class Session {
       this.tick();
       if (this.world !== w || w.scale < 1) break;
     }
+    this.drill?.step(this);
     if (w.slow === 0) {
       w.scale = 1;
       if (this.screen === 'finish' && this.remaining > 1) {

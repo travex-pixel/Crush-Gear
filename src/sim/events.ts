@@ -18,6 +18,7 @@ export type EventKind =
   | 'save'
   | 'rim'
   | 'counter'
+  | 'reversal'
   | 'evade'
   | 'snap'
   | 'telegraph'

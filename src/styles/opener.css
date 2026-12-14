@@ -1,0 +1,165 @@
+/* A new fighter has one big release target. Route selection stays one tap away. */
+#launchBay.dock.solo-release .launch-inputs button[data-do] {
+  display: none;
+}
+#launchBay.dock.solo-release .launch-inputs {
+  max-width: 470px;
+}
+#launchBay.dock #rookieBrief {
+  padding: 0;
+  text-align: center;
+  pointer-events: auto;
+}
+#launchBay.dock.solo-release #rookieBrief {
+  bottom: calc(var(--base) + 82px);
+}
+#launchBay.dock #rookieBrief button {
+  flex: 0 0 auto;
+  font-size: 15px;
+  min-height: 44px;
+  padding-inline: clamp(9px, 3vw, 17px);
+  background: #174272;
+  color: var(--ice);
+}
+#launchBay.dock #rookieBrief button[aria-expanded='true'] {
+  color: var(--gold);
+}
+#launchBay.dock.solo-release #releaseGear:not(:disabled) {
+  flex-direction: row;
+  min-height: 74px;
+  gap: 22px;
+  font-size: 29px;
+  color: white;
+  background: linear-gradient(166deg, #0d5e98, #09284e 75%);
+  border-color: var(--ice);
+}
+#launchBay.dock.solo-release.gold #releaseGear:not(:disabled) {
+  color: #401902;
+  border-color: #fff7ac;
+  background: linear-gradient(#fff291, #ffac17);
+}
+#launchBay.dock.solo-release #releaseGear i {
+  width: 32px;
+  height: 32px;
+}
+#board.guided #score:not(.pressure) {
+  font-family: system-ui, sans-serif;
+  color: var(--gold);
+  font-size: 14px;
+  letter-spacing: 0.05em;
+}
+#board.guided #eventTicker:not([data-cue='']) {
+  font-size: clamp(17px, 2.4vw, 24px);
+  padding: 5px 14px 10px;
+  border-left: 4px solid var(--fill);
+  border-right: 4px solid var(--fill);
+}
+#board.guided #tactics button.suggested {
+  filter: drop-shadow(0 0 6px var(--edge));
+}
+#board.guided #tactics button.suggested b {
+  color: #fff;
+}
+#board.guided #tactics button.suggested small {
+  color: #fff;
+}
+#board #playCall {
+  position: absolute;
+  top: calc(var(--top) + clamp(92px, 15vh, 150px));
+  left: 50%;
+  transform: translateX(-50%) skew(-10deg);
+  background: linear-gradient(95deg, #09152a, #153a61);
+  color: var(--gold);
+  padding: 4px 16px;
+  border-block: 2px solid #ffbf3a;
+  font: italic 900 clamp(18px, 2.4vw, 26px) / 1 var(--fight-font);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+body:not(.still) #playCall {
+  animation: claim 0.18s ease-out both;
+}
+@keyframes claim {
+  from {
+    transform: translateX(-50%) skew(-10deg) scale(1.3);
+    opacity: 0;
+  }
+}
+#board.clean-feed #playCall {
+  display: none;
+}
+.duel-targets {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 3px;
+}
+.duel-targets span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font: italic 900 clamp(12px, 1.4vw, 18px) / 1 var(--display);
+  text-transform: uppercase;
+  color: #ddf4ff;
+  padding: 6px 3px;
+  flex: 1 0 auto;
+  background: linear-gradient(115deg, #214569, #102441);
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0% 100%);
+}
+.duel-targets i {
+  width: 1em;
+  height: 1em;
+  background: #75a1c4;
+  clip-path: polygon(
+    50% 0,
+    63% 35%,
+    100% 37%,
+    71% 61%,
+    81% 100%,
+    50% 76%,
+    19% 100%,
+    29% 61%,
+    0 37%,
+    37% 35%
+  );
+}
+.duel-targets .scored {
+  color: #ffe59c;
+  background: linear-gradient(115deg, #7a4109, #391b0c);
+}
+.duel-targets .scored i {
+  background: #ffca42;
+}
+.endcard .result-keys button.replay-lesson {
+  color: #fff1be;
+  background: linear-gradient(160deg, #b84807, #692306);
+}
+.endcard .reaction.reward i,
+.endcard .result-copy .cleared {
+  color: #ffe27c;
+}
+@media (max-height: 600px) {
+  .duel-targets span {
+    font-size: 12px;
+    padding-block: 4px;
+  }
+  #board.guided #eventTicker:not([data-cue='']) {
+    font-size: 16px;
+    padding: 3px 7px 7px;
+  }
+  #board #playCall {
+    top: calc(var(--top) + 81px);
+  }
+}
+@media (max-width: 365px) {
+  .duel-targets span {
+    font-size: 11px;
+    gap: 2px;
+  }
+}
+@media (max-width: 535px) {
+  #board #playCall {
+    top: calc(var(--top) + 132px);
+  }
+}
