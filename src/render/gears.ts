@@ -102,6 +102,7 @@ export class GearModel {
     paint: { value: 0 },
     motorAngle: { value: 0 },
     damage: { value: 0 },
+    crack: { value: new THREE.Vector2() },
     spirit: { value: 0 },
     fade: { value: 0 },
     studs: { value: 0 },
@@ -367,7 +368,8 @@ export class GearModel {
     this.collapse = broken ? Math.min(1, this.collapse + d * 4) : 0;
     this.prevYaw = yaw;
     this.forward = speed;
-    this.unis.damage.value = clamp(f.damage * 0.01, 0, 1);
+    this.unis.crack.value.set(f.crackSide, f.crackZ);
+    this.unis.damage.value = broken ? 1 : clamp(f.damage * 0.01, 0, 1);
     this.unis.fade.value = peak && camouflage.test(f.signature) ? 0.84 : 0;
     this.unis.spirit.value =
       this.gear.id === 'black' && f.damage >= 40 ? 0.84 + 0.14 * Math.sin(f.timer * 5.1) : 0;
@@ -503,6 +505,8 @@ export class GearModel {
       this.front.position.z - this.template.frontAt[2] - this.explode * 0.55,
       this.explode,
       this.paint,
+      this.unis.damage.value,
+      this.unis.crack.value,
     );
     this.initialized = true;
   }

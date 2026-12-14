@@ -323,6 +323,17 @@
   --glint: #fff2aa;
   grid-column: 5;
 }
+#board #tactics button[data-command='signature'].lethal {
+  --edge: #ff503e;
+  --tilebase: #b51429;
+  --glint: #ffe6cd;
+}
+#board #tactics button.lethal small {
+  background: #ffdfc3;
+  color: #78051a;
+  text-shadow: none;
+  padding: 1px 5px;
+}
 #board #tactics button::before {
   content: '';
   position: absolute;

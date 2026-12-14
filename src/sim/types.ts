@@ -44,6 +44,9 @@ export interface GearState {
   battery: number;
   rpm: number;
   damage: number;
+  // First fracture in gear space. Snapshotted so highlights keep the same scar.
+  crackSide: number;
+  crackZ: number;
   voltage: number;
   bodyDamage: number;
   wheelDamage: number;

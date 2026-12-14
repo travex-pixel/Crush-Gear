@@ -27,6 +27,8 @@ export function createWorld(ids: number[], arenaIndex = 0, seed = 1): World {
       battery: 100,
       rpm: 0,
       damage: 0,
+      crackSide: id % 2 ? -1 : 1,
+      crackZ: 0.12,
       voltage: 3.2,
       bodyDamage: 0,
       wheelDamage: 0,

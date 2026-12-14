@@ -1,5 +1,9 @@
 Crush Gear Turbo • runtime notices
 
+Opening theme • Crush Gear Turbo - English.mp3
+Supplied by the project owner, who reports permission for its use in this game.
+No separate licence for reuse of the recording is granted here.
+
 Three.js
 The MIT License
 

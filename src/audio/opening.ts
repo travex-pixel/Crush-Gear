@@ -65,7 +65,7 @@ export function installOpening(muted: boolean, restore: boolean) {
     else if (temporary)
       status.textContent = 'Storage unavailable. The song will play for this session only.';
     else if (retry && audio.paused) status.textContent = 'Tap to start menu music.';
-    else status.textContent = localURL ? 'Menu music • Saved on this device' : 'Menu theme';
+    else status.textContent = localURL ? 'Menu music • Saved on this device' : 'Crush Gear Turbo · English opening';
   }
   function close() {
     panel.hidden = true;

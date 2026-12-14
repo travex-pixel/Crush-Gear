@@ -6,7 +6,9 @@
 
 Extract the ZIP and open **Crush-Gear-Smart-Pilot.html** in a WebGL2 browser. This branch has its own build. The public Pages site has a different version.
 
-**Menu music** · Tap the music note on Home or in the lobby to play the Spotify track. Minimise the player to keep browsing, or use **Stop Spotify**. **Choose audio** saves a looping song on your device. Music stops at the match intro. [Opening music setup](AUDIO.md#opening-music)
+**Menu music** · The English opening plays through Home and the lobby. Tap once if the browser waits for input. A saved local song takes priority. Remove it from the music panel to restore the opening. [Audio details](AUDIO.md#opening-music)
+
+**Armour damage** · Cracks spread from the impact area as the machine wears down. If Signature says **Self KO**, the move would destroy the chassis or drain the battery. Spin can still deflect a charge. [Compare the damage stages](review/podium/fracture.jpg) · [Battle strategy](BATTLE_STRATEGY.md)
 
 **Battle → All** shows all 15 stock machines. Tap a machine to inspect it in 3D. When a fight ends, the winner stays named from the final hit through the replay and podium.
 

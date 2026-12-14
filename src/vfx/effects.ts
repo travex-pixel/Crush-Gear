@@ -40,7 +40,12 @@ type Track = {
   count: number;
   smoke: number;
   sample: number;
-  cracked: boolean;
+  damage: number;
+  breakAge: number;
+  tearX: number;
+  tearY: number;
+  tearZ: number;
+  angle: number;
   sequence: number;
 };
 
@@ -363,7 +368,12 @@ export class Effects {
       track = {
         poses: Array.from({ length: 17 }, () => ({ x: 0, y: 0, z: 0, yaw: 0 })),
         count: 0,
-        cracked: false,
+        damage: f.damage,
+        breakAge: 2,
+        tearX: 0,
+        tearY: 0,
+        tearZ: 0,
+        angle: 0,
         sequence: 0,
         head: 0,
         sample: 0,
@@ -371,10 +381,18 @@ export class Effects {
       };
       this.tracks.set(f.id, track);
     }
-    if (f.damage > 65 && !track.cracked && !f.ko) {
-      track.cracked = true;
-      this.note(f.x, f.y + 1.25, f.z, 'HEAVY DAMAGE', '#ffb180', 0.85);
+    // Rewinding into an already damaged machine must not invent a new hit.
+    track.breakAge += dt;
+    if ((track.damage <= 65 && f.damage > 65) || (track.damage < 100 && f.ko === 'destruction')) {
+      track.breakAge = 0;
+      const angle = f.yaw + (f.spinYaw ?? 0);
+      track.angle = angle + f.crackSide * 1.12;
+      track.tearX = f.x + Math.sin(angle) * f.crackZ + Math.cos(angle) * f.crackSide * 0.24;
+      track.tearY = f.y + 0.72;
+      track.tearZ = f.z + Math.cos(angle) * f.crackZ - Math.sin(angle) * f.crackSide * 0.24;
+      for (const n of this.notes) if (n.contact && (n.x - f.x) ** 2 + (n.z - f.z) ** 2 < 2.8) n.life = 0;
     }
+    track.damage = f.damage;
     track.sample -= dt;
     track.smoke -= dt;
     if (track.sample <= 0) {
@@ -425,6 +443,60 @@ export class Effects {
       track.smoke = mist ? 0.08 : 0.15;
     }
     return track;
+  }
+  // A short spray leaves the fractured panel, while the warning travels with
+  // the gear. The world anchors and the existing track expire on replay/reset.
+  private crackInk(f: GearState, track: Track, finish: boolean) {
+    const t = track.breakAge;
+    if (t >= 1.14) return;
+    const ink = this.ink,
+      c = ink.ctx;
+    c.save();
+    if (!this.reducedMotion && t < 0.57) {
+      const count = f.ko === 'destruction' ? 17 : 9;
+      for (let i = 0; i < count; i++) {
+        const angle = track.angle + Math.sin(i * 17.2) * 1.53;
+        const travel = t * (2 + (i % 5) * 0.68);
+        const y = track.tearY + t * (1 + (i % 4) * 0.64 - 9 * t);
+        const x = track.tearX + Math.sin(angle) * travel;
+        const z = track.tearZ + Math.cos(angle) * travel;
+        if (y < bankHeight(x, z) || !ink.project(x, y, z)) continue;
+        const spin = angle + t * (11 + i);
+        const size = (4 + (i % 3)) * (1 - t);
+        const dx = Math.cos(spin) * size,
+          dy = Math.sin(spin) * size;
+        c.beginPath();
+        c.moveTo(ink.sx - dx, ink.sy - dy);
+        c.lineTo(ink.sx + dx, ink.sy + dy);
+        c.lineTo(ink.sx - dy * 0.72, ink.sy + dx * 0.72);
+        c.closePath();
+        c.strokeStyle = '#230f24';
+        c.lineWidth = 1.4;
+        c.stroke();
+        c.fillStyle = i % 3 ? '#ff9748' : '#ffeed0';
+        c.fill();
+      }
+    }
+    if (!finish && !f.ko && !f.inverted && !f.phase && !f.clash && ink.project(f.x, f.y + 1.25, f.z)) {
+      c.globalAlpha = clamp((1.14 - t) * 5, 0, 1);
+      c.font = 'italic 900 17px "Barlow Condensed", sans-serif';
+      const x = clamp(ink.sx, 69, ink.w - 69);
+      c.translate(x, ink.sy - 12);
+      c.fillStyle = '#240e21ed';
+      c.fillRect(-62, -13, 124, 25);
+      c.fillStyle = '#ff6944';
+      c.fillRect(-62, 10, 124, 2);
+      c.beginPath();
+      c.moveTo(-6, 12);
+      c.lineTo(6, 12);
+      c.lineTo(0, 18);
+      c.fill();
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = '#ffdec0';
+      c.fillText('ARMOUR CRACKED', 0, -1);
+    }
+    c.restore();
   }
   private trails(f: GearState, tr: Track) {
     const ink = this.ink,
@@ -810,6 +882,7 @@ export class Effects {
         if (finish) continue;
         this.pop(n.x, height, n.z, n.text, n.color, clamp(n.life * 4, 0, 1));
       }
+    for (const f of world.fighters) this.crackInk(f, this.tracks.get(f.id)!, finish);
     for (const f of world.fighters)
       if (f.inverted > 0 && !f.ko)
         this.pop(f.x, f.y + 1.42, f.z, String(Math.ceil(f.inverted)), '#ff3c37', 0.82, true);

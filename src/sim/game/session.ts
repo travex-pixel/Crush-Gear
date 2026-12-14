@@ -56,6 +56,7 @@ export class Session {
   private complete = false;
   private launchAttempt = false;
   private signatureCount = 0;
+  private spentChassis = false;
 
   constructor(seed = 42) {
     this.seed = seed;
@@ -145,6 +146,7 @@ export class Session {
     this.roundWinner = this.winner = -1;
     this.reason = '';
     this.exposedHits = this.unusedSpirit = this.signatureCount = 0;
+    this.spentChassis = false;
     for (const f of w.fighters) {
       f.ai = f.id !== 0 || s.mode === 'spectator';
       f.coach = f.id === 0 && s.mode === 'coach';
@@ -225,7 +227,10 @@ export class Session {
     if (key === 'surge') f.surgeHeld = true;
     if (command(this.world, f, key)) {
       manualOrder(this.world, f, key);
-      if (key === 'signature') this.signatureCount++;
+      if (key === 'signature') {
+        this.signatureCount++;
+        this.spentChassis = f.damage >= 100;
+      }
     }
   }
   pit(action: 'wheel' | 'vt' | 'patch' | 'go') {
@@ -321,6 +326,8 @@ export class Session {
           Math.floor(this.unusedSpirit) +
           's. Tap Signature when your rival commits.';
     }
+    if (this.spentChassis && owner.ko === 'destruction')
+      this.tip = 'Your Signature broke the chassis. When it says Self KO, use Spin to deflect.';
     if (this.quick && !this.showdown && !this.practice && this.winner === 0 && s.tier === 1)
       this.rookieWins++;
     if (s.mode !== 'spectator' && !this.showdown && !this.practice)

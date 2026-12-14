@@ -4,13 +4,13 @@ The battle uses original procedural Web Audio synthesis and an original B minor 
 
 ## Opening music
 
-Tap the music note on Home, gear selection, Garage, Cup or Watch setup. The Spotify option embeds [the requested track](https://open.spotify.com/track/7zSNoNgrE1KoF6bhdqrYAx) when this panel opens with sound enabled and no local theme. Playback is user-controlled inside the Spotify player and may be preview-only. Minimising the panel keeps the same player across menu changes. **Stop Spotify**, mute, tab hide, previews and match entry unload the player. Spotify may require Play again on return. The game has no Spotify API keys and makes no requests to Spotify on startup.
+The project owner supplied **Crush Gear Turbo - English.mp3** and reports permission for use in this game. The 91.43 s mono MP3 is stored unchanged at `public/assets/audio/opening.mp3`. The Pages build shares the recording between root and play. The offline HTML embeds the same bytes. There is no separate grant for reuse outside this game.
 
-**Choose audio** accepts a browser-playable recording and remembers it in IndexedDB on that device and origin. Remove clears the override. The local theme loops continuously across Home and the pre-match lobby, pauses on tab hide and global mute, and stops for previews and live battles. A browser may require a tap before it plays. This recording stays out of shared build codes and clips.
+The opening loops through Home, selection, Garage, Cup and Watch setup. It attempts playback on entry and retries on the first gesture when a browser blocks autoplay. Muting or hiding the tab pauses it. Previews and matches stop it. **Choose audio** saves a browser-playable override in IndexedDB on this device and origin. **Remove** restores the bundle. Personal audio stays out of exported builds and clips.
 
-For a default opening that all players can hear, place the licensed master at `public/assets/audio/opening.mp3` before running `npm run build:standalone`. The app uses a relative URL on both Pages routes. The standalone build embeds the recording as data. No recording was supplied with the link, so the current distribution includes only the Spotify player option and local import. The project owner reports permission. Confirm the scope includes distribution of the master when supplying it.
+The music note also links to [Spotify](https://open.spotify.com/track/7zSNoNgrE1KoF6bhdqrYAx). Only builds without an opening or a local recording offer the optional embedded Spotify player. Its availability and preview length depend on Spotify. No streaming account is needed for the bundled opening.
 
-Run `node tools/test-opening.mjs` after building without a bundled recording. The test uses a generated signal and a stub for Spotify, and checks player continuity through selection, explicit stop, local playback, persistence, gesture activation, mute, battle entry and removal. It cannot verify access to Spotify or the available track length.
+Run `npm run test:opening` after building. It checks both served copies, decoding, first input, menu continuity, custom playback, removal, reload, mute and match entry. The no-bundle test uses a Spotify stub.
 
 ## Cue sheet
 

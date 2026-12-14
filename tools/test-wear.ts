@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import { Session, DT } from '../src/sim/game/session.ts';
+import { suggestion } from '../src/sim/game/guidance.ts';
+import { signatureCanDuel } from '../src/sim/combat/challenge.ts';
+import { signatureCost, signatureWear } from '../src/sim/combat/signatures.ts';
+import { takeHit } from '../src/sim/combat/wear.ts';
+
+const session = new Session(1777);
+session.configure({ gear: 1, rival: 8, tier: 1, arena: 0 });
+session.start('singles', true);
+while (session.screen === 'launch') session.advance(DT);
+const f = session.world.fighters[0];
+Object.assign(f, { x: 0, z: 0, yaw: 0, spinYaw: 0, damage: 44 });
+takeHit(f, 2, 0, 'chassis', -0.21, -0.3);
+assert.equal(f.crackSide, -1);
+assert.equal(f.crackZ, -0.3);
+takeHit(f, 14, 0, 'wheel', 0.21, 0.22);
+assert.equal(f.crackSide, -1);
+assert.equal(f.crackZ, -0.3);
+f.spirit = 100;
+f.damage = 100 - signatureWear(f) - 0.001;
+assert.equal(signatureCanDuel(f), true);
+f.battery = signatureCost(f);
+assert.equal(signatureCanDuel(f), false);
+f.battery = 100;
+f.damage = 100 - signatureWear(f);
+assert.equal(signatureCanDuel(f), false);
+assert.notEqual(suggestion(session.world)?.key, 'signature');
+session.input('signature', true);
+assert.equal(f.damage, 100);
+for (let i = 0; i < 240 && session.screen !== 'results'; i++) session.advance(DT);
+assert.equal(f.ko, 'destruction');
+assert.match(session.tip, /Signature broke/);
+assert.equal(session.winner, 1);
+session.watch();
+let slow = 0;
+for (let i = 0; i < 420 && session.replay.playing; i++) {
+  session.advance(DT);
+  if (session.replay.view.scale === 0.29) slow++;
+}
+assert.ok(slow > 15 && slow < 80, 'extended hold on recorded destruction');
+assert.equal(session.replay.playing, false);
+assert.equal(session.replay.view.fighters[0].crackZ, -0.3);
+assert.equal(session.winner, 1);
+session.start('singles', true);
+assert.equal(session.world.fighters[0].damage, 0);
+console.log('Contact location, wear, stall, guidance, loss tip, replay and rematch passed.');

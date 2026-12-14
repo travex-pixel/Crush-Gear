@@ -313,7 +313,7 @@ function strike(w: World, f: GearState, o: GearState) {
   o.vx += (nx * forward - nz * side) / o.gear.mass;
   o.vz += (nz * forward + nx * side) / o.gear.mass;
   o.stun = Math.max(o.stun, sweeping ? 0.16 : 0.42);
-  takeHit(o, dmg, -nx * Math.sin(o.yaw) - nz * Math.cos(o.yaw), bPart);
+  takeHit(o, dmg, -nx * Math.sin(o.yaw) - nz * Math.cos(o.yaw), bPart, x, z);
   o.spirit = clamp(o.spirit + dmg * 0.28, 0, 100);
   if (!braced) mechanics(o).breachRisk = 0.65;
   o.lastHit = m.lastImpact = mechanics(o).lastImpact = w.time;

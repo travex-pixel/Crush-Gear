@@ -1,6 +1,6 @@
 // Exercise the offline game. The third-party player is deliberately stubbed.
 import { chromium } from 'playwright';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 
 const browser = await chromium.launch({
@@ -13,6 +13,18 @@ const browser = await chromium.launch({
   ],
 });
 const url = 'http://127.0.0.1:5199/game.html';
+const game = readFileSync('dist/Crush-Gear-Showdown.html', 'utf8');
+const master = readFileSync('public/assets/audio/opening.mp3');
+const theme = ' src="data:audio/mpeg;base64,' + master.toString('base64') + '"';
+assert.ok(game.includes(theme), 'Standalone should contain the original MP3');
+for (const entry of ['index.html', 'play/index.html']) {
+  const src = readFileSync(entry, 'utf8').match(/id="openingTrack" src="([^"]+)"/)?.[1];
+  assert.ok(src);
+  const file = new URL(src, new URL(entry, 'https://example.test/Crush-Gear/'));
+  assert.equal(file.pathname, '/Crush-Gear/assets/audio/opening.mp3');
+  assert.deepEqual(readFileSync('assets/audio/opening.mp3'), master);
+}
+const fallback = url + '?no-track';
 const spotify = 'https://open.spotify.com/embed/track/7zSNoNgrE1KoF6bhdqrYAx';
 // 60 s mono test signal so software-rendering slowness won't end playback mid-test.
 const wave = Buffer.alloc(44 + 8000 * 60, 0);
@@ -38,6 +50,8 @@ try {
   await page.route('**/*', async (r) => {
     if (r.request().url() === url)
       return r.fulfill({ path: 'dist/Crush-Gear-Showdown.html', contentType: 'text/html' });
+    if (r.request().url() === fallback)
+      return r.fulfill({ body: game.replace(theme, ''), contentType: 'text/html' });
     if (r.request().url() === spotify) {
       requests++;
       return r.fulfill({ body: 'Spotify player stub', contentType: 'text/html' });
@@ -47,7 +61,38 @@ try {
   });
   const ready = () => page.waitForFunction(() => document.body.dataset.page === 'title');
   const playing = () => page.waitForFunction(() => !openingTrack.paused && openingTrack.currentTime > 0);
+  // Actual portable game with a browser that requires a gesture.
   await page.goto(url);
+  await ready();
+  await page.tap('#musicKey');
+  await playing();
+  assert.equal(requests, 0);
+  assert.ok(
+    await page.evaluate(
+      () => openingTrack.loop && openingTrack.duration > 90 && openingTrack.duration < 93,
+    ),
+  );
+  const start = await page.evaluate(() => openingTrack.currentTime);
+  await page.tap('#quickBattle');
+  await page.waitForFunction(
+    (start) => document.body.dataset.page === 'garage' && openingTrack.currentTime > start,
+    start,
+  );
+  assert.equal(await page.evaluate(() => openingTrack.paused), false);
+  await page.tap('#musicKey');
+  await page.setInputFiles('#musicInput', { name: 'signal.wav', mimeType: 'audio/wav', buffer: wave });
+  await page.waitForFunction(() => openingTrack.src.startsWith('blob:') && !musicRemove.disabled);
+  await playing();
+  await page.tap('#musicRemove');
+  await page.waitForFunction(() => openingTrack.src.startsWith('data:audio/mpeg'));
+  await playing();
+  await page.tap('[data-do="enter"]');
+  await page.waitForFunction(() => openingTrack.paused && openingTrack.currentTime === 0);
+  assert.equal(requests, 0);
+  console.log('Bundled MP3, first tap, lobby continuity, override, restore and battle silence passed.');
+
+  // Keep exercising the optional player path on a build without a recording.
+  await page.goto(fallback);
   await ready();
   assert.equal(requests, 0);
   await page.tap('#musicKey');

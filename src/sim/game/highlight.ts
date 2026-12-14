@@ -154,7 +154,11 @@ export class Highlight {
     // The aerial decision originally spans 3.2 real seconds at quarter speed.
     // Keep its flight readable even when the recording starts mid-clash.
     const air = this.view.fighters.some((f) => f.clash > 0 && f.phase === 'APEX');
-    this.view.scale = air ? 0.25 : this.duration - this.index < 50 ? 0.48 : 0.95;
+    // Linger on the broken armour only in the recorded finish of a duel.
+    const left = this.duration - this.index;
+    const breaking = left <= 19 && this.view.fighters.length === 2 &&
+      this.view.fighters.some((f) => f.ko === 'destruction');
+    this.view.scale = air ? 0.25 : breaking ? 0.29 : left < 50 ? 0.48 : 0.95;
     this.fraction += Math.min(seconds, 0.1) * 60 * this.view.scale;
     while (this.fraction >= 1) {
       this.fraction--;

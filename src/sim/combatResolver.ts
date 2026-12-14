@@ -383,7 +383,7 @@ function collision(w: World, a: GearState, b: GearState) {
       const catchImpulse = Math.min(force, (j / defender.gear.mass) * (perfectGuard ? 0.5 : 0.19));
       defender.vx -= ax * catchImpulse;
       defender.vz -= az * catchImpulse;
-      takeHit(attacker, damage * (perfectGuard ? 1 : 0.35), attacker === a ? noseA : noseB, strikePart);
+      takeHit(attacker, damage * (perfectGuard ? 1 : 0.35), attacker === a ? noseA : noseB, strikePart, c.x, c.z);
       if (perfectGuard) attacker.opening = 0.65;
       defender.spirit = Math.min(100, defender.spirit + (perfectGuard ? 7 : 3));
       attacker.stun = Math.max(attacker.stun, 0.14);
@@ -453,7 +453,7 @@ function collision(w: World, a: GearState, b: GearState) {
     rimDistance(defender.x, defender.z) < 2.0
   )
     mechanics(defender).breachRisk = 0.3;
-  takeHit(defender, damage, nose, struckPart);
+  takeHit(defender, damage, nose, struckPart, c.x, c.z);
   if (strikePart === 'front' || strikePart === 'rear')
     attacker.weaponDamage = Math.min(100, attacker.weaponDamage + damage * 0.13);
   else if (strikePart === 'wheel')

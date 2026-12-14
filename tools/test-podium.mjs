@@ -142,6 +142,21 @@ try {
   await draw('victory');
   await fit('#intermissionBody');
   assert.equal(await page.innerText('.result-copy h2').then((s) => s.toLowerCase()), 'you win');
+  await page.evaluate(() => turbo.inspectFixture('crack'));
+  await draw('critical');
+  const label = page.locator('[data-command="signature"] small');
+  assert.match(await label.innerText(), /self ko/i);
+  await page.evaluate(() => {
+    turbo.session.world.fighters[0].damage = 55;
+  });
+  await draw();
+  assert.doesNotMatch(await label.innerText(), /self ko/i);
+  await page.evaluate(() => {
+    turbo.session.world.fighters[0].damage = 68;
+  });
+  await draw();
+  await draw('cracked');
+  assert.match(await label.innerText(), /wear risk/i);
   assert.deepEqual(errors, []);
   console.log(
     'Pick, intro, knockout, automatic replay, rematch, loss, victory and rival selection passed.',

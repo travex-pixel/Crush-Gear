@@ -2,6 +2,7 @@
 // by bluenoise-paladin-j (4c83dca). No game data is stored in this source.
 // See GEARBUILDER.md for provenance, configuration, units and limitations.
 import * as T from 'three';
+import { armourGLSL } from './fracture.ts';
 import type { Wheel } from '../sim/types.ts';
 
 import { modelSource, kitFor, onPackChange, type LocalGear } from './gearPack.ts';
@@ -246,6 +247,9 @@ export class LocalRig {
   private clock = 256;
   private paint = 0;
   private readonly scale: number;
+  private readonly shell: T.MeshStandardMaterial;
+  private readonly wear = { value: 0 };
+  private readonly scar = { value: new T.Vector2(1, 0.12) };
   constructor(
     body: Part,
     weapon: Part,
@@ -254,6 +258,34 @@ export class LocalRig {
     id: LocalGear,
   ) {
     this.body = new Assembly(body);
+    // Share the source map but keep wear per fighter, including mirror matches.
+    // Transform each joint into the same frame as the built-in castings.
+    const inverse = new T.Matrix4();
+    this.shell = body.material(0).clone();
+    for (const node of this.body.nodes) node.material = this.shell;
+    this.shell.onBeforeRender = () => {
+      if (this.root.parent) inverse.copy(this.root.parent.matrixWorld).invert();
+    };
+    this.shell.onBeforeCompile = (shader) => {
+      shader.uniforms.kitDamage = this.wear;
+      shader.uniforms.kitCrack = this.scar;
+      shader.uniforms.toRig = { value: inverse };
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform mat4 toRig; varying vec3 vShellPos;')
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvShellPos=(toRig*modelMatrix*vec4(position,1.)).xyz;',
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nuniform float kitDamage; varying vec3 vShellPos;' + armourGLSL,
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          'outgoingLight=armourCrack(outgoingLight,vShellPos,kitDamage);\n#include <opaque_fragment>',
+        );
+    };
     this.weapon = new Assembly(weapon);
     this.wheels = new Assembly(wheels, true);
     this.root.add(this.body.root, this.weapon.root, this.wheels.root);
@@ -277,10 +309,21 @@ export class LocalRig {
       (r0 + front.position.y * Math.cos(pitch) - front.position.z * Math.sin(pitch)) * this.scale;
     this.weapon.pose(this.clock);
   }
-  update(dt: number, rpm: number, angles: number[], recoil: number, explode: number, paint: number) {
+  update(
+    dt: number,
+    rpm: number,
+    angles: number[],
+    recoil: number,
+    explode: number,
+    paint: number,
+    damage = 0,
+    crack?: T.Vector2,
+  ) {
+    this.wear.value = damage;
+    if (crack) this.scar.value.copy(crack);
     if (this.paint !== paint) {
       this.paint = paint;
-      for (const node of this.body.nodes) node.material = this.body.data.material(paint);
+      this.shell.map = this.body.data.material(paint).map;
     }
     const move = this.weapon.data.period;
     this.clock = (this.clock + Math.min(move * 7.5, 15360) * dt * rpm) % move;
@@ -301,6 +344,7 @@ export class LocalRig {
   }
   dispose() {
     this.root.removeFromParent();
+    this.shell.dispose();
     this.body.data.release();
     this.weapon.data.release();
     this.wheels.data.release();

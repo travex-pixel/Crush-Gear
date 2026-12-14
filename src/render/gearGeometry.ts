@@ -1,6 +1,7 @@
 // The factory batches castings by moving assembly. Each vertex carries its
 // surface response so a brushed sword, enamel panel and rubber tread can share a draw.
 import * as THREE from 'three';
+import { armourGLSL } from './fracture.ts';
 
 export type Vec = [number, number, number];
 export type Coat = [number, number, number, number?]; // sRGB, roughness, metalness, emission
@@ -19,6 +20,7 @@ export interface MotorUniforms {
   paint: { value: number };
   motorAngle: { value: number };
   damage: { value: number };
+  crack: { value: THREE.Vector2 };
   spirit: { value: number };
   fade: { value: number };
   studs: { value: number };
@@ -33,6 +35,7 @@ export function kitMaterial(uniforms: MotorUniforms) {
       kitPaint: uniforms.paint,
       kitMotor: uniforms.motorAngle,
       kitDamage: uniforms.damage,
+      kitCrack: uniforms.crack,
       kitPulse: uniforms.spirit,
       kitFade: uniforms.fade,
       kitStuds: uniforms.studs,
@@ -74,7 +77,7 @@ export function kitMaterial(uniforms: MotorUniforms) {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying vec3 vFinish, vKitPos; uniform float kitDecal, kitPaint, kitDamage, kitPulse, kitFade;',
+        '#include <common>\nvarying vec3 vFinish, vKitPos; uniform float kitDecal, kitPaint, kitDamage, kitPulse, kitFade;' + armourGLSL,
       )
       .replace(
         '#include <color_fragment>',
@@ -113,6 +116,7 @@ export function kitMaterial(uniforms: MotorUniforms) {
         outgoingLight+=vec3(.17,.21,.26)*polish*facing*facing*facing;
         vec3 excess=max(outgoingLight-vec3(.69),vec3(0.));
         outgoingLight=min(outgoingLight,vec3(.69))+excess/(1.+excess*3.2258);
+        outgoingLight=armourCrack(outgoingLight,vKitPos,kitDamage);
         #include <opaque_fragment>`,
       );
   };

@@ -171,6 +171,9 @@ export class FightDeck {
   private detailDelay = 0;
   private surge = '';
   private armed = false;
+  private lethal = false;
+  private shownDamage = -1;
+  private charged = false;
   readonly guide = new Guidance();
 
   constructor(s: Session, a: Actions) {
@@ -646,6 +649,13 @@ export class FightDeck {
     const low = f.battery < signatureCost(f);
     const risk = f.damage > 65 || f.battery < 25;
     const ready = f.spirit >= 100 && !low && f.damage < 99 && !locked;
+    // At full charge with the controls unlocked, the duel check tests whether
+    // the pilot can survive the exact wear and battery cost of this move.
+    const lethal = ready && !f.ko && !signatureCanDuel(f);
+    const warning = 'Self KO · Spin to deflect';
+    if (lethal && !this.lethal) this.say(warning, 3, 2.2);
+    if (!lethal && this.eventLabel === warning) this.eventUntil = 0;
+    this.lethal = lethal;
     const both = !!(rival && signatureCanDuel(f) && signatureCanDuel(rival));
     if (both && !this.bothPrimed && !this.primedHintShown) {
       this.primedUntil = this.s.world.time + 1.8;
@@ -654,7 +664,7 @@ export class FightDeck {
     this.bothPrimed = both;
     const signature = this.buttons[3];
     attr(signature, 'data-duel', this.challenge > 0 ? 'answer' : both ? 'primed' : '');
-    if (!this.s.guided && ready && !this.armed && !both && !this.challenge) {
+    if (!this.s.guided && ready && !lethal && !this.armed && !both && !this.challenge) {
       this.say(risk ? 'Signature ready · Wear risk!' : '100% Spirit · Tap Signature', 2);
     }
     // Losing control to a lock and regaining it isn't a fresh charge.
@@ -681,6 +691,7 @@ export class FightDeck {
       else if (this.challenge > 0) hint = 'Duel ' + Math.max(0.01, this.challenge).toFixed(2) + 's';
       else if (low) hint = 'Low power';
       else if (f.damage >= 99) hint = 'Cracked';
+      else if (lethal) hint = 'Self KO';
       else if (risk) hint = 'Wear risk!';
       else if (both) hint = 'Duel ready';
       else hint = ready ? 'Ready!' : pct(f.spirit);
@@ -691,9 +702,10 @@ export class FightDeck {
           ((i === 0 && this.opening) ||
             (i === 1 && canEvade) ||
             (i === 2 && situational) ||
-            (i === 3 && ready)),
+            (i === 3 && ready && !lethal)),
       );
-      b.classList.toggle('warn', i === 3 && risk);
+      b.classList.toggle('warn', i === 3 && risk && !lethal);
+      if (i === 3) b.classList.toggle('lethal', lethal);
       attr(
         b,
         'aria-disabled',
@@ -721,7 +733,7 @@ export class FightDeck {
       this.guide.input();
       if (this.board.classList.contains('clean-feed') && s.settings.mode !== 'spectator')
         $('cleanBtn').click();
-      this.armed = this.locked = this.expanded = false;
+      this.armed = this.lethal = this.locked = this.expanded = false;
       this.challenge = this.primedUntil = 0;
       this.bothPrimed = this.primedHintShown = false;
       this.eventUntil = 0;
@@ -748,7 +760,12 @@ export class FightDeck {
     const changed = challenge > 0 !== this.challenge > 0;
     this.challenge = challenge;
     this.detailDelay -= dt;
-    if (changed || this.detailDelay <= 0 || context !== this.surge) {
+    // A hit can turn a ready finisher into a self KO between telemetry updates.
+    const charged = f.spirit >= 100;
+    const hit = this.shownDamage !== f.damage || this.charged !== charged;
+    if (changed || hit || this.detailDelay <= 0 || context !== this.surge) {
+      this.shownDamage = f.damage;
+      this.charged = charged;
       this.surge = context;
       const rival = w.fighters[f.target];
       this.detailDelay =
