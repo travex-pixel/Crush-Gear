@@ -71,6 +71,7 @@ function persist() {
         reducedFlashes: actions.reducedFlashes,
         assist: actions.assist,
         guidance: actions.guidance,
+        allCommands: actions.allCommands,
         rookieWins: session.rookieWins,
       }),
     );
@@ -80,12 +81,15 @@ function unpause() {
   session.paused = false;
   audio.pause(false);
 }
+// Session-only. Reloading brings back introductions without affecting saves.
+const introductions = new Set<string>();
 const actions: Actions = {
   haptic: false,
   reducedMotion: false,
   reducedFlashes: false,
   assist: true,
   guidance: true,
+  allCommands: !!scenario,
   practice() {
     opening.menu(false);
     showroom.resetReveal();
@@ -178,14 +182,21 @@ const actions: Actions = {
     this.stopDemo();
     audio.spectator(mode === 'spectator');
     audio.select('confirm');
-    if (!skip) audio.versus();
+    const rematch = skip && session.screen === 'results';
     unpause();
     // The last rendered world may belong to a preview or highlight.
     // Carry this launch across the cut without replaying stale event tails.
     launchCursor = session.world.events.count;
-    session.start(mode, quick, showdown);
+    const lesson = this.allCommands ? undefined : session.career.book.matches === 0 ? 1
+      : session.career.book.matches === 1 ? 2 : undefined;
+    session.start(mode, quick, showdown, false, lesson);
     session.guided = this.guidance && session.quick && !session.showdown && session.settings.tier === 1;
+    const debut = session.world.fighters.some(f => !introductions.has(f.gear.id));
+    for (const f of session.world.fighters) introductions.add(f.gear.id);
+    if (rematch) session.quickRestart();
+    if (!skip && debut) audio.versus();
     ui.startIntro(skip);
+    if (!skip && !debut) ui.intro = 0.45;
     persist();
   },
   configure(patch) {
@@ -263,6 +274,8 @@ try {
   actions.reducedFlashes = saved.reducedFlashes === true;
   actions.assist = saved.assist !== false;
   actions.guidance = saved.guidance !== false;
+  // Previously active players retain immediate access to every command.
+  actions.allCommands = !!scenario || (saved.allCommands ?? session.career.book.matches > 0) === true;
   if (Number.isSafeInteger(saved.rookieWins) && saved.rookieWins >= 0)
     session.rookieWins = saved.rookieWins;
   audio.haptics(actions.haptic);
@@ -434,7 +447,7 @@ function frame(now: number) {
       actions.assist && session.screen === 'fight' ? decisionRate(session.world, session.guided) : 1;
     // Let a new player react to gold even when a frame arrives late.
     // As soon as they release, resume the normal launch beat.
-    if (session.screen === 'launch' && actions.assist && session.guided && session.waitingForLaunch) {
+    if (session.screen === 'launch' && !session.shortLaunch && actions.assist && session.guided && session.waitingForLaunch) {
       const untilGold = Math.max(0, session.remaining - 0.3);
       session.advance(Math.min(wall, untilGold) + Math.min(0.1, Math.max(0, wall - untilGold) * 0.46));
     } else session.advance(wall * rate);

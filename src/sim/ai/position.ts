@@ -92,7 +92,9 @@ export function navigate(w: World, f: GearState, enemy: GearState) {
     vz = f.vz - enemy.vz;
   const eta = clamp((dx * vx + dz * vz) / (vx * vx + vz * vz + 0.001), 0, 0.65);
   const intercept = (dx - vx * eta) ** 2 + (dz - vz * eta) ** 2 < 9;
-  const rim = rimDistance(f.x + f.vx * 0.28, f.z + f.vz * 0.28);
+  // Predict the braking path rather than constantly retreating from the rim.
+  // A gear already travelling back down the bank can resume the attack.
+  const rim = rimDistance(f.x + f.vx * 0.22, f.z + f.vz * 0.22);
   const enemyWeak =
     enemy.inverted > 0 ||
     enemy.stun > 0.08 ||
@@ -160,14 +162,14 @@ export function navigate(w: World, f: GearState, enemy: GearState) {
     p.until = w.time;
   } else if (direct || f.counter || f.snap) {
     f.intent = f.vt === 'REAR_SPIN' && !f.counter && !f.snap ? deflect : attack;
-  } else if (rim < 1.65) {
+  } else if (rim < 1.25) {
     f.intent = escape;
     p.until = w.time;
     p.launching = false;
   } else if (mechanics(enemy).hidden > 0 && dist > 3.5) {
     f.intent = assess;
     p.until = w.time;
-  } else if ((impact && (!enemyWeak || rookie)) || m.brake > (heavy ? 0.92 : 0.58)) {
+  } else if ((impact && (!enemyWeak || rookie)) || (m.brake > (heavy ? 0.92 : 0.58) && (!human || w.time - f.lastHit < 0.7))) {
     // A committed shove near the rim is worth maintaining. Else let the
     // wheels clear one another before starting a fresh run.
     m.brake = 0;
@@ -175,14 +177,14 @@ export function navigate(w: World, f: GearState, enemy: GearState) {
     if (heavy && rimDistance(enemy.x, enemy.z) < 2 && rim > 2.2) {
       f.intent = pursue;
       p.until = w.time + 0.45;
-    } else cut(w, f, nx, nz, breakAway, 4.6, 1.45, 0.61 + 0.28 * m.style);
+    } else cut(w, f, nx, nz, breakAway, 3.3, 1.25, 0.49 + 0.19 * m.style);
   } else if (rookie && enemy.inverted > 0) {
     f.intent = anchor;
     p.until = w.time + 0.2;
   } else if (enemyWeak) {
     f.intent = pursue;
     p.until = w.time + 0.35;
-  } else if (elapsed > 4.4 && dist > 3) {
+  } else if (dist > 2.8 && (elapsed > 1.9 || (elapsed > 1 && !intercept && eta > 0))) {
     // If two pilots keep missing the same pass, commit to an interception.
     // The lighter chassis cuts across the lane and its rival turns into it.
     f.intent = pursue;
@@ -225,10 +227,10 @@ export function navigate(w: World, f: GearState, enemy: GearState) {
     }
   }
   const lead =
-    elapsed > 4.4 && f.intent === pursue
+    f.intent === pursue
       ? hold
-        ? 0.08
-        : Math.min(0.36, dist * 0.04)
+        ? 0.10
+        : Math.min(0.28, dist * 0.05)
       : human
         ? 0.08
         : tier * 0.045 + (trait === 'striker' ? 0.07 : 0);
@@ -288,12 +290,32 @@ export function navigate(w: World, f: GearState, enemy: GearState) {
     m.wakeUntil = w.time + 4.8;
     w.events.emit('vault', f.id, enemy.id, f.x, f.z, 1, 'VAULT');
   }
+  // Brake into a tight turn before momentum carries us past an approaching
+  // rival. Keep the outer fighter cutting across the inside fighter's path.
+  if (!intercept && !direct && !p.launching && (f.intent === attack || f.intent === pursue)) {
+    const lateral = Math.abs(f.vx * nz - f.vz * nx);
+    if (lateral * lateral > 12 * dist * f.grip) {
+      throttle = 0.3;
+      tx -= f.vx * 0.18;
+      tz -= f.vz * 0.18;
+    }
+  }
+  // A pilot holding neutral needs more room to turn than a committed dash.
+  // Brake across a missed pass and line the nose up before accelerating again.
+  if (human && !direct && !p.launching && elapsed > 1.9 && (f.intent === attack || f.intent === pursue)) {
+    const lateral = f.vx * nz - f.vz * nx;
+    if (lateral * lateral > 4 * dist * f.grip) {
+      tx -= lateral * nz * 0.25;
+      tz += lateral * nx * 0.25;
+      throttle = 0.15;
+    }
+  }
   m.desiredYaw = Math.atan2(tx - f.x, tz - f.z);
   // A rookie hesitates on approach but still exploits exposed flanks.
   // Limit only its requested throttle, leaving grip and impulses untouched.
   m.drive =
     rookie && f.intent !== escape && !p.launching
-      ? throttle * (enemyWeak || elapsed > 4.4 ? 0.9 : 0.625)
+      ? throttle * (enemyWeak || f.intent === pursue ? 0.92 : 0.68)
       : throttle;
   return dist;
 }

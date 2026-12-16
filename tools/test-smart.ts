@@ -17,7 +17,7 @@ assert.equal(assemble(stock, defaults), stock);
 const { motor, frame, decal, ...old } = defaults;
 assert.ok(validBuild(old) && !validBuild({ ...old, motor: 'boost' as typeof motor }));
 const keys: Command[] = ['dash', 'spin', 'surge', 'signature'];
-function study(policy: string, n: number) {
+function study(policy: string, n: number, lesson?: 1 | 2, tier = 1) {
   let wins = 0,
     ties = 0,
     locks = 0,
@@ -38,10 +38,10 @@ function study(policy: string, n: number) {
     s.configure({
       gear,
       rival,
-      tier: watch ? 1 + (i % 4) : policy === 'tier2' ? 2 : 1,
+      tier: watch ? 1 + (i % 4) : tier,
       arena: watch ? (i + Math.floor(i / gears.length)) % 5 : 0,
     });
-    s.start(watch ? 'spectator' : 'singles', true);
+    s.start(watch ? 'spectator' : 'singles', true, false, false, lesson);
     while (s.screen === 'launch') s.advance(DT);
     const w = s.world,
       [p, b] = w.fighters;
@@ -94,6 +94,8 @@ function study(policy: string, n: number) {
   first.sort((a, b) => a - b);
   console.log({
     policy,
+    tier: policy === 'watch' ? 'mixed' : tier,
+    lesson,
     n,
     wins,
     ties,
@@ -106,10 +108,11 @@ function study(policy: string, n: number) {
     mean: +(seconds / n).toFixed(2),
     maxGap: +maxGap.toFixed(2),
   });
-  return { wins, locks, hits, repeats };
+  return { wins, locks, hits, repeats, maxGap, mean: seconds / n, casts };
 }
 const rookie = study('idle', 100);
-study('tier2', 100);
+const clubIdle = study('idle', 100, undefined, 2);
+const clubGuided = study('guided', 100, undefined, 2);
 study('dash', 100);
 const random = study('random', 100);
 const guided = study('guided', 100);
@@ -121,3 +124,13 @@ assert.ok(
 );
 assert.ok(rookie.wins >= 20 && rookie.wins <= 65, 'Pilot can compete without autopilot dominating');
 assert.ok(guided.wins >= 55 && guided.wins >= random.wins + 10, 'Following prompts should beat mashing');
+
+assert.ok(clubGuided.wins >= clubIdle.wins + 10, 'Deliberate commands should matter at Club');
+for (const lesson of [1, 2, undefined] as const) {
+  const handsOff = lesson ? study('idle', 100, lesson) : rookie;
+  const played = lesson ? study('guided', 100, lesson) : guided;
+  assert.ok(played.mean >= 35 && played.mean <= 45, 'Rookie exchanges should last 35–45 s');
+  assert.ok(played.maxGap <= 6 + 1e-8, 'Direct contact gap exceeded 6 s');
+  assert.ok(handsOff.wins <= 25 && played.wins >= 70, 'A new player should benefit from timing');
+  if (lesson) assert.equal(played.casts + handsOff.casts, 0, 'Lesson cast a locked Signature');
+}

@@ -53,6 +53,14 @@ export class Session {
   paused = false;
   clock = 90;
   remaining = 0;
+  shortLaunch = false;
+  // Rematches start just before the same 300 ms gold window. No free boost.
+  quickRestart() {
+    if (this.screen !== 'launch' || this.remaining !== 2.8) return;
+    this.shortLaunch = true;
+    this.remaining = 0.8;
+    this.world.events.emit('ready', 0, -1, 0, 0, 0, 'Ready!');
+  }
   wins = [0, 0, 0, 0];
   patched = false;
   // The last bout and the series can have different winners in team matches.
@@ -133,7 +141,7 @@ export class Session {
     f.wheel = s.wheel;
     resetCombat(this.world);
   }
-  start(mode: Mode, quick = false, showdown = false, practice = false) {
+  start(mode: Mode, quick = false, showdown = false, practice = false, lesson?: 1 | 2) {
     this.drill?.restore();
     this.drillReport = '';
     this.drillWon = false;
@@ -154,6 +162,7 @@ export class Session {
     this.wear.fill(0);
     this.patched = false;
     this.round(1);
+    if (this.quick && s.tier === 1 && !practice && !showdown) this.world.lesson = lesson;
     this.showdown = showdown && this.quick && this.world.fighters[0].championship;
   }
   private round(index: number) {
@@ -164,6 +173,7 @@ export class Session {
     this.screen = 'launch';
     if (index === 1 || s.mode !== 'team') w.fighters[0].gear = assemble(w.fighters[0].gear, s);
     this.replay.reset(w);
+    this.shortLaunch = false;
     this.remaining = 2.8;
     this.clock = 90;
     this.launchAttempt = false;
@@ -249,6 +259,7 @@ export class Session {
     }
   }
   input(key: Command, down: boolean) {
+    if (down && this.world.lesson && (key === 'signature' || (key === 'surge' && !this.world.surgeReady))) return;
     this.secondChance.input(this, key, down);
     const f = this.world.fighters[0];
     if (key === 'surge' && !down) f.surgeHeld = false;
@@ -425,6 +436,19 @@ export class Session {
     w.time += DT;
     const first = w.events.count;
     stepCombat(w, DT);
+    // In the two-button lesson the pilot handles emergencies. Give both
+    // machines the same reaction delay and use the ordinary contact rules.
+    if (w.lesson && !w.surgeReady) {
+      if (w.lesson === 2 && w.fighters[0].clash > 0) {
+        w.surgeReady = true;
+      } else {
+        for (const f of w.fighters) {
+          f.surgeHeld = !!((f.clash && f.clash < mechanics(f).clashTime - 0.18) ||
+            (f.inverted && f.inverted < 4.82) || (f.rim && f.rim < 0.27));
+          if (f.surgeHeld) command(w, f, 'surge');
+        }
+      }
+    }
     if (this.quick && !this.showdown && !this.practice) this.career.follow(w);
     if (w.fighters[0].spirit >= 100) this.unusedSpirit += DT;
     for (let i = first; i < w.events.count; i++) {

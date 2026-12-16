@@ -47,6 +47,8 @@ export function suggestion(w: World): Suggestion | undefined {
   const f = w.fighters[0];
   if (f.ai || f.ko || f.coach) return;
   const context = surgeLabel(f, w);
+  const surge = !w.lesson || w.surgeReady;
+  if (!surge && (f.rim || f.inverted || f.clash)) return;
   if (context === 'RIM SAVE!')
     return offer(w, 'hook', 'surge', 'Tap Surge to catch the rim!', f.rim, 0.45);
   if (context === 'RECOVER!')
@@ -96,7 +98,7 @@ export function suggestion(w: World): Suggestion | undefined {
       rival.phase ? rival.phaseTime : rival.telegraph,
       rival.phase ? DODGE_WINDOW : 0.32,
     );
-  if (context === 'COUNTER!')
+  if (surge && context === 'COUNTER!')
     return offer(w, 'counter', 'surge', 'Tap Surge to counter!', rival.telegraph, 0.32);
   if (f.stun) return;
   if (
@@ -110,7 +112,7 @@ export function suggestion(w: World): Suggestion | undefined {
   const dx = rival.x - f.x,
     dz = rival.z - f.z;
   const distance = Math.hypot(dx, dz);
-  if (signatureCanDuel(f) && distance < 7.5)
+  if (!w.lesson && signatureCanDuel(f) && distance < 7.5)
     return offer(w, 'finish', 'signature', 'Spirit full · Tap Signature!');
   if (waitFor(w, f, 'dash') > 0) return;
   const opening = Math.max(rival.opening, rival.phase === 'RECOVERY' ? rival.phaseTime : 0);

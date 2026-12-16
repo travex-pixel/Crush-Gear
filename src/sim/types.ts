@@ -87,6 +87,9 @@ export interface GearState {
   grip: number;
 }
 export interface World {
+  /** Rookie Quick Battle only. Lesson two opens Surge on first contact lock. */
+  lesson?: 1 | 2;
+  surgeReady?: boolean;
   fighters: GearState[];
   arena: Arena;
   time: number;

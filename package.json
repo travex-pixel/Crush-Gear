@@ -11,7 +11,7 @@
     "test:duel": "node tools/test-duel.ts --study",
     "test:tactical-ui": "node tools/test-tactical-ui.mjs",
     "study:tactics": "node tools/study-tactics.ts 300 holdout rhythm read hand",
-    "test:sim": "node tools/test-decisions.ts && node tools/test-sim.ts && node tools/test-workshop.ts && node tools/test-rivalry.ts && node tools/test-contacts.ts && node tools/test-signatures.ts && node tools/test-pilot.ts",
+    "test:sim": "node tools/test-decisions.ts && node tools/test-sim.ts && node tools/test-workshop.ts && node tools/test-rivalry.ts && node tools/test-contacts.ts && node tools/test-signatures.ts && node tools/test-pilot.ts && node tools/test-rematch.ts && node tools/test-lessons.ts",
     "test:legacy": "node tools/sim-test.mjs",
     "check": "tsc --noEmit",
     "test:direction": "node tools/test-direction.ts",
@@ -23,7 +23,8 @@
     "test:presentation": "node tools/test-outcome.ts && node --experimental-transform-types tools/test-motion.mjs && node tools/test-podium.mjs",
     "test:smart": "node tools/test-smart.ts",
     "test:opener": "node tools/test-second-chance.ts && node tools/test-retry.ts && node tools/study-opening.ts 100",
-    "test:opener-browser": "node tools/test-opener.mjs"
+    "test:opener-browser": "node tools/test-opener.mjs",
+    "test:lessons": "node tools/test-lessons.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.4",

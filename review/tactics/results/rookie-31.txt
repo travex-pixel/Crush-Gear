@@ -1,0 +1,201 @@
+
+> crush-gear-turbo@1.0.0 test:smart
+> node tools/test-smart.ts
+
+{
+  policy: 'idle',
+  tier: 1,
+  lesson: undefined,
+  n: 100,
+  wins: 20,
+  ties: 0,
+  firstLocks: 24,
+  firstMedian: 1.88,
+  hits: 3834,
+  repeats: 858,
+  contacts: 3484,
+  casts: 158,
+  mean: 59.04,
+  maxGap: 6.02
+}
+{
+  policy: 'idle',
+  tier: 2,
+  lesson: undefined,
+  n: 100,
+  wins: 1,
+  ties: 0,
+  firstLocks: 0,
+  firstMedian: 1.77,
+  hits: 1917,
+  repeats: 597,
+  contacts: 1715,
+  casts: 83,
+  mean: 26.42,
+  maxGap: 6.83
+}
+{
+  policy: 'guided',
+  tier: 2,
+  lesson: undefined,
+  n: 100,
+  wins: 69,
+  ties: 0,
+  firstLocks: 0,
+  firstMedian: 1.77,
+  hits: 2576,
+  repeats: 926,
+  contacts: 2361,
+  casts: 302,
+  mean: 32.94,
+  maxGap: 6.85
+}
+{
+  policy: 'dash',
+  tier: 1,
+  lesson: undefined,
+  n: 100,
+  wins: 34,
+  ties: 0,
+  firstLocks: 0,
+  firstMedian: 0.48,
+  hits: 2747,
+  repeats: 762,
+  contacts: 2443,
+  casts: 145,
+  mean: 39.5,
+  maxGap: 6.47
+}
+{
+  policy: 'random',
+  tier: 1,
+  lesson: undefined,
+  n: 100,
+  wins: 54,
+  ties: 0,
+  firstLocks: 13,
+  firstMedian: 0.58,
+  hits: 2888,
+  repeats: 1044,
+  contacts: 2656,
+  casts: 277,
+  mean: 34.98,
+  maxGap: 6.55
+}
+{
+  policy: 'guided',
+  tier: 1,
+  lesson: undefined,
+  n: 100,
+  wins: 89,
+  ties: 0,
+  firstLocks: 4,
+  firstMedian: 1.78,
+  hits: 2913,
+  repeats: 983,
+  contacts: 2767,
+  casts: 291,
+  mean: 38.21,
+  maxGap: 5.55
+}
+{
+  policy: 'timed',
+  tier: 1,
+  lesson: undefined,
+  n: 100,
+  wins: 86,
+  ties: 0,
+  firstLocks: 1,
+  firstMedian: 1.77,
+  hits: 3089,
+  repeats: 986,
+  contacts: 2903,
+  casts: 291,
+  mean: 41.2,
+  maxGap: 5.33
+}
+{
+  policy: 'watch',
+  tier: 'mixed',
+  lesson: undefined,
+  n: 400,
+  wins: 207,
+  ties: 0,
+  firstLocks: 84,
+  firstMedian: 1.9,
+  hits: 5441,
+  repeats: 1623,
+  contacts: 5200,
+  casts: 557,
+  mean: 18.26,
+  maxGap: 10.95
+}
+{
+  policy: 'idle',
+  tier: 1,
+  lesson: 1,
+  n: 100,
+  wins: 16,
+  ties: 0,
+  firstLocks: 24,
+  firstMedian: 1.88,
+  hits: 4525,
+  repeats: 831,
+  contacts: 4098,
+  casts: 0,
+  mean: 66.63,
+  maxGap: 6.23
+}
+{
+  policy: 'guided',
+  tier: 1,
+  lesson: 1,
+  n: 100,
+  wins: 98,
+  ties: 0,
+  firstLocks: 5,
+  firstMedian: 1.83,
+  hits: 3283,
+  repeats: 1155,
+  contacts: 3155,
+  casts: 0,
+  mean: 40.75,
+  maxGap: 4.83
+}
+{
+  policy: 'idle',
+  tier: 1,
+  lesson: 2,
+  n: 100,
+  wins: 15,
+  ties: 0,
+  firstLocks: 24,
+  firstMedian: 1.88,
+  hits: 3672,
+  repeats: 621,
+  contacts: 3283,
+  casts: 0,
+  mean: 58.29,
+  maxGap: 6.98
+}
+{
+  policy: 'guided',
+  tier: 1,
+  lesson: 2,
+  n: 100,
+  wins: 99,
+  ties: 0,
+  firstLocks: 5,
+  firstMedian: 1.83,
+  hits: 3238,
+  repeats: 1106,
+  contacts: 3049,
+  casts: 0,
+  mean: 42.09,
+  maxGap: 4.92
+}
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice

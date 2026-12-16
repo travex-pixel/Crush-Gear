@@ -157,6 +157,8 @@ function sidestep(w: World, f: GearState) {
 export function command(w: World, f: GearState, key: Command): boolean {
   if (f.ko) return false;
   const m = mechanics(f);
+  if (w.lesson && (key === 'signature' ||
+      (key === 'surge' && !w.surgeReady && !f.clash && !f.rim && !f.inverted))) return false;
   if (key === 'signature') return beginSignature(w, f);
   if (waitFor(w, f, key) > 0) return false;
   if (key !== 'surge') {
@@ -312,8 +314,13 @@ export function command(w: World, f: GearState, key: Command): boolean {
   return true;
 }
 
+// A short contact loads the mount and suspension before the whole chassis.
+// Keep full frame weight for drive, lock pressure and overlap correction.
+// For the collision impulse, the longer/slower the shove the more mass couples.
+const contactMass = (mass: number, speed: number) =>
+  1.2 + (mass - 1.2) * (1 - 0.78 * clamp(speed / 7, 0, 1));
 const strength = (f: GearState, v: number, n: number) =>
-  Math.max(0, v) * f.gear.mass * (0.68 + 0.32 * Math.max(0, n)) * (f.counter > 0 ? 1.45 : 1);
+  Math.max(0, v) * contactMass(f.gear.mass, v) * (0.68 + 0.32 * Math.max(0, n)) * (f.counter > 0 ? 1.45 : 1);
 function collision(w: World, a: GearState, b: GearState) {
   if (a.ko || b.ko || a.rim || b.rim || a.clash || b.clash || Math.abs(a.y - b.y) > 1.25) return;
   const ha = hulls.get(a)!,
@@ -355,17 +362,19 @@ function collision(w: World, a: GearState, b: GearState) {
   if (approach <= 0) return;
   const am = mechanics(a),
     bm = mechanics(b);
-  const driver = va * ma >= vb * mb ? a : b;
+  const inertiaA = contactMass(ma, approach),
+    inertiaB = contactMass(mb, approach);
+  const driver = va * inertiaA >= vb * inertiaB ? a : b;
   const ramMultiplier = (driver.vt === 'FRONT_DASH' ? 1.28 : 1) * (driver.counter > 0 ? 1.45 : 1);
   const j =
     (Math.min(approach, 39) * 1.12 * ramMultiplier) /
-    (1 / ma + 1 / mb + 0.34 * ((leverA * leverA) / ma + (leverB * leverB) / mb));
-  a.vx -= (c.nx * j) / ma;
-  a.vz -= (c.nz * j) / ma;
-  b.vx += (c.nx * j) / mb;
-  b.vz += (c.nz * j) / mb;
-  ha.torque = clamp(ha.torque - (leverA * j * 0.34) / ma, -5, 5);
-  hb.torque = clamp(hb.torque + (leverB * j * 0.34) / mb, -5, 5);
+    (1 / inertiaA + 1 / inertiaB + 0.34 * ((leverA * leverA) / inertiaA + (leverB * leverB) / inertiaB));
+  a.vx -= (c.nx * j) / inertiaA;
+  a.vz -= (c.nz * j) / inertiaA;
+  b.vx += (c.nx * j) / inertiaB;
+  b.vz += (c.nz * j) / inertiaB;
+  ha.torque = clamp(ha.torque - (leverA * j * 0.34) / inertiaA, -5, 5);
+  hb.torque = clamp(hb.torque + (leverB * j * 0.34) / inertiaB, -5, 5);
   if (am.hitUntil > w.time || bm.hitUntil > w.time) return;
   // A live signature resolves its own strike. Normal projection still prevents
   // tunnelling while the sequence is active.
@@ -409,23 +418,34 @@ function collision(w: World, a: GearState, b: GearState) {
   const nose = attacker === a ? noseB : noseA;
   const flank = Math.abs(nose);
   const punish = defender.phase === 'RECOVERY' || defender.opening > 0;
-  const power = attacker.gear.power * (1 - attacker.weaponDamage * 0.0015) * (punish ? 1.35 : 1);
+  // Diminishing returns once the motor starts loading the same mount.
+  const power =
+    Math.sqrt(attacker.gear.power * 1.2) *
+    (1 - attacker.weaponDamage * 0.0015) *
+    (punish ? 1.35 : 1);
+  const inertia = defender === a ? inertiaA : inertiaB;
   const spinning = attacker.vt === 'REAR_SPIN',
     spinDef =
       defender.vt === 'REAR_SPIN' &&
       (mechanics(defender).overrun <= 0 || mechanics(defender).braceUntil - w.time > 0.42);
   const dash = attacker.vt === 'FRONT_DASH';
   const severity = Math.min(20, approach * (dash ? 1.28 : 1) * (attacker.counter > 0 ? 1.45 : 1));
-  const sliding = Math.abs(tangent) > approach * 0.73 || approach < 3.8;
+  // A large normal impulse is a blow even if the hubs slide sideways.
+  // At low impulse or predominantly tangential speed they only grind.
+  const sliding = j < 1.3 || (approach < 3.6 && Math.abs(tangent) > approach);
   const force =
     (clamp(severity * 0.3, 0, 5.6) *
       power *
       (tool === 'lift' ? 1.12 : tool === 'shield' ? 1.1 : 1)) /
-    defender.gear.mass;
+    inertia;
   let damage = clamp(0.4 + severity * 0.4, 0.5, 12) * power;
   // Championship suspension separates cosmetic wheel scrapes from mounted
   // blows. Committed counters and punishes still bite through the armour.
-  if (defender.championship) damage *= sliding ? 0.23 : punish || attacker.counter ? 0.78 : 0.36;
+  if (defender.championship) {
+    damage *= sliding ? 0.23 : punish || attacker.counter ? 0.83 : 0.44;
+    // Both sides fight a short bout while the signature controls are locked.
+    if (w.lesson) damage *= w.lesson === 1 ? 1.5 : 1.45;
+  }
   if (spinning && flank < 0.67) damage *= 1.42;
   if (tool === 'grind' && sliding) damage *= 1.8;
   if (tool === 'pierce' && struckPart === 'wheel') damage *= 1.25;
@@ -443,12 +463,20 @@ function collision(w: World, a: GearState, b: GearState) {
     attacker.vz -= ax * 4.3 * side;
     attacker.yaw += 0.5 * side;
     if (approach > 4.5) {
-      const catchImpulse = Math.min(force, (j / defender.gear.mass) * (perfectGuard ? 0.5 : 0.19));
+      const catchImpulse = Math.min(force, (j / inertia) * (perfectGuard ? 0.5 : 0.19));
       defender.vx -= ax * catchImpulse;
       defender.vz -= az * catchImpulse;
+      // A parry loads both mounts at once. The first broken mount stops
+      // transmitting force, so the survivor only takes the load up to failure.
+      const recoil = damage * (perfectGuard ? 1 : 0.35);
+      const load = damage * (perfectGuard ? 0.15 : 0.49) * (sliding && !spinning ? 0.52 : 1);
+      const attackerLimit = (100 - attacker.damage) / recoil;
+      const defenderLimit = (100 - defender.damage) / load;
+      const fraction = Math.min(1, attackerLimit, defenderLimit);
+      damage *= fraction;
       takeHit(
         attacker,
-        damage * (perfectGuard ? 1 : 0.35),
+        recoil * fraction,
         attacker === a ? noseA : noseB,
         strikePart,
         c.x,
@@ -464,7 +492,7 @@ function collision(w: World, a: GearState, b: GearState) {
     }
     damage *= perfectGuard ? 0.15 : 0.49;
     w.events.emit(
-      'grind',
+      sliding ? 'grind' : 'impact',
       defender.id,
       attacker.id,
       c.x,
@@ -536,7 +564,9 @@ function collision(w: World, a: GearState, b: GearState) {
   a.lastHit = b.lastHit = w.time;
   if (!sliding) am.lastImpact = bm.lastImpact = w.time;
   am.hitUntil = bm.hitUntil = w.time + (sliding ? 0.32 : 0.38);
-  if (!guarded && severity > 10) defender.stun = Math.max(defender.stun, 0.1 + severity * 0.009);
+  // More weight keeps a machine planted, but takes longer to redirect.
+  if (!guarded && severity > 10)
+    defender.stun = Math.max(defender.stun, ((0.1 + severity * 0.009) * defender.gear.mass) / 1.2);
   if (!guarded)
     w.events.emit(
       sliding ? 'grind' : 'impact',

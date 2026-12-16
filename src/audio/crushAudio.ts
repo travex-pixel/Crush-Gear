@@ -1033,6 +1033,7 @@ export class CrushAudio {
         else this.note({ pitch: 255, end: 535, length: 0.12, level: 0.045, pan });
         break;
       case 'impact':
+        if (e.actor === 0 && e.text === 'DEFLECTION') this.answer('parry', t, pan);
         if (e.text === 'AERIAL LOCK') this.cue('airLock', pan);
         if (e.text === 'Shining Sword Breaker') this.cue('swordHit', pan);
         if (e.text === 'King of the Dragon Fighters' || e.text === 'Multi-Dragon')

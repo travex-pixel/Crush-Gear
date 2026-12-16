@@ -36,7 +36,7 @@ try {
   await page.waitForSelector('#launchPrompt:not([hidden])');
   await page.keyboard.press('Space');
   await page.waitForSelector('#tactics button', { timeout: 240000 });
-  assert.equal(await page.locator('#tactics button:visible').count(), 4);
+  assert.equal(await page.locator('#tactics button:visible').count(), 2);
   assert.deepEqual(errors, []);
   console.log('Offline touch start, Phoenix vs Gaiki and battle deck passed without QA hooks.');
 } finally {

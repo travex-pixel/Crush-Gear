@@ -395,6 +395,7 @@ export class ArcadeUI {
       verb === 'reducedMotion' ||
       verb === 'reducedFlashes' ||
       verb === 'assist' ||
+      verb === 'allCommands' ||
       verb === 'guidance'
     ) {
       a.toggle(verb);
@@ -454,7 +455,8 @@ export class ArcadeUI {
     let body = '';
     if (kind === 'options')
       body =
-        '<h2>Settings <small>v3.0 · 16 Dec</small></h2>' +
+        '<h2>Settings <small>v3.1 · 16 Dec</small></h2>' +
+        (book.matches < 2 ? btn('allCommands', 'Next fight · ' + (a.allCommands ? 'All commands' : 'Learn in stages')) : '') +
         btn('models', 'GearBuilder · ' + (modelSource.enabled ? 'Active' : 'Import models')) +
         btn('mute', 'Sound · ' + (a.muted ? 'Off' : 'On')) +
         btn('lens', 'Camera · ' + { FULL: 'Anime', LITE: 'Player', TACTICAL: 'Tactical' }[a.director]) +
@@ -483,7 +485,7 @@ export class ArcadeUI {
     }
     if (kind === 'guide')
       body =
-        '<h2>How to fight</h2><p>Your pilot steers. Launch on gold. Each diamond costs one TP. Save the last point for a response or risk exposing your gear.</p>' +
+        '<h2>How to fight</h2><p>Your pilot steers. Launch on gold. Rookie starts with Dash and Spin. Fight two adds Surge at a lock. Fight three adds Signature. Each diamond spends one tactics point. Save the last point for a response or risk exposing your gear.</p>' +
         [
           'Q / 1 · Dash at an opening · Free after a dodge',
           'W / 2 · Spin late to dodge · Dash back for Spirit',
@@ -611,7 +613,12 @@ export class ArcadeUI {
       ['Weight', gear.mass / 1.6],
     ] as const;
     const owner = gears[cfg.gear];
-    const profile = this.exhibition
+    const lesson = this.pick && cfg.tier === 1 && !this.a.allCommands && !this.exhibition
+      ? this.s.career.book.matches + 1 : 0;
+    const profile = lesson === 1 ? 'Your pilot steers. Spin, then Dash.'
+      : lesson === 2 ? 'Weapon lock? Hold Surge to push.'
+      : lesson === 3 ? 'Full Spirit? Tap Signature!'
+      : this.exhibition
       ? 'Open in mid-air. Hold Surge, then tap again on gold.'
       : this.pick && cfg.tier === 1 && this.a.guidance
         ? 'Your gear drives itself. Spin to dodge, then Dash.'
@@ -630,7 +637,8 @@ export class ArcadeUI {
               : role[1];
     const challenge = this.pick && !this.exhibition;
     const medalsWon = this.s.career.book.medals;
-    const targets = ['Perfect launch', 'Reversal', 'Signature hit'];
+    const targets = lesson === 1 ? ['Perfect launch', 'Reversal']
+      : lesson === 2 ? ['Reversal', 'Lock breaker'] : ['Perfect launch', 'Reversal', 'Signature hit'];
     const quests = '<div class="duel-targets">' + targets.map((goal) =>
       '<span class="' + (medalsWon.includes(goal) ? 'scored' : '') + '"><i></i>' + goal + '</span>'
     ).join('') + '</div>';
@@ -775,6 +783,10 @@ export class ArcadeUI {
             : btn('challenger', 'Next rival');
     const result = retry
       ? 'Retry play · ' + objective(retry)
+      : s.world.lesson === 1
+        ? 'Next fight · Surge breaks weapon locks'
+        : s.world.lesson === 2
+          ? 'Next fight · Signature at full Spirit'
       : watch
       ? 'Broadcast complete'
       : s.showdown
@@ -809,7 +821,7 @@ export class ArcadeUI {
  <div class="podium-name">${victor ? pilotPortrait(victor.id, 'win') : ''}
  <div><h3>${victoryLine}</h3><small>${label}</small></div></div>
  ${s.quick && !s.practice && !s.showdown && c.earned.length ? `<aside class="reaction reward"><i>★ ${c.earned[0]}${c.earned.length>1?' +'+(c.earned.length-1):''}</i></aside>` : victor ? `<aside class="reaction"><i>“${pilotLine(victor.id, 'win')}”</i></aside>` : ''}
- ${watch || s.showdown || s.practice ? '' : `<div class="rating"><b>${grade(c.rating)}</b><span>${c.rating} / 100 &nbsp; · &nbsp; ${b.streak} streak<br>${countLabel(c.counters, 'counter')} &nbsp; · &nbsp; ${countLabel(c.locks, 'lock')} won</span></div>`}
+ ${watch || s.showdown || s.practice || s.world.lesson ? '' : `<div class="rating"><b>${grade(c.rating)}</b><span>${c.rating} / 100 &nbsp; · &nbsp; ${b.streak} streak<br>${countLabel(c.counters, 'counter')} &nbsp; · &nbsp; ${countLabel(c.locks, 'lock')} won</span></div>`}
  <p>${result}</p></div>
  ${primary(cup && win ? 'tour' : 'again', cup && win ? 'Next round' : 'Rematch')}
  ${clips}

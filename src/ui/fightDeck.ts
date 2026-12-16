@@ -18,7 +18,6 @@ import { asset, BADGES } from '../render/assetManifest.ts';
 import { objective } from '../sim/game/retryDrill.ts';
 import { Guidance } from './guidance.ts';
 import { suggestion } from '../sim/game/guidance.ts';
-import { intentLabel } from '../sim/ai/pilot.ts';
 import '../styles/fightDeck.css';
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -72,11 +71,11 @@ class Plate {
     const root = (this.root = $(id));
     root.className = 'fight-plate';
     root.innerHTML = `<div class="fight-name"><b></b><small></small></div>
-  <div class="fight-meter"><span>DMG</span><i><u></u></i><strong></strong></div>
+  <div class="fight-meter"><span>Damage</span><i><u></u></i><strong></strong></div>
   <div class="fight-meter fight-spirit"><span>Spirit</span><i><u></u></i><strong></strong></div>
-  <div class="fight-live"><em></em><i><u></u></i><small></small></div>
+
   <div class="fight-readings" hidden>${['Battery', 'Voltage', 'Motor', 'Weapon', 'Body', 'Wheels', 'Spirit', 'Tactics'].map((name) => `<div>${name}<b></b></div>`).join('')}</div>`;
-    this.cells = root.querySelectorAll('.fight-name > *, u, strong, em, .fight-live small');
+    this.cells = root.querySelectorAll('.fight-name > *, u, strong');
     this.readings = root.lastElementChild as HTMLElement;
     this.readings.dataset.side = id;
     this.data = this.readings.querySelectorAll('b');
@@ -117,9 +116,7 @@ class Plate {
     const el = this.cells;
     text(el[0], f.gear.name);
     text(el[1], f.gear.code);
-    const dmg = pct(f.damage),
-      spirit = pct(f.spirit),
-      bat = pct(f.battery);
+    const dmg = pct(f.damage), spirit = pct(f.spirit);
     if (el[3].textContent !== dmg) {
       el[2].style.width = dmg;
       text(el[3], dmg);
@@ -128,13 +125,6 @@ class Plate {
       el[4].style.width = spirit;
       text(el[5], spirit);
     }
-    text(
-      el[6],
-      f.ko ? 'OUT' : f.vt === 'FRONT_DASH' ? 'DASH' : f.vt === 'REAR_SPIN' ? 'SPIN' : 'BAL',
-    );
-    if (el[7].style.width !== bat) el[7].style.width = bat;
-    const rpm = Math.round(f.rpm) + ' RPM';
-    text(el[8], rpm);
     this.root.classList.toggle('worn', f.damage > 65);
     this.root.classList.toggle('critical', f.damage >= 85);
     this.root.classList.toggle('charged', f.spirit >= 100);
@@ -143,9 +133,9 @@ class Plate {
     visible(this.readings, expanded);
     if (expanded) {
       const v = this.data;
-      text(v[0], bat);
+      text(v[0], pct(f.battery));
       text(v[1], f.voltage.toFixed(2) + ' V');
-      text(v[2], rpm);
+      text(v[2], Math.round(f.rpm) + ' RPM');
       text(v[3], pct(f.weaponDamage));
       text(v[4], pct(f.bodyDamage));
       text(v[5], pct(f.wheelDamage));
@@ -183,6 +173,7 @@ export class FightDeck {
   private detailDelay = 0;
   private surge = '';
   private armed = false;
+  private pointsKnown = false;
   private routes = false;
   private featUntil = 0;
   private readonly feat = document.createElement('div');
@@ -228,7 +219,7 @@ export class FightDeck {
       a.cue('move');
     };
     this.points.id = 'points';
-    this.points.innerHTML = '<strong>TP</strong><i></i><i></i><i></i><span></span>';
+    this.points.innerHTML = '<strong>Tactics</strong><i></i><i></i><i></i><span></span>';
     this.board.append(this.points);
     $('tactics').innerHTML = commands
       .map(
@@ -339,6 +330,7 @@ export class FightDeck {
       this.s.screen !== 'fight' ||
       this.s.paused ||
       this.board.hidden ||
+      this.buttons[commands.indexOf(key)].hidden ||
       f.ai ||
       f.ko ||
       (f.coach && key === 'surge')
@@ -357,12 +349,12 @@ export class FightDeck {
       !f.rim &&
       this.buttons[commands.indexOf(key)].classList.contains('out-tp')
     )
-      this.say('Let your pilot drive · TP refills', 1, 1);
+      this.say('Tactics points refill automatically', 1, 1);
     if (key === 'signature' && !f.phase && !f.clash && !f.rim && !f.inverted) {
       if (f.damage >= 99) this.say('Chassis cracked · Signature offline', 2);
       else if (f.battery < signatureCost(f))
         this.say('Signature needs ' + signatureCost(f) + '% battery', 2);
-      else if (f.spirit < 100) this.say('Hit or counter to reach 100% Spirit', 1);
+      else if (f.spirit < 100) this.say('Hit or counter for Spirit', 1);
     }
   }
   private release(source: string) {
@@ -477,7 +469,7 @@ export class FightDeck {
     if (mine && s.quick && !s.showdown && !s.replay.playing) {
       const call =
         e.type === 'reversal'
-          ? 'Reversal!' + (e.value >= 1 ? '  +' + Math.floor(e.value) + ' Spirit' : '')
+          ? 'Reversal!' + (!s.world.lesson && e.value >= 1 ? '  +' + Math.floor(e.value) + ' Spirit' : '')
           : e.type === 'recover' && e.value
             ? 'Back on wheels!'
             : e.type === 'save'
@@ -490,6 +482,7 @@ export class FightDeck {
         this.featUntil = performance.now() + 1220;
       }
     }
+    if (s.world.lesson && e.type === 'vt') return;
     if (s.guided && !s.replay.playing) {
       const praise = this.guide.acknowledge(e);
       if (praise) {
@@ -517,7 +510,7 @@ export class FightDeck {
     ) {
       this.say(rival.gear.fighter.split(' ')[0] + ' · ' + pilotLine(rival.gear.id, 'hit'), 2);
       this.lastLine = s.world.time;
-    } else if (e.type === 'grind' && e.text === 'DEFLECTION') {
+    } else if ((e.type === 'grind' || e.type === 'impact') && e.text === 'DEFLECTION') {
       this.say(f.gear.name + ' · Deflected!', 2, 0.85);
     } else if (e.type === 'evade')
       this.say(mine ? 'Evaded! · Dash back in' : f.gear.name + ' evades', 2);
@@ -549,7 +542,9 @@ export class FightDeck {
       fraction = 0;
     if (s.screen === 'fight' && (!this.expanded || this.challenge > 0 || beat >= 0)) {
       // Only offer a response while the simulator still accepts it.
-      if (pilot && beat >= 0) {
+      if (pilot && w.lesson && !w.surgeReady && (f.clash || f.inverted || f.rim)) {
+        line = f.clash ? 'Weapon lock · Pilot pushing' : 'Pilot recovering';
+      } else if (pilot && beat >= 0) {
         cue = 'beat';
         fraction = beat;
         line = mechanics(f).beatHit
@@ -570,7 +565,7 @@ export class FightDeck {
       ) {
         line = 'Braced · Holding ground';
       } else if (pilot && !s.guided && context === 'BLOCK!' && !this.challenge) {
-        line = 'Surge to block · or wait for Spin';
+        line = 'Surge blocks · Spin dodges late';
         fraction = (rival.phaseTime - DODGE_WINDOW) / 1.15;
         cue = 'surge';
       } else if (pilot && s.guided) {
@@ -578,7 +573,7 @@ export class FightDeck {
         const retry = s.drill;
         if (retry?.success) line = retry.success;
         else if (retry && w.time < retry.cue.at - 0.04 && tip?.id !== retry.cue.id)
-          line = 'Get ready · ' + objective(retry.cue);
+          line = objective(retry.cue);
         else if (tip) {
           cue = tip.key;
           line =
@@ -590,14 +585,16 @@ export class FightDeck {
                 ? 'Dash now · Reversal!'
                 : this.guide.line(tip);
           fraction = tip.duration ? tip.seconds / tip.duration : 1;
-        } else if (context === 'BLOCK!') line = 'Wait for Spin · or block now';
-        else if (mechanics(f).overrun > 0) line = 'Exposed · Save your last TP';
+        } else if (context === 'BLOCK!') line = 'Block now or wait for Spin';
+        else if (mechanics(f).overrun > 0) line = 'Exposed · Save one point';
         else if (performance.now() < this.eventUntil) line = this.eventLabel;
         else if (!f.phase && f.battery < 20) line = 'Low battery · Conserve power';
         else if (!f.phase && !f.stun && !f.airborne) {
-          if (w.time < 2.8) line = 'Watch for a charge · Spin to dodge';
+          if (!w.lesson && s.career.book.matches === 2 && w.time < 4)
+            line = 'Hits charge your Signature';
+          else if (w.time < 2.8) line = 'Spin dodges · Dash strikes back';
           else if (mechanics(f).returnRam > w.time) line = 'Dash committed!';
-          else line = 'Smart pilot · ' + intentLabel(f);
+
         }
       } else if (pilot && context === 'CLASH!') {
         cue = 'surge';
@@ -657,8 +654,8 @@ export class FightDeck {
         cue = 'spin';
         fraction = rival.telegraph / 0.32;
         line = 'Incoming · Spin to deflect';
-      } else if (driving && mechanics(f).overrun > 0) line = 'Exposed · Save your last TP';
-      else if (driving && this.bothPrimed && w.time < this.primedUntil) {
+      } else if (driving && mechanics(f).overrun > 0) line = 'Exposed · Save one point';
+      else if (driving && !w.lesson && this.bothPrimed && w.time < this.primedUntil) {
         line = 'Both charged · Tap Signature on gold';
       } else if (performance.now() < this.eventUntil) line = this.eventLabel;
       else if (!f.phase && pilot && f.battery < 20) line = 'Low battery · Conserve power';
@@ -678,11 +675,17 @@ export class FightDeck {
         pilot &&
         w.time > 5 &&
         w.time < 9 &&
+        (!w.lesson || w.surgeReady) &&
         !waitFor(w, f, 'surge') &&
         this.unseen.has('surge') &&
         f.stun <= 0.28
       )
-        line = 'Tap Surge to snap toward your rival';
+        line = 'Surge turns toward your rival';
+    }
+    if (!s.drill && pilot) {
+      const reminder = line !== this.eventLabel;
+      const message = this.guide.reminder(reminder ? line : '');
+      if (reminder) line = message;
     }
     // Clear expired instructions, including the live region for screen readers.
     const highlight = s.guided ? (cue === 'beat' ? 'surge' : cue) : '';
@@ -733,6 +736,8 @@ export class FightDeck {
       attr(score, 'aria-label', f.gear.name + ' pressure ' + share);
     } else if (s.drill) {
       text(score, 'Practice');
+    } else if (w.lesson) {
+      text(score, '');
     } else if (s.quick && !s.showdown && !s.practice) {
       const c = s.career;
       text(
@@ -777,15 +782,15 @@ export class FightDeck {
     );
     const low = f.battery < signatureCost(f);
     const risk = f.damage > 65 || f.battery < 25;
-    const ready = f.spirit >= 100 && !low && f.damage < 99 && !locked;
+    const ready = !this.s.world.lesson && f.spirit >= 100 && !low && f.damage < 99 && !locked;
     // At full charge with the controls unlocked, the duel check tests whether
     // the pilot can survive the exact wear and battery cost of this move.
     const lethal = ready && !f.ko && !signatureCanDuel(f);
-    const warning = 'Self KO · Spin to deflect';
+    const warning = 'Signature would break your gear';
     if (lethal && !this.lethal) this.say(warning, 3, 2.2);
     if (!lethal && this.eventLabel === warning) this.eventUntil = 0;
     this.lethal = lethal;
-    const both = !!(rival && signatureCanDuel(f) && signatureCanDuel(rival));
+    const both = !!(!this.s.world.lesson && rival && signatureCanDuel(f) && signatureCanDuel(rival));
     if (both && !this.bothPrimed && !this.primedHintShown) {
       this.primedUntil = this.s.world.time + 1.8;
       this.primedHintShown = true;
@@ -808,7 +813,8 @@ export class FightDeck {
       if (cell.style.getPropertyValue('--fill') !== fill) cell.style.setProperty('--fill', fill);
       cell.classList.toggle('full', motor.tp >= n + 1);
     }
-    const emergency = f.clash || f.rim || f.inverted;
+    if (motor.tp < 2 || chain) this.pointsKnown = true;
+    const emergency = (!w.lesson || w.surgeReady) && (f.clash || f.rim || f.inverted);
     const state = emergency
       ? 'Free Surge'
       : chain
@@ -819,17 +825,23 @@ export class FightDeck {
             ? 'Recharging'
             : motor.tp < 2
               ? 'Last point'
-              : 'Tactics';
+              : 'Points';
     text(this.points.lastElementChild!, state);
     attr(this.points, 'data-state', state);
     const timedTap = showdown && onBeat(f) && !mechanics(f).beatHit;
     for (let i = 0; i < this.buttons.length; i++) {
       const b = this.buttons[i];
+      if (i === 2) visible(b, !f.coach && (!w.lesson || !!w.surgeReady));
+      if (i === 3) visible(b, !w.lesson);
+      if (b.hidden) {
+        b.classList.remove('suggested', 'armed');
+        continue;
+      }
       const active = (i === 0 && f.vt === 'FRONT_DASH') || (i === 1 && f.vt === 'REAR_SPIN');
       const key = commands[i];
       const cd = waitFor(w, f, key);
       const fee = i === 0 && chain ? 0 : cost(f, key);
-      const pips = fee === 2 ? '◆◆' : fee ? '◆' : '';
+      const pips = !this.pointsKnown ? '' : fee === 2 ? '◆◆' : fee ? '◆' : '';
       text(b.querySelector('.tp-cost')!, pips);
       const empty = fee > motor.tp;
       b.classList.toggle('out-tp', empty);
@@ -839,7 +851,6 @@ export class FightDeck {
       if (b.style.getPropertyValue('--cool') !== cool) b.style.setProperty('--cool', cool);
       if (i < 2) attr(b, 'aria-pressed', String(active));
       if (i === 2) {
-        visible(b, !f.coach);
         const hold = this.s.guided && (f.inverted > 0 || !!f.clash) && !showdown;
         text(
           b.querySelector('b')!,
@@ -848,20 +859,20 @@ export class FightDeck {
       }
       let hint: string;
       if (i === 0)
-        hint = chain ? 'Return!' : this.opening ? 'Punish!' : active ? 'Front VT' : 'Ram';
-      else if (i === 1) hint = canEvade ? 'Evade!' : active ? 'Rear VT' : 'Deflect';
+        hint = chain ? 'Return!' : this.opening ? 'Punish!' : 'Ram';
+      else if (i === 1) hint = canEvade ? 'Evade!' : 'Deflect';
       else if (i === 2) hint = situational ? 'Surge' : 'Snap cut';
       else if (f.phase) hint = 'Active';
       else if (this.challenge > 0) hint = 'Duel ' + Math.max(0.01, this.challenge).toFixed(2) + 's';
       else if (low) hint = 'Low power';
       else if (f.damage >= 99) hint = 'Cracked';
       else if (lethal) hint = 'Self KO';
-      else if (risk) hint = 'Wear risk!';
+      else if (ready && risk) hint = 'Wear risk!';
       else if (both) hint = 'Duel ready';
-      else hint = ready ? 'Ready!' : pct(f.spirit);
+      else hint = ready ? 'Ready!' : 'Spirit ' + pct(f.spirit);
       text(
         b.querySelector('small')!,
-        empty ? fee + ' TP' : cd > 0 ? Math.max(0.1, cd).toFixed(1) + ' s' : hint,
+        empty ? (fee === 1 ? '1 point' : '2 points') : cd > 0 ? Math.max(0.1, cd).toFixed(1) + ' s' : hint,
       );
       b.classList.toggle(
         'armed',
@@ -871,7 +882,7 @@ export class FightDeck {
             (i === 2 && situational) ||
             (i === 3 && ready && !lethal)),
       );
-      b.classList.toggle('warn', i === 3 && risk && !lethal);
+      b.classList.toggle('warn', i === 3 && ready && risk && !lethal);
       if (i === 3) b.classList.toggle('lethal', lethal);
       attr(
         b,
@@ -905,6 +916,9 @@ export class FightDeck {
       this.clearInput();
       this.world = w;
       this.guide.input();
+      this.guide.reminder('');
+      this.pointsKnown = !s.quick || s.showdown || s.practice || !s.guided || this.a.allCommands;
+      this.board.classList.toggle('lesson', !!w.lesson);
       if (this.board.classList.contains('clean-feed') && s.settings.mode !== 'spectator')
         $('cleanBtn').click();
       this.featUntil = 0;
@@ -922,19 +936,19 @@ export class FightDeck {
     const playing = s.screen === 'fight' && !f.ai && !f.ko;
     this.board.classList.toggle('during-launch', s.screen === 'launch' && !f.ai);
     visible(this.feat, playing && performance.now() < this.featUntil);
+    if (playing && $('tactics').hidden) this.detailDelay = 0;
     visible($('tactics'), playing);
-    visible(this.points, playing);
     if (s.screen === 'launch' || (s.screen === 'fight' && w.time < 1.2)) this.launch();
     else visible(this.bay, false);
-    const cs = Math.max(0, Math.ceil(s.clock * 100));
+    const seconds = Math.max(0, Math.ceil(s.clock));
     text(
       $('clock'),
-      pad(Math.floor(cs / 6000)) + ':' + pad(Math.floor(cs / 100) % 60) + '.' + pad(cs % 100),
+      pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60),
     );
-    const context = playing ? surgeLabel(f, w) : '';
+    const context = playing && (!w.lesson || w.surgeReady) ? surgeLabel(f, w) : '';
     // Read the same clock as the resolver. Respond on the first displayed
     // frame of a challenge and retire the invitation immediately on expiry.
-    const challenge = playing ? challengeRemaining(w, f) : 0;
+    const challenge = playing && !w.lesson ? challengeRemaining(w, f) : 0;
     const changed = challenge > 0 !== this.challenge > 0;
     this.challenge = challenge;
     this.detailDelay -= dt;
@@ -952,5 +966,6 @@ export class FightDeck {
       if (playing) this.paintButtons(f, context);
       this.ticker(f, context);
     }
+    visible(this.points, playing && this.pointsKnown);
   }
 }

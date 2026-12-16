@@ -90,7 +90,7 @@ try {
   const original = await p.evaluate(() => {
     const { session: s, actions: a } = turbo;
     a.configure({ tier: 2, gear: 1, rival: 8, arena: 0 });
-    s.seed = 3;
+    s.seed = 9; // Club rim loss after suspension tuning.
     a.start('singles', true, true);
     for (let i = 0; i < 11000 && s.screen !== 'results'; i++) s.advance(1 / 60);
     return { cue: s.secondChance.offer(s)?.id, book: JSON.stringify(s.career.book), winner: s.winner };

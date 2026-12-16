@@ -156,23 +156,48 @@ let variants = 0;
   near(a.vx, 8.4);
 }
 
-function block(timed: boolean) {
+function block(timed: boolean, wear = 0) {
   const w = fresh(),
     [a, b] = w.fighters;
   Object.assign(a, { x: -1.44, z: 0, yaw: Math.PI / 2, vx: 11, vz: 0, vt: 'FRONT_DASH' });
   Object.assign(b, { x: 1.44, z: 0, yaw: -Math.PI / 2, vx: 0, vz: 0, spin: 8 });
   if (timed) assert(command(w, b, 'spin'));
   else b.vt = 'REAR_SPIN';
+  a.damage = b.damage = wear;
   tick(w);
-  assert(w.events.slots.some((e) => e.text === 'DEFLECTION'));
+  assert(w.events.slots.some((e) => e.type === 'impact' && e.text === 'DEFLECTION'));
   assert(!w.events.slots.some((e) => e.text === 'DIRECT HIT'));
   assert(b.spinYaw);
-  return { damage: b.damage, opening: a.opening };
+  return { damage: b.damage, recoil: a.damage, opening: a.opening };
 }
 const guard = block(true),
   passive = block(false);
 assert(guard.damage < passive.damage && guard.opening > passive.opening);
+
+// At the same near-failure load a timed parry breaks the ram first.
+// Missing the timing leaves the defender taking most of the impulse.
+const precise = block(true, 99.9), late = block(false, 99.9);
+assert(precise.recoil === 100 && precise.damage < 100);
+assert(late.recoil < 100 && late.damage === 100);
+
+// Same seeds, wheel line and motor. Increased ballast buys stability on
+// contact, but the overloaded tyres need longer to recover their grip.
+function broadside(mass: number, speed: number) {
+  const w = fresh();
+  const [a, b] = w.fighters;
+  b.gear = { ...b.gear, mass };
+  Object.assign(a, { x: 0, z: -2.02, yaw: 0, vz: speed, vx: 0 });
+  Object.assign(b, { x: 0.335, z: 0, yaw: Math.PI / 2, vx: 0, vz: 0 });
+  tick(w);
+  assert(b.damage > 0, 'Expected a side hit');
+  return { shove: b.vz, recovery: b.stun };
+}
+const light = broadside(1, 12),
+  heavy = broadside(1.6, 12);
+assert(heavy.shove < light.shove && heavy.shove > light.shove * 0.8);
+assert(heavy.recovery > light.recovery && light.recovery > 0);
+assert(broadside(1.6, 3).shove / broadside(1, 3).shove < heavy.shove / light.shove);
 console.log(
   variants,
-  'stock and custom wheel profiles, swept parts, wear, spin guards and sustained scrape tests passed.',
+  'stock and custom wheel profiles, swept parts, wear, spin guards, suspension and sustained scrape tests passed.',
 );

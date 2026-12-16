@@ -97,7 +97,7 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
   // Bank a charged finisher briefly when the rival can soon answer it.
   // Keep steering and trading blows in the meantime. An exposed opponent
   // or a nearly spent chassis is a reason to take the shot immediately.
-  const duel = f.championship && f.spirit >= 100 && f.damage < 81 && f.battery > 26;
+  const duel = !w.lesson && f.championship && f.spirit >= 100 && f.damage < 81 && f.battery > 26;
   const answering =
     duel && !!enemy.phase && w.time - mechanics(enemy).lastSignature <= CLASH_WINDOW + 1e-8;
   if (
@@ -109,7 +109,7 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
     enemy.battery > 25 &&
     enemy.damage < 79
   ) {
-    m.reserveUntil = w.time + 1.25 + 0.9 * m.style;
+    m.reserveUntil = w.time + 2 + m.style;
   }
   const banking =
     duel &&
@@ -121,7 +121,7 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
     !enemy.inverted &&
     !enemy.opening;
   if (
-    !banking &&
+    !w.lesson && !banking &&
     f.spirit >= 100 &&
     f.damage < 81 &&
     f.battery > 26 &&
@@ -139,7 +139,7 @@ export function plan(w: World, f: GearState, dt: number, dispatch: Dispatch) {
       ? 0.75
       : challenge
         ? f.championship
-          ? 0.48
+          ? 0.66
           : 0.12
         : 0.07 + tier * 0.013 + m.style * 0.08;
     if (w.random() < probability) {
