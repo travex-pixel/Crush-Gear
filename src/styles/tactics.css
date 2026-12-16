@@ -60,3 +60,66 @@
     bottom: calc(var(--base) + var(--height) + 38px);
   }
 }
+
+/* Only the damage bars stay on the portrait rail. Spirit charges directly
+   on Signature. Motor and battery detail remain one tap away. */
+#board .fight-meter span {
+  width: auto;
+}
+#board .fight-meter {
+  font-size: clamp(12px, 1.4vw, 15px);
+}
+#board.lesson .fight-spirit,
+#board.lesson #score:not(.pressure),
+#board #tactics button[hidden] {
+  display: none;
+}
+#board.lesson #tactics button[data-command='surge'] {
+  grid-column: 5;
+}
+#board.lesson #tactics:has([data-command='surge'][hidden]) button[data-command='spin'] {
+  grid-column: 5;
+}
+#board.lesson #tactics button:first-child,
+#board.lesson #tactics button:last-child {
+  bottom: 0;
+}
+@media (max-width: 535px), (orientation: portrait) {
+  #board .fight-spirit {
+    display: none;
+  }
+  #board .fight-tools {
+    top: calc(var(--top) + 76px);
+  }
+  #board .fight-pilot {
+    top: 66px;
+  }
+  #board .fight-clock {
+    gap: 3px;
+  }
+  #board #clock {
+    font-size: 19px;
+  }
+  #board.lesson #tactics {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #board.lesson #tactics:has([data-command='surge'][hidden]) {
+    grid-template-columns: 1fr 1fr;
+  }
+  #board.lesson #tactics button[data-command='surge'],
+  #board.lesson #tactics:has([data-command='surge'][hidden]) button[data-command='spin'] {
+    grid-column: auto;
+  }
+  #board.lesson #tactics b {
+    font-size: 22px;
+  }
+  #board #points {
+    bottom: calc(var(--base) + var(--height) + 16px);
+  }
+  #board #eventTicker {
+    bottom: calc(var(--base) + var(--height) + 42px);
+  }
+  #board:has(#points[hidden]) #eventTicker {
+    bottom: calc(var(--base) + var(--height) + 16px);
+  }
+}

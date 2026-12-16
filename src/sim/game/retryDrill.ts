@@ -50,7 +50,7 @@ export class RetryDrill {
         (id === 'hook' && e.type === 'save') ||
         (id === 'evade' && e.type === 'evade') ||
         (id === 'block' && e.type === 'block' && e.value > 0) ||
-        (id === 'guard' && e.type === 'grind' && e.text === 'DEFLECTION') ||
+        (id === 'guard' && (e.type === 'grind' || e.type === 'impact') && e.text === 'DEFLECTION') ||
         (id === 'counter' && e.type === 'impact' && e.text === 'COUNTER RAM') ||
         ((id === 'lock' || id === 'beat' || id === 'duel') && e.type === 'clash-win') ||
         ((id === 'flank' || id === 'punish') && e.type === 'impact' && e.target === 1);

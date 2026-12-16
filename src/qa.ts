@@ -58,6 +58,7 @@ export function fixture(name: string, s: Session, a: Actions, sync: (w: World) =
     ...defaults,
     arena: flagship && arena === 0 && name !== 'crack' ? 1 : arena,
     gear: flagship ? 1 : 0,
+    tier: name === 'victory' || name === 'defeat' ? 1 : defaults.tier,
   });
   if (name === 'journey') {
     s.configure({ tier: 1 });

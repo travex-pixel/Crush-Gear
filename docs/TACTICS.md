@@ -4,6 +4,48 @@
 
 [Illustrated field guide](../review/tactics/Field-Guide.pdf) · [Roster, stock references and matchup advice](ROSTER.md) · [Offline game](../review/tactics/Crush-Gear-Tactical.zip)
 
+## v3.1 Rookie and balance update
+
+Quick Battle introduces Dash and Spin, Surge at the second fight’s first lock, then Signature in fight three. Each lesson gives both pilots the same available moves. With finishers unavailable, both take increased contact damage. A pilot brakes and cuts across a missed pass. A hard deflection now registers as an impact, including when the hubs slide. A light scrape still registers as a grind. This classification contributes to the shorter measured gaps. No contact is forced.
+
+Run `npm run test:smart` in Node 24. Each cell uses 100 Phoenix versus Gaiki rounds at Tobita per policy, with automatic launches. The guided policy responds after 450 ms of modelled reaction time. Mean and gap use simulation time between direct hits or locks.
+
+| Rules | Idle wins | Guided wins | Guided mean | Max gap |
+|---|---:|---:|---:|---:|
+| Previous Rookie on 83c89ee | 22 | 88 | 56.58 s | 20.75 s |
+| First fight | 16 | 98 | 40.75 s | 4.83 s |
+| Second fight | 15 | 99 | 42.09 s | 4.92 s |
+| All commands | 20 | 89 | 38.21 s | 5.55 s |
+| Club | 1 | 69 | 32.94 s | 6.85 s |
+
+In [900 additional guided fights](../review/tactics/results/holdout-31.txt) on seeds `930207 + i * 65173`, four gaps exceeded six seconds. The longest was 6.73 s. These included successful dodges and recovery. See [the main run](../review/tactics/results/rookie-31.txt). This measures bot behaviour, not human win rates.
+
+### Pairing study
+
+Run `node tools/study-balance.ts 2 all` to mirror all 351 pairings across four equal tiers. The 5,616-round screen identified 142 pairs outside 35–65% before and 95 after. Sixteen rounds per pair has high sampling noise. The [validation runs](../review/tactics/results/balance) use 20 independent cycles starting at cycle 30, 160 rounds per pair with equal representation at all four tiers. Wins count one point and draws half. The old extremes all improved. The new extremes below are from a wider pool of 106 flagged pairs. Ten still missed the range, as did 82 of 424 individual 40-round tier samples. This does not certify balance across every pairing.
+
+| Five worst original pairs | Before | After |
+|---|---:|---:|
+| Raging Bullet vs Stealth Jiraiya | 75.31% | 52.50% |
+| Griffon vs Black Garuda Eagle | 73.75% | 53.13% |
+| Beo Fenrer vs Shooting Mirage | 71.88% | 49.38% |
+| Yuuya vs Garuda Eagle | 71.25% | 58.75% |
+| Yuuya vs Stealth Jiraiya | 71.25% | 55.63% |
+
+Beo Fenrer vs Break Burn tied at 71.25% and fell to 63.13%.
+
+| Five worst after tuning | Score |
+|---|---:|
+| Cutie Tiger II vs Break Burn | 74.38% |
+| Cutie Tiger II vs Gaiki | 70.00% |
+| Suzaku vs Raging Bull | 68.75% |
+| Tentacle vs Kaiser Turbo | 67.50% |
+| Cutie Tiger II vs Raging Bull | 66.88% |
+
+Aero Kaiser and Yuuya each scored 66.88% against Break Burn. Increasing mass transfer further improved some of these pairs but raised Rookie hands-off wins or lengthened contact gaps. The release favours the first five minutes.
+
+## Earlier Tactical Circuit study
+
 ## What prompted the change
 
 The old lock awarded another impulse every 110 ms. Blindly cycling VT and steering commands could repeatedly override the pilot. The player who attacked at every opportunity got free Spirit even on an empty Snap Cut. In the old Rookie benchmark, tapping at random beat Gaiki in 73 out of 100 trials. A player could win without learning what worked.

@@ -183,7 +183,7 @@ export class SecondChance {
     // Session.start advances the seed when the ring is instantiated. Create
     // the real matchup first, then mark it unranked before any combat tick.
     branch.seed = this.seed - 1;
-    branch.start('singles', true);
+    branch.start('singles', true, false, false, s.world.lesson);
     branch.practice = branch.guided = true;
     for (let i = 0; i < 5; i++) branch.advance(0.5);
     if (this.perfect) branch.perfect();

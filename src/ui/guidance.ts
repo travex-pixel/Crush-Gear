@@ -18,11 +18,17 @@ const short: Record<string, string> = {
 export class Guidance {
   private learned = 0;
   private pending = '';
+  private counts: Record<string, number> = {};
+  private last = '';
+  private shown = '';
+  private readonly reminders = 'cg.rookie.reminders.v1';
   private save = !new URLSearchParams(location.search).has('qa');
 
   constructor() {
     if (this.save) {
       try {
+        const counts = JSON.parse(localStorage.getItem(this.reminders) || '{}');
+        if (counts && typeof counts === 'object') this.counts = counts;
         this.learned = Number(localStorage.getItem(storageKey)) & 15;
       } catch {
         /* private browsing */
@@ -43,7 +49,26 @@ export class Guidance {
       }
     }
   }
+  // Count distinct presentations, never frames. Keep the timing cue on
+  // the control after the text retires so a repeat player can still react.
+  reminder(message: string) {
+    if (this.last === message) return this.shown;
+    this.last = message;
+    this.shown = '';
+    if (!message || this.counts[message] >= 2) return '';
+    this.shown = message;
+    this.counts[message] = this.counts[message] === 1 ? 2 : 1;
+    if (this.save) {
+      try { localStorage.setItem(this.reminders, JSON.stringify(this.counts)); } catch {}
+    }
+    return message;
+  }
   reset() {
+    this.counts = {};
+    this.last = this.shown = '';
+    if (this.save) {
+      try { localStorage.removeItem(this.reminders); } catch {}
+    }
     this.pending = '';
     this.remember(0);
   }
@@ -65,7 +90,7 @@ export class Guidance {
     } else if (id === 'evade' && e.type === 'evade') {
       key = 'spin';
       feedback = 'Sidestep!';
-    } else if (id === 'guard' && e.type === 'grind' && e.text === 'DEFLECTION') {
+    } else if (id === 'guard' && (e.type === 'grind' || e.type === 'impact') && e.text === 'DEFLECTION') {
       key = 'spin';
       feedback = 'Charge deflected!';
     } else if (id === 'block' && e.type === 'block' && e.value) {

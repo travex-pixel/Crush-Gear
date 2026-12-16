@@ -1,0 +1,46 @@
+{
+  policy: 'guided1',
+  n: 300,
+  wins: 290,
+  ties: 0,
+  firstLocks: 13,
+  firstMedian: 1.83,
+  hits: 9578,
+  repeats: 3285,
+  contacts: 9184,
+  casts: 0,
+  mean: 39.61,
+  maxGap: 5.73
+}
+84 51.78 57.88 6.10 SIDE SHRED
+209 35.95 42.40 6.45 SIDE SHRED
+{
+  policy: 'guided2',
+  n: 300,
+  wins: 291,
+  ties: 0,
+  firstLocks: 13,
+  firstMedian: 1.83,
+  hits: 9676,
+  repeats: 3119,
+  contacts: 9161,
+  casts: 0,
+  mean: 41.87,
+  maxGap: 6.45
+}
+4 21.22 27.95 6.73 DIRECT HIT
+297 27.77 33.82 6.05 DIRECT HIT
+{
+  policy: 'guided',
+  n: 300,
+  wins: 270,
+  ties: 0,
+  firstLocks: 12,
+  firstMedian: 1.83,
+  hits: 8452,
+  repeats: 2858,
+  contacts: 8071,
+  casts: 820,
+  mean: 36.74,
+  maxGap: 6.73
+}

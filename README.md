@@ -2,6 +2,8 @@
 
 [Play](https://travex-pixel.github.io/Crush-Gear/) · [Classic](https://travex-pixel.github.io/Crush-Gear/legacy.html) · [Offline ZIP](https://github.com/travex-pixel/Crush-Gear/raw/refs/heads/main/review/tactics/Crush-Gear-Tactical.zip)
 
+Quick Battle teaches two moves first. Surge joins at your first weapon lock in fight two. Signature joins in fight three. Experienced players can turn on **All commands** in Settings.
+
 Pick **Battle → Fight**. Tap Launch on gold, or let your pilot launch. The pilot handles driving. Read your rival and time your response.
 
 - **Spin (W)** to dodge. **Dash (Q)** back when the rival is exposed.

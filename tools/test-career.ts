@@ -6,6 +6,7 @@ import { gears } from '../src/sim/data/gears.ts';
 import { validBuild } from '../src/sim/game/tournament.ts';
 
 const game = new Session(1777);
+game.configure({ tier: 1 }); // Match the Quick Battle preset.
 for (let i = 0; i < gears.length; i++) assert.ok(validBuild({ ...game.settings, ...tuning(i) }));
 function complete(engage: boolean) {
   for (let i = 0; i < 20000 && game.screen !== 'results'; i++) {
