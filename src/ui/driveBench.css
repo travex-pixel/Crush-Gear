@@ -1,0 +1,115 @@
+.drive-bench {
+  position: fixed;
+  inset: auto 0 0;
+  margin: auto;
+  padding: 16px 16px max(16px, env(safe-area-inset-bottom));
+  width: min(100%, 490px);
+  max-height: 100dvh;
+  box-sizing: border-box;
+  background: linear-gradient(140deg, #113457, #060e21 70%);
+  color: white;
+  border: 0;
+  border-top: 3px solid #69e9ff;
+  box-shadow: 0 -8px 34px #01051580;
+  text-transform: uppercase;
+}
+.drive-bench::backdrop {
+  background: #01071554;
+}
+.drive-bench header,
+.drive-bench section,
+.drive-bench footer,
+.drive-bench fieldset {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.drive-bench header strong {
+  font-size: 26px;
+  font-style: italic;
+}
+.drive-bench button {
+  color: #ccedff;
+  background: #173052;
+  border: 1px solid #476387;
+  font: bold italic 16px sans-serif;
+  min-height: 44px;
+  flex: 1;
+  cursor: pointer;
+  text-transform: uppercase;
+}
+.drive-bench header button {
+  flex: 0 0 74px;
+}
+.drive-bench [aria-pressed='true'] {
+  background: #81edff;
+  color: #061a34;
+  border-color: white;
+}
+.drive-bench button:active {
+  transform: scale(0.96);
+}
+.drive-bench fieldset {
+  padding: 0;
+  border: 0;
+  margin: 9px 0;
+}
+.drive-bench section {
+  margin: 12px 0;
+  text-align: center;
+  padding: 9px;
+  background: #030f24;
+}
+.drive-bench section span,
+.drive-bench legend,
+.drive-bench small {
+  color: #afcbe4;
+  font: 700 11px/1.5 system-ui;
+  letter-spacing: 0.07em;
+}
+.drive-bench b {
+  display: block;
+  font: 900 italic 20px/1.15 system-ui;
+}
+.drive-bench .up {
+  color: #7df0fd;
+}
+.drive-bench .down {
+  color: #ffc052;
+}
+.drive-bench footer {
+  margin-top: 12px;
+}
+.drive-bench footer button:last-child {
+  flex: 1.4;
+  background: #ffac24;
+  color: #121c39;
+}
+.drive-bench small {
+  font-size: 10px;
+  letter-spacing: 0;
+}
+@media (max-height: 500px) {
+  .drive-bench {
+    right: auto;
+    width: min(52%, 468px);
+    min-width: min(100%, 360px);
+    padding: 6px 14px max(6px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+  .drive-bench section,
+  .drive-bench fieldset,
+  .drive-bench footer {
+    margin: 4px 0;
+  }
+  .drive-bench legend {
+    float: left;
+    width: 49px;
+  }
+  .drive-bench button {
+    font-size: 13px;
+  }
+  .drive-bench section {
+    padding: 4px;
+  }
+}

@@ -40,9 +40,17 @@ export interface GearState {
   vy: number;
   yaw: number;
   spin: number;
+  spinYaw?: number;
   battery: number;
   rpm: number;
   damage: number;
+  // First fracture in gear space. Snapshotted so highlights keep the same scar.
+  crackSide: number;
+  crackZ: number;
+  voltage: number;
+  bodyDamage: number;
+  wheelDamage: number;
+  weaponDamage: number;
   spirit: number;
   vt: VT;
   wheel: Wheel;
@@ -52,6 +60,9 @@ export interface GearState {
   rim: number;
   saveUsed: boolean;
   telegraph: number;
+  opening: number;
+  echo: number;
+  championship: boolean;
   cooldown: number;
   counter: number;
   snap: number;
@@ -86,6 +97,11 @@ export interface World {
   random: () => number;
 }
 export interface Settings {
+  motor?: 'stock' | 'torque' | 'sprint';
+  frame?: 'stock' | 'light' | 'heavy';
+  decal?: 'stock' | 'racing' | 'bolt';
+  paint?: number;
+  swap?: boolean;
   mode: Mode;
   gear: number;
   rival: number;

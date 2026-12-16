@@ -1,0 +1,84 @@
+/* Rookie guide lives within the launch controls and the existing ticker.
+   Keep the centre of the ring and both thumbs free, even on small screens. */
+#launchBay.dock #rookieBrief {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  inset: auto var(--rail) calc(var(--base) + 84px);
+  max-width: 470px;
+  margin: auto;
+  padding-left: 14px;
+  background: #07162fee;
+  clip-path: var(--cut);
+  font: 700 clamp(15px, 2vw, 19px) / 1.1 var(--fight-font);
+  text-transform: none;
+}
+#rookieBrief strong {
+  color: var(--gold);
+}
+#launchBay.dock #skipGuide {
+  min-height: 44px;
+  flex: 0 0 auto;
+  padding-inline: 15px;
+  color: var(--ice);
+  border: 0;
+  background: #174272;
+  font-size: 15px;
+}
+@media (orientation: portrait), (max-width: 535px) and (min-height: 461px) {
+  #launchBay.dock #rookieBrief {
+    bottom: calc(var(--base) + 154px);
+  }
+  #rookieBrief strong {
+    display: block;
+  }
+}
+@media (max-width: 535px) and (max-height: 460px) {
+  #launchBay.dock #rookieBrief {
+    bottom: calc(var(--base) + 74px);
+  }
+}
+#board.guided #tactics button[aria-pressed='true']:not(.suggested)::before {
+  background: linear-gradient(161deg, var(--tilebase), var(--ink) 48%, #030c1c 65%, var(--tilebase));
+}
+#board.guided #tactics button.suggested {
+  background: white;
+  transform: translateY(-6px);
+}
+#board.guided #tactics button.suggested::before {
+  background: linear-gradient(156deg, var(--edge) 10%, var(--tilebase) 59%, var(--ink));
+  inset: 3px;
+}
+#board.guided #tactics button.suggested:active,
+#board.guided #tactics button.suggested.pressed {
+  transform: translateY(-2px) scale(0.95);
+}
+body:not(.still):not(.low-flash) #board.guided #tactics button.suggested::before {
+  animation: cue-light 0.56s ease-out infinite alternate;
+}
+@keyframes cue-light {
+  to {
+    filter: brightness(1.38);
+  }
+}
+body.still #board.guided #tactics button.suggested {
+  transition: none;
+  transform: none;
+}
+#board.guided #eventTicker:not([data-cue='']) {
+  color: #fff;
+  text-shadow: 0 1px #080b14;
+}
+.parts-pane [data-do='tune-drive'],
+.endcard [data-do='graduate'],
+.endcard [data-do='practice'],
+#utility [data-do='replay-guide'] {
+  color: var(--gold);
+}
+.parts-pane > div:last-child button {
+  padding-inline: 3px;
+  text-align: center;
+  white-space: normal;
+  text-wrap: balance;
+}

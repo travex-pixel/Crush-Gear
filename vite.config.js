@@ -1,8 +1,21 @@
+import { localGearBuilder } from './scripts/local-gearbuilder.mjs';
 import { defineConfig } from 'vite';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export default defineConfig({
   root: 'app',
+  plugins: [
+    localGearBuilder(process.env.GEARBUILDER_ROOT),
+    {
+      name: 'optional-opening-track',
+      transformIndexHtml(html) {
+        const file = 'assets/audio/opening.mp3';
+        if (!existsSync(resolve('public', file))) return html;
+        return html.replace('id="openingTrack"', `id="openingTrack" src="./${file}"`);
+      },
+    },
+  ],
   resolve: { alias: { '/src': resolve('src') } },
   publicDir: '../public',
   base: './',

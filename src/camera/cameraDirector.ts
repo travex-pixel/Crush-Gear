@@ -1,8 +1,31 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import type { GearState, World } from '../sim/types.ts';
 import type { SimEvent } from '../sim/events.ts';
-import { bankHeight, rimDistance } from '../sim/physics/bowlSdf.ts';
+import { rimDistance } from '../sim/physics/bowlSdf.ts';
+import { clearSightline } from './sightline.ts';
+import type { ZenithCue } from '../vfx/zenith.ts';
+import { ChampionshipRig } from './championship.ts';
+import { cue, signatureDefinition, showdownProgress } from '../sim/combat/choreography.ts';
 import { fitSubjects } from './framing.ts';
+import { ReplayLens, winnerAngle } from './replayLens.ts';
+
+import { contactProfile, contactYaw } from '../sim/physics/contact.ts';
+
+// How far the actual build projects toward the other machine. A long tip
+// arrives earlier than a sideways chassis, so release the close-up sooner.
+function reach(f: GearState, x: number, z: number) {
+  const yaw = contactYaw(f),
+    c = Math.cos(yaw),
+    s = Math.sin(yaw);
+  const dx = c * x - s * z,
+    dz = s * x + c * z;
+  let r = 0;
+  for (const part of contactProfile(f).parts) r = Math.max(r, part.x * dx + part.z * dz + part.r);
+  return r;
+}
+function gap(a: GearState, b: GearState, x: number, z: number, d: number) {
+  return d - reach(a, x / d, z / d) - reach(b, -x / d, -z / d);
+}
 
 export type DirectionMode = 'FULL' | 'LITE' | 'TACTICAL';
 export type Shot =
@@ -31,6 +54,7 @@ const priority: Record<Shot, number> = {
   TACTICAL_FOLLOW: 0,
 };
 const { clamp, lerp } = MathUtils;
+const KO_HOLD = 0.71;
 const clamp01 = (n: number) => clamp(n, 0, 1);
 
 /** The director receives committed physics events. Editing its state cannot alter a fighter or consume the sim RNG. */
@@ -47,6 +71,7 @@ export class CameraDirector {
   private focus = -1;
   private rival = -1;
   private winner = -1;
+  private draw = false;
   private hold = 0.65;
   private age = 0;
   private clock = 0;
@@ -57,9 +82,19 @@ export class CameraDirector {
   private orbit = 0;
   private detailSide = 1;
   private koAngle = 0;
+  private heroAngle = 0;
+  private readonly replayLens = new ReplayLens();
+  private reverseShot = false;
+  private replaying = false;
+  private readonly cue: ZenithCue = { x: 0, y: 0, z: 0, u: 0 };
+  private readonly finishUntil = new Float64Array(4);
+  private pendingCut = false;
+  private lensImpulse = 0;
   private round = -1;
   private pair: GearState[] = [];
   private active: GearState[] = [];
+  private readonly rig = new ChampionshipRig();
+  private launchLead = false;
   private stage: string = '';
   private lastMode: DirectionMode = 'FULL';
   private lastWorld: World | null = null;
@@ -67,13 +102,20 @@ export class CameraDirector {
   constructor(camera: PerspectiveCamera) {
     this.camera = camera;
   }
+  get zenith() {
+    return !this.replaying &&
+      this.mode === 'FULL' &&
+      !this.reducedMotion &&
+      this.shot === 'ZENITH_FLOODLIGHT_KO'
+      ? this.cue
+      : null;
+  }
   get timeScale() {
-    return this.mode === 'FULL' && this.shot === 'ZENITH_FLOODLIGHT_KO' ? 0.25 : 1;
+    return this.zenith ? 0.25 : 1;
   }
 
   private take(shot: Shot, hold: number, actor = -1, target = -1, force = false) {
-    if (this.mode === 'TACTICAL' && shot !== 'TACTICAL_FOLLOW' && shot !== 'BROADCAST_ESTABLISH')
-      return;
+    if (this.mode === 'TACTICAL' && shot !== 'TACTICAL_FOLLOW' && shot !== 'BROADCAST_ESTABLISH') return;
     if (
       this.mode === 'LITE' &&
       ['ANT_EYE_CHASE', 'MODE_MACRO', 'CLASH_ORBIT', 'ZENITH_FLOODLIGHT_KO'].includes(shot)
@@ -94,10 +136,19 @@ export class CameraDirector {
     this.shot = 'BROADCAST_ESTABLISH';
     this.hold = 0.65;
     this.focus = this.rival = this.winner = -1;
+    this.draw = false;
     this.age = 0;
     this.clock = 0;
     this.earliestChase = this.macroAfter = 1.5;
     this.cut = true;
+    this.finishUntil.fill(0);
+    this.stage = '';
+    this.launchLead = false;
+    this.rig.beat = '';
+    this.replayLens.reset();
+    this.reverseShot = this.replaying = false;
+    this.pendingCut = false;
+    this.lensImpulse = 0;
     this.impulse.set(0, 0, 0);
   }
   event(e: SimEvent) {
@@ -106,11 +157,20 @@ export class CameraDirector {
         this.reset();
         this.take('LAUNCH_TUNNEL', 3.2, e.actor, e.target, true);
         break;
+      case 'setup':
+      case 'ready':
+        if (this.shot === 'LAUNCH_TUNNEL' && this.mode === 'FULL' && !this.reducedMotion) {
+          this.stage = e.type;
+          this.age = 0;
+          this.cut = true;
+        }
+        break;
       case 'perfect':
         this.take('LAUNCH_TUNNEL', 0.85, e.actor, e.target, true);
         break;
       case 'go':
         this.clock = 0;
+        this.launchLead = true;
         this.earliestChase = this.macroAfter = 1.5;
         this.take('TACTICAL_FOLLOW', 0.7, 0, -1, true);
         break;
@@ -126,7 +186,14 @@ export class CameraDirector {
             z = other.z - subject.z,
             d = Math.hypot(x, z) || 1;
           const closing = ((subject.vx - other.vx) * x + (subject.vz - other.vz) * z) / d;
-          if ((closing > 2 && (d - 1.5) / closing < 0.72) || (this.camera.aspect < 0.93 && d > 4.5))
+          if (
+            subject.telegraph ||
+            other.telegraph ||
+            subject.opening ||
+            other.opening ||
+            (closing > 2 && gap(subject, other, x, z, d) / closing < 0.72) ||
+            (this.camera.aspect < 0.93 && d > 4.5)
+          )
             break;
         }
         this.take('MODE_MACRO', this.camera.aspect < 0.93 ? 0.42 : 0.56, e.actor, e.target);
@@ -143,31 +210,70 @@ export class CameraDirector {
       case 'phase':
         if (e.actor === this.focus && this.shot === 'FINISHER_CINEMATIC') {
           this.stage = e.text;
-          if (this.stage === 'APEX') this.cut = true;
+          if (this.stage === 'APEX' && this.mode === 'FULL' && !this.reducedMotion) this.cut = true;
           this.hold = this.stage === 'RECOVERY' ? 0.38 : 0.95;
         }
         break;
+      case 'impact':
+        // Signature impacts carry the move name and damage. Contact impulses
+        // use standardized tags, even when they reach the same magnitude.
+        if (
+          e.target >= 0 &&
+          e.value >= 18 &&
+          e.text &&
+          e.text !== 'DIRECT HIT' &&
+          e.text !== 'SIDE SHRED'
+        ) {
+          this.finishUntil[e.target] = this.clock + 1.25;
+        }
+        break;
+      case 'clash-win':
+        if (e.text === 'SUPER CLASH') {
+          this.finishUntil[e.target] = this.clock + 1.25;
+          if (this.shot === 'SUPER_CLASH_AERIAL') {
+            this.hold = 0.53;
+            this.cut = true;
+          }
+        }
+        break;
       case 'super-clash':
+        this.finishUntil[e.actor] = this.finishUntil[e.target] = this.clock + e.value + 1.2;
         this.take('SUPER_CLASH_AERIAL', 1.72, e.actor, e.target);
         break;
       case 'rim':
       case 'save':
         this.take('RIM_CLAW_SAVE_CAM', 1.02, e.actor, e.target);
         break;
-      case 'ko':
-        if (this.mode === 'LITE') this.take('BROADCAST_ESTABLISH', 1.05, e.actor, e.target, true);
-        else this.take('ZENITH_FLOODLIGHT_KO', 1.05, e.actor, e.target, true);
+      case 'ko': {
+        let survivors = 0;
+        if (this.lastWorld)
+          for (const f of this.lastWorld.fighters) if (!f.ko && f.id !== e.actor) survivors++;
+        const decisive =
+          survivors <= 1 &&
+          this.finishUntil[e.actor] > this.clock &&
+          (e.text === 'ring-out' || e.text === 'destruction');
+        if (decisive && this.mode === 'FULL' && !this.reducedMotion)
+          this.take('ZENITH_FLOODLIGHT_KO', KO_HOLD, e.actor, e.target, true);
+        else if (this.mode !== 'TACTICAL')
+          this.take('BROADCAST_ESTABLISH', 1.05, e.actor, e.target, true);
         break;
+      }
       case 'win':
-        this.winner = e.actor;
-        if (this.shot !== 'ZENITH_FLOODLIGHT_KO')
-          this.take('VICTORY_HERO_SKID', 1.6, e.actor, -1, true);
+        // The event bus uses actor zero as a placeholder on a draw.
+        this.draw = e.text === 'Draw' || e.actor < 0;
+        this.winner = this.draw ? -1 : e.actor;
+        if (this.winner < 0) this.take('BROADCAST_ESTABLISH', 2, -1, -1, true);
+        else if (this.shot !== 'ZENITH_FLOODLIGHT_KO')
+          this.take('VICTORY_HERO_SKID', 2, this.winner, -1, true);
         break;
     }
-    if (['impact', 'counter', 'super-clash', 'clash-win', 'ko'].includes(e.type)) {
+    this.pendingCut = this.pendingCut || this.cut;
+    if (['impact', 'counter', 'clash-win', 'ko'].includes(e.type)) {
       // Kick away from the actual contact on the camera plane. A smooth, damped
       // return keeps minor taps readable without turning the lens into noise.
       const amplitude = clamp(e.value * 0.035, e.type === 'impact' ? 0.025 : 0.11, 0.28);
+      // Briefly tighten the lens on a heavy hit, then release with recoil.
+      if (e.value >= 12) this.lensImpulse = Math.min(2.2, e.value * 0.1);
       this.impulse
         .set(this.look.x - e.x, 0.46, this.look.z - e.z)
         .normalize()
@@ -175,15 +281,22 @@ export class CameraDirector {
     }
   }
   private lastAspect = 0;
-  update(w: World, dt: number) {
-    if (Math.abs(this.camera.aspect - this.lastAspect) > 0.05) this.cut = true;
+  update(w: World, dt: number, replay = false, splitDecision = false) {
+    const recompose = Math.abs(this.camera.aspect - this.lastAspect) > 0.05;
+    if (recompose) this.cut = true;
     this.lastAspect = this.camera.aspect;
     if (!w.fighters.length) return;
     if (this.lastWorld !== w || this.round !== w.round) {
-      if (this.shot !== 'LAUNCH_TUNNEL') this.reset();
+      if (!this.pendingCut) this.reset();
       this.lastWorld = w;
       this.round = w.round;
     }
+    if (this.replaying !== replay) {
+      this.replayLens.reset();
+      this.replaying = replay;
+      this.cut = true;
+    }
+    this.pendingCut = false;
     if (this.lastMode !== this.mode) {
       this.take('TACTICAL_FOLLOW', 0.65, 0, -1, true);
       this.lastMode = this.mode;
@@ -195,12 +308,36 @@ export class CameraDirector {
     this.active.length = 0;
     for (const f of w.fighters) if (!f.ko) this.active.push(f);
     const owner = this.active.find((f) => f.id === 0) ?? this.active[0] ?? w.fighters[0];
+    // A team may win on points despite losing this bout. Keep the deciding
+    // contact visible, without celebrating the last surviving opponent.
+    const neutral = this.draw || (splitDecision && (!replay || this.winner >= 0));
+    if (neutral && this.mode !== 'TACTICAL') this.take('BROADCAST_ESTABLISH', 2, -1, -1, true);
+    // Recorded highlights can start after the original 'signature' event.
+    // Restore a running sequence from its snapshot without triggering effects.
+    if (!neutral && this.mode !== 'TACTICAL' && priority[this.shot] < priority.FINISHER_CINEMATIC) {
+      for (const f of this.active)
+        if (f.phase && f.phase !== 'RECOVERY' && cue(f)) {
+          this.stage = f.phase;
+          this.take(
+            showdownProgress(f) >= 0 ? 'SUPER_CLASH_AERIAL' : 'FINISHER_CINEMATIC',
+            0.4,
+            f.id,
+            f.target,
+          );
+          break;
+        }
+    }
     const focus = w.fighters.find((f) => f.id === this.focus) ?? owner;
     const rival =
       w.fighters.find((f) => f.id === (this.rival >= 0 ? this.rival : focus.target) && f !== focus) ??
       this.active.find((f) => f !== focus) ??
       w.fighters.find((f) => f !== focus) ??
       focus;
+    // Never cut away early at 0.5x playback, or stay on a cancelled special.
+    if (this.shot === 'SUPER_CLASH_AERIAL' && showdownProgress(focus) >= 0) this.hold = 0.4;
+    if (this.shot === 'FINISHER_CINEMATIC' && focus.phase !== undefined) {
+      this.hold = focus.phase ? 0.16 : 0;
+    }
     if (this.hold <= 0) {
       if (this.shot === 'ZENITH_FLOODLIGHT_KO')
         this.take('VICTORY_HERO_SKID', 1.4, this.winner >= 0 ? this.winner : owner.id, -1, true);
@@ -219,7 +356,18 @@ export class CameraDirector {
           z = rival.z - owner.z,
           d = Math.hypot(x, z) || 1;
         const closing = ((owner.vx - rival.vx) * x + (owner.vz - rival.vz) * z) / d;
-        if (d > 3.2 && closing > 3 && (d - 1.5) / closing < 1.25) {
+        const eta = gap(owner, rival, x, z, d) / Math.max(0.01, closing);
+        const lateral = ((owner.vx - rival.vx) * z - (owner.vz - rival.vz) * x) / d;
+        const aligned = (x * Math.sin(owner.yaw) + z * Math.cos(owner.yaw)) / d;
+        if (
+          d > 3.2 &&
+          closing > 3 &&
+          eta > 0.24 &&
+          eta < 1.25 &&
+          Math.abs(lateral * eta) < 2.1 &&
+          aligned > 0.86 &&
+          !owner.inverted
+        ) {
           this.take('ANT_EYE_CHASE', 0.9, owner.id, rival.id);
           this.earliestChase = this.clock + 5;
         }
@@ -234,7 +382,15 @@ export class CameraDirector {
     this.pair.length = 0;
     this.pair.push(a, b);
     const wide = this.shot === 'TACTICAL_FOLLOW' || this.shot === 'BROADCAST_ESTABLISH';
-    const framed = wide && this.active.length ? this.active : this.pair;
+    if (replay) this.replayLens.track(w, dt);
+    // A ring-out can keep falling for the full 1.85s hold. Stop pulling
+    // the camera away from the deck after the machine drops out of view.
+    const showBoth = neutral && b.y >= 0 && rimDistance(b.x, b.z) > -2;
+    const framed = replay
+      ? this.replayLens.subjects
+      : wide && this.active.length && !showBoth
+        ? this.active
+        : this.pair;
     let x = 0,
       z = 0,
       y = 0;
@@ -251,12 +407,20 @@ export class CameraDirector {
     const fx = Math.sin(a.yaw),
       fz = Math.cos(a.yaw),
       portrait = this.camera.aspect < 0.92;
+    const dramatic = this.mode === 'FULL' && !this.reducedMotion;
+    let radius = 1.65;
     let lens = 46,
       spring = 7,
       fit = false;
     this.target.set(x, 0.48 + y * 0.5, z);
     if (this.cut) {
       this.detailSide = dx * fz - dz * fx > 0 ? -1 : 1;
+      if (this.shot === 'CLASH_ORBIT') {
+        // Keep the silhouettes separated, even if the previous shot looked
+        // straight down the line between the two weapons.
+        const sign = sideX * Math.sin(this.orbit) + sideZ * Math.cos(this.orbit) >= 0 ? 1 : -1;
+        this.orbit = Math.atan2(sign * sideX, sign * sideZ) - 0.33;
+      }
       if (this.shot === 'ZENITH_FLOODLIGHT_KO') {
         // Pick a low lens position inside the deck and clear of other machines.
         // Keep the bay fixed during the fall, avoiding a jump if the victor moves.
@@ -281,7 +445,23 @@ export class CameraDirector {
         }
       }
     }
-    switch (this.shot) {
+    // Re-stage ordinary exchanges from the opposite stand, but let the
+    // signature rig retain its time-coded reveal. Stay on both machines
+    // through the ejection instead of repeating the live winner close-up.
+    const reverse =
+      replay &&
+      this.mode !== 'TACTICAL' &&
+      !this.reducedMotion &&
+      this.shot !== 'FINISHER_CINEMATIC' &&
+      this.shot !== 'SUPER_CLASH_AERIAL';
+    switch (reverse ? 'REPLAY_TRACK' : this.shot) {
+      case 'REPLAY_TRACK':
+        this.cut = recompose || !this.reverseShot;
+        this.replayLens.frame(this.position, this.target, this.camera.aspect, dt);
+        fit = true;
+        spring = 10;
+        lens = 49;
+        break;
       case 'BROADCAST_ESTABLISH':
         this.position.set(x + 6.5, 11 + y * 0.42, z + 13);
         fit = true;
@@ -289,6 +469,29 @@ export class CameraDirector {
         spring = 4;
         break;
       case 'TACTICAL_FOLLOW': {
+        if (
+          dramatic &&
+          this.launchLead &&
+          w.time < 0.65 &&
+          this.clock < 0.55 &&
+          d > 4 &&
+          this.active.length === 2
+        ) {
+          // Keep both launch lanes in the lens throughout the opening rush.
+          this.position.set(
+            a.x - (dx / d) * 4.5 + sideX * 2.3,
+            a.y + 1.02,
+            a.z - (dz / d) * 4.5 + sideZ * 2.3,
+          );
+          this.target.set(a.x + dx * 0.22, y * 0.5 + 0.49, a.z + dz * 0.22);
+          lens = 62;
+          fit = true;
+          radius = 1.16;
+          spring = 14;
+          break;
+        }
+        if (this.launchLead && this.clock < 1.5 && dramatic) this.cut = true;
+        this.launchLead = false;
         const pull = 5.2 + d * 0.44;
         this.position.set(
           x + pull * (portrait ? 0.92 : 0.31),
@@ -306,11 +509,30 @@ export class CameraDirector {
           a.z - fz * 3.8 - fx * 0.8,
         );
         this.target.set(a.x + fx * 2, a.y + 0.48, a.z + fz * 2);
+        fit = true;
+        radius = 1.16;
         lens = 70;
         spring = 11;
         break;
       case 'LAUNCH_TUNNEL': {
-        const pull = 3.3 - Math.min(0.8, this.age * 0.32);
+        if (dramatic && this.stage !== 'ready') {
+          const subject = this.stage === 'setup' ? b : a;
+          const forward = subject.yaw + (this.stage === 'setup' ? 0.68 : -1.25);
+          const distance = Math.max(3.45, 3.2 / this.camera.aspect) - 0.15 * this.age;
+          this.position.set(
+            subject.x + Math.sin(forward) * distance,
+            subject.y + 0.68,
+            subject.z + Math.cos(forward) * distance,
+          );
+          this.target.set(
+            subject.x + Math.sin(subject.yaw) * 0.14,
+            subject.y + 0.64,
+            subject.z + Math.cos(subject.yaw) * 0.14,
+          );
+          lens = 54;
+          break;
+        }
+        const pull = Math.max(3.3, 2.2 / this.camera.aspect) - Math.min(0.8, this.age * 0.32);
         this.position.set(a.x - fx * pull + fz * 1.6, a.y + 0.62, a.z - fz * pull - fx * 1.6);
         this.target.set(a.x + fx * 1.6, a.y + 0.44, a.z + fz * 1.6);
         lens = 61;
@@ -323,7 +545,7 @@ export class CameraDirector {
           a.z - fx * 2.25 * this.detailSide + fz * 0.64,
         );
         this.target.set(a.x + 0.35 * fx, a.y + 0.38, a.z + 0.35 * fz);
-        if (portrait) {
+        if (portrait || !owner.ai) {
           this.target.set(x, 0.5 + y * 0.5, z);
           this.position.y += 0.75;
           fit = true;
@@ -335,16 +557,58 @@ export class CameraDirector {
         const angle = this.orbit + this.age * (this.reducedMotion ? 0.09 : 0.65);
         this.position.set(x + Math.sin(angle) * 4.2, 1.35 + y * 0.5, z + Math.cos(angle) * 4.2);
         lens = 55;
+        radius = 1.23;
         fit = true;
         break;
       }
       case 'SUPER_CLASH_AERIAL':
-        this.position.set(x + 0.3, 7.9 + y + d * 0.24, z + 1.8);
-        lens = 53;
-        fit = true;
-        break;
       case 'FINISHER_CINEMATIC': {
+        const showdown = this.shot === 'SUPER_CLASH_AERIAL';
+        if (!dramatic || (showdown && showdownProgress(a) < 0)) {
+          this.position.set(x + 2.4, 4.9 + y + d * 0.27, z + 6.1);
+          this.target.y = y * 0.65 + 1.18;
+          lens = 51;
+          fit = true;
+          break;
+        }
+        if (showdown || (a.phase && cue(a))) {
+          this.rig.frame(
+            this.position,
+            this.target,
+            this.base,
+            this.camera.aspect,
+            a,
+            b,
+            showdown,
+            this.cut,
+          );
+          this.cut = this.rig.cut;
+          // A player defending an incoming charge must still see their own
+          // line. Reserve isolated attacking shots for spectators and times
+          // when steering has already committed to the cinematic trajectory.
+          fit = this.rig.pair || (!showdown && !owner.ai && a !== owner);
+          lens = this.rig.lens;
+          radius = 1.28;
+          spring = 13;
+          break;
+        }
+        const pattern = signatureDefinition(a)?.pattern;
+        if (
+          (pattern === 'saw' ||
+            pattern === 'inferno' ||
+            pattern === 'tornado' ||
+            pattern === 'gale' ||
+            pattern === 'quake') &&
+          this.stage === 'APEX'
+        ) {
+          // Let the circular track read as a circle before the approach.
+          this.position.set(x + 0.1, y + 5.8 + d * 0.42, z + 2.2);
+          lens = 50;
+          fit = true;
+          break;
+        }
         if (this.stage === 'WINDUP' || this.stage === 'CALLOUT') {
+          fit = !owner.ai && a !== owner;
           this.position.set(
             a.x + fz * 2.9 * this.detailSide + fx,
             a.y + 0.79,
@@ -377,31 +641,55 @@ export class CameraDirector {
           a.z - (a.z / len) * 3.6 - (a.x / len) * 1.4,
         );
         this.target.set(a.x, a.y + 0.55, a.z);
+        fit = !owner.ai && a !== owner;
         lens = 54;
         break;
       }
       case 'ZENITH_FLOODLIGHT_KO': {
-        const u = clamp01(this.age / 1.05);
+        const u = clamp01(this.age / KO_HOLD);
+        const distance = Math.max(4, 3.1 / this.camera.aspect) + u * 0.44;
+        this.cue.x = a.x;
+        this.cue.y = Math.max(0, a.y);
+        this.cue.z = a.z;
+        this.cue.u = u;
         this.position.set(
-          a.x + Math.sin(this.koAngle) * (3.05 + u * 0.7),
-          Math.max(0.19, a.y * 0.29 + 0.13),
-          a.z + Math.cos(this.koAngle) * (3.05 + u * 0.7),
+          a.x + Math.sin(this.koAngle) * distance,
+          Math.max(0.25, a.y * 0.35 + 0.13),
+          a.z + Math.cos(this.koAngle) * distance,
         );
-        this.target.set(a.x, Math.max(0.65, a.y + 0.42) + Math.sin(Math.PI * u) * 1.25, a.z);
+        this.target.set(a.x, Math.max(0.65, a.y + 0.42) + Math.sin(Math.PI * u) * 0.44, a.z);
         lens = 60 - 9 * u;
         spring = 9;
         break;
       }
       case 'VICTORY_HERO_SKID': {
-        const yaw = a.yaw + 0.74 - this.age * 0.13;
-        this.position.set(a.x + Math.sin(yaw) * 4.5, a.y + 1.35, a.z + Math.cos(yaw) * 4.5);
-        this.target.set(a.x, a.y + 0.47, a.z);
-        lens = 42;
+        const distance = Math.max(4.45, 4.55 / this.camera.aspect);
+        if (this.cut) this.heroAngle = winnerAngle(w, a, distance);
+        const push = dramatic ? clamp01(this.age / 1.35) : 0;
+        const yaw = this.heroAngle - push * 0.14;
+        const pull = distance * (1.08 - push * 0.08);
+        this.position.set(
+          a.x + Math.sin(yaw) * pull,
+          a.y + 0.47 + pull * 0.32,
+          a.z + Math.cos(yaw) * pull,
+        );
+        this.target.set(a.x, a.y + 0.4, a.z);
+        lens = 44;
+        spring = 15;
         break;
       }
     }
-    this.position.y = Math.max(this.position.y, bankHeight(this.position.x, this.position.z) + 0.13);
-    if (fit) fitSubjects(this.position, this.target, lens, this.camera.aspect, framed, 1.65);
+    this.reverseShot = reverse;
+    // Leave space above the axle for the short spirit response. Preserve
+    // the viewing axis through the break instead of cutting mid-impact.
+    if (dramatic && fit && (a.echo || b.echo) && !a.phase && !b.phase) {
+      const remaining = Math.max(a.echo, b.echo);
+      const lift = Math.min(1, remaining * 3.5);
+      this.target.y += 0.32 * lift;
+      radius = Math.max(radius, 1.25 + 0.54 * lift);
+    }
+    if (!wide) clearSightline(this.position, this.target, w);
+    if (fit) fitSubjects(this.position, this.target, lens, this.camera.aspect, framed, radius);
     const weight = this.cut ? 1 : -Math.expm1(-spring * dt);
     this.cut = false;
     this.look.lerp(this.target, weight);
@@ -411,12 +699,24 @@ export class CameraDirector {
     // Pull straight back just enough to keep the competitors in frame.
     if (fit) fitSubjects(this.base, this.look, this.lens, this.camera.aspect, framed, 1.12);
     this.camera.position.copy(this.base);
+    // After a cut, smoothing and the portrait fit can pull even a wide
+    // lens outside the bank. Recheck the actual eye, including both axles.
+    clearSightline(this.camera.position, this.look, w);
+    if (fit && !replay) {
+      for (const subject of framed) {
+        this.target.set(subject.x, subject.y + 0.18, subject.z);
+        clearSightline(this.camera.position, this.target, w);
+      }
+    }
     if (!this.reducedMotion && this.mode !== 'TACTICAL')
       this.camera.position.addScaledVector(this.impulse, Math.sin(this.clock * 58));
     this.impulse.multiplyScalar(Math.exp(-10 * dt));
+    const fov = this.lens - (this.reducedMotion || this.mode === 'TACTICAL' ? 0 : this.lensImpulse);
+    if (replay) this.replayLens.protect(this.camera.position, this.look, fov, this.camera.aspect, w);
     this.camera.lookAt(this.look);
-    if (Math.abs(this.lens - this.camera.fov) > 0.01) {
-      this.camera.fov = this.lens;
+    this.lensImpulse *= Math.exp(-13 * dt);
+    if (Math.abs(fov - this.camera.fov) > 0.01) {
+      this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
     this.camera.updateMatrixWorld();

@@ -1,3 +1,5 @@
+import { asset, BADGES } from "../render/assetManifest.ts";
+
 !(function (e) {
   "use strict";
   const t = (e) => document.getElementById(e),
@@ -240,10 +242,19 @@
             .forEach((t, s) => t.classList.toggle("won", e.wins[1] > s)),
           (t("roundNo").textContent = "Round " + e.round));
       },
-      announce(e, s, n, o) {
+      flashPerfect() {
+        const prompt = t("launchPrompt");
+        if (!prompt) return;
+        prompt.append(asset(BADGES.perfectLaunch));
+        prompt.classList.add("perfect-flash");
+        clearTimeout(this._flash);
+        this._flash = setTimeout(() => prompt.classList.remove("perfect-flash"), 830);
+      },
+      announce(e, s, n, o, reason) {
         const r = t("announce");
         ((r.className = o || ""),
           (r.innerHTML = e + (s ? `<small>${s}</small>` : "")),
+          reason === "ringout" && r.prepend(asset(BADGES.ringOut)),
           r.offsetWidth,
           r.classList.add("on"),
           clearTimeout(this._an),
@@ -308,6 +319,8 @@
           n.style.setProperty("--vx", s < 0 ? "0%" : "100%"));
       },
       clearMoments() {
+        clearTimeout(this._flash);
+        t("launchPrompt")?.classList.remove("perfect-flash");
         for (const e of [
           "announce",
           "call0",

@@ -1,7 +1,9 @@
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-// Tokyo Circuit. All venue graphics are drawn here, in the same coordinate system
-// as the arena's collision boundaries. No remote textures or photomaps are used.
+import { asset, MURALS } from "./assetManifest.ts";
+import { CrestIgnition, stadiumLED } from "./venueEffects.ts";
+
+// Classic keeps its original geometry, race markings and collision boundaries.
 (function (GC, T) {
   "use strict";
   const TAU = Math.PI * 2;
@@ -58,7 +60,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
     }
     ctx.restore();
   }
-  function deckPrint(arena = GC.Phys.Arena) {
+  function deckPrint(arena, mural) {
     const aR = arena.R || R,
       aEdge = aR + 0.18,
       aGaps = arena.gaps || gaps,
@@ -196,6 +198,11 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
         }
         ctx.restore();
       });
+      ctx.save();
+      ctx.globalAlpha = theme === "caldera" ? 0.9 : 0.72;
+      const radius = 5.15 * unit;
+      ctx.drawImage(mural, -radius, -radius, radius * 2, radius * 2);
+      ctx.restore();
       for (const pl of pillars) {
         ctx.save();
         ctx.translate(pl.x * unit, pl.z * unit);
@@ -223,16 +230,6 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
         ctx.fillRect(-27, -83, 7, 165);
         ctx.restore();
       }
-      ctx.save();
-      ctx.rotate(-0.08);
-      ctx.transform(1, 0, -0.14, 1, 0, 0);
-      ctx.scale(1.46, 1.46);
-      bars(ctx, -95, -6, 1.05, theme === "caldera" ? "#ff8f3a" : red);
-      ctx.fillStyle = theme === "tokyo" ? ink : "#eef4fa";
-      label(ctx, "GMC", 29, -5, 76);
-      ctx.fillStyle = theme === "tokyo" ? "#495952" : "#bfc8d4";
-      label(ctx, "GEAR MASTERS CUP", 0, 40, 17);
-      ctx.restore();
       const titleLabel =
         theme === "caldera"
           ? "CALDERA  BOWL"
@@ -305,28 +302,6 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
     material.side = T.DoubleSide;
     return cylinder(scene, radius, radius, height, y, material, 96, true);
   }
-  function championshipStrip() {
-    const map = paint(2048, 96, (ctx, w, h) => {
-      ctx.fillStyle = ink;
-      ctx.fillRect(0, 0, w, h);
-      bars(ctx, 58, 47, 1.18, "#ffa746");
-      ctx.fillStyle = ivory;
-      label(ctx, "GEAR MASTERS CUP", 113, 49, 50, "left");
-      ctx.fillStyle = blue;
-      ctx.fillRect(688, 0, 600, h);
-      ctx.fillStyle = ivory;
-      label(ctx, "TOKYO  CIRCUIT", 980, 49, 49);
-      ctx.fillStyle = ivory;
-      ctx.fillRect(1288, 0, 760, h);
-      ctx.fillStyle = ink;
-      label(ctx, "MOTOR SPORT DIVISION", 1668, 51, 43);
-      ctx.fillStyle = red;
-      ctx.fillRect(1300, 12, 8, 72);
-    });
-    map.wrapS = T.RepeatWrapping;
-    map.repeat.x = -7;
-    return map;
-  }
   function crowdMap(tier) {
     const map = paint(1024, 256, (ctx, w, h) => {
       const rand = random(791 + tier);
@@ -393,8 +368,16 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
         antialias: !this.hi,
         powerPreference: "high-performance",
       });
+      // Software WebGL has no accelerated bloom or MSAA. Disable the
+      // expensive full-screen passes before allocating render targets.
+      const gl = this.renderer.getContext();
+      const debug = gl.getExtension("WEBGL_debug_renderer_info");
+      const fallback = debug && /SwiftShader|llvmpipe/i.test(
+        gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),
+      );
+      if (fallback) this.hi = false;
       this.renderer.setPixelRatio(
-        Math.min(devicePixelRatio || 1, this.hi ? 1.65 : 1.1),
+        Math.min(devicePixelRatio || 1, fallback ? 0.66 : this.hi ? 1.65 : 1.1),
       );
       this.renderer.outputColorSpace = T.SRGBColorSpace;
       this.renderer.toneMapping = this.hi
@@ -542,6 +525,8 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
       }
     }
     clearArenaDeck() {
+      this.detachMural?.();
+      this.crest?.reset();
       const geos = new Set();
       const mats = new Set();
       const texs = new Set();
@@ -581,8 +566,16 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
         aHalf = arena.half ?? half,
         theme = arena.theme || arena.id || "tokyo",
         pillars = arena.pillars || [];
-      const map = deckPrint(arena);
-      if (!this.deckMat) this.deckMat = steel(0xbab5a5, 0.15, 0.77);
+      const mural = asset(MURALS[GC.ARENAS[arena.id].mural]);
+      const map = deckPrint(arena, mural);
+      const repaint = () => {
+        const fresh = deckPrint(arena, mural);
+        map.image = fresh.image;
+        map.needsUpdate = true;
+        fresh.dispose();
+      };
+      mural.addEventListener("assetready", repaint);
+      this.detachMural = () => mural.removeEventListener("assetready", repaint);
       this.deckMat.map = map;
       this.deckMat.needsUpdate = true;
       const surface = new T.Mesh(new T.CircleGeometry(aEdge, 96), this.deckMat);
@@ -686,6 +679,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
     buildFloor() {
       const scene = this.scene;
       this.deckMat = steel(0xbab5a5, 0.15, 0.77);
+      this.crest = new CrestIgnition(this.deckMat);
       this.buildArenaDeck();
       const black = steel(0x182632, 0.3, 0.58);
       cylinder(scene, 6.2, 7.1, 4.2, -4.5, black);
@@ -747,20 +741,13 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
       );
       tribune.material.side = T.DoubleSide;
       scene.add(tribune);
-      band(
-        scene,
-        17.97,
-        0.16,
-        1.06,
-        flat(0xffffff, { map: championshipStrip() }),
-      );
-      band(
-        scene,
-        36.7,
-        13.1,
-        1.4,
-        flat(0xffffff, { map: championshipStrip() }),
-      );
+      // Negative repeats orient the 8:1 artwork for the inside of a cylinder.
+      this.fascias = [];
+      for (const [radius, y, height] of [[17.97, 0.16, 1.06], [36.7, 13.1, 1.4]]) {
+        const led = stadiumLED(-Math.round((TAU * radius) / (8 * height)));
+        this.fascias.push(led);
+        band(scene, radius, y, height, led.material);
+      }
       // The roof has a clear central opening for the overhead camera.
       const roof = new T.Mesh(
         new T.RingGeometry(25, 40, 96),
@@ -953,6 +940,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
     }
     scoreboard(match) {
       if (!match || !match.f) return;
+      if (match.bindTime >= 0.12) this.ignite();
       const t = Math.ceil(match.timeLeft),
         r = match.roundResult;
       const powering = match.f.find((f) => f.sp),
@@ -986,12 +974,17 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
         GC.Audio?.cheer(0.13);
       }
     }
+    ignite() {
+      if (GC.ARENAS[this.arenaId]?.mural === "manganji") this.crest.strike();
+    }
     cheer(amount) {
       this.excite = Math.min(1.6, this.excite + amount);
     }
     update(dt) {
       this.time += dt;
       this.excite = Math.max(0, this.excite - dt * 0.46);
+      this.crest.update(dt, false);
+      for (const led of this.fascias) led.update(dt, this.excite);
       this.pressUniforms.clock.value = this.time;
       this.pressUniforms.energy.value = this.excite;
       this.pressFlashes.visible = this.excite > 0.24 && !this.reducedMotion;

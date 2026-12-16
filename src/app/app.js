@@ -167,6 +167,7 @@
         let bonus;
         if (dist <= 0.085) {
           bonus = { speedMul: 1.14, special: 25, angleOff, grade: "PERFECT" };
+          t.UI.flashPerfect();
           t.UI.announce("PERFECT LAUNCH!", "+25% Special · High Boost", 900, "parry");
           this.stage.postfx?.pulse(0.65);
           t.Haptics?.play("finisher");
@@ -939,6 +940,7 @@
             ((t.Save.data.coach.release = !0), t.Save.write()),
           this.bindViews(),
           (this.state = "fight"),
+          t.UI.syncDeck?.(),
           this.applyLaunchBonus(),
           this.coachIntro());
       },
@@ -1203,7 +1205,8 @@
                 t.Audio.cheer(0.25)),
               this.riT > 1.6 &&
                 ((this.state = "fight"),
-                this.applyLaunchBonus(),
+                t.UI.syncDeck?.(),
+          this.applyLaunchBonus(),
                 this.coachIntro()),
               this.renderViews(e),
               this.frameCam(e, h),
@@ -1342,7 +1345,7 @@
               ? `${i.def.name} lost its ${t.UI.PART[e.part]}`
               : `${a.def.name} takes round ${e.round}`
             : "Nobody scores this round";
-        if ((t.UI.announce(h, o, 2400, "ko"), a)) {
+        if ((t.UI.announce(h, o, 2400, "ko", e.reason), a)) {
           const t = this.bayOf(a.side),
             e = this.bayOf(i.side);
           t?.react(1);
@@ -1474,6 +1477,7 @@
           const i = null != e.who ? s.f[e.who] : null;
           switch (e.type) {
             case "lock":
+              this.stage.ignite();
               h.set(e.x, 0.34, e.z);
               a.sparks(h, 9, 0xffd58a, 2.5);
               if (o) {
@@ -1486,6 +1490,7 @@
               a.smoke(h, 0x9a9389, 0.55);
               break;
             case "impact": {
+              if (e.dmg >= 9) this.stage.ignite();
               h.set(e.x, 0.45, e.z);
               const i = s.f[e.attacker],
                 defIdx = 1 - e.attacker,

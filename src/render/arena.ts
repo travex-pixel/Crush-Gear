@@ -24,6 +24,7 @@ import {
   BLOCK_HEIGHT,
 } from '../sim/data/hazards.ts';
 import { asset } from './assetManifest.ts';
+import { CrestIgnition, stadiumLED } from './venueEffects.ts';
 import { VenueBatch } from './venueBatch.ts';
 
 const TAU = Math.PI * 2,
@@ -56,7 +57,7 @@ const palettes: Record<string, Palette> = {
     paper: '#d44c32',
   },
   manganji: {
-    sky: 0x20273f,
+    sky: 0x432536,
     ground: 0x343846,
     frame: 0x282f40,
     steel: 0x5f6371,
@@ -287,84 +288,14 @@ function deckArt(arena: Arena, colors: Palette) {
     c.fillText(label, 0, 0);
     c.restore();
   }
-  if (arena.id === 'manganji') {
-    c.save();
-    c.translate(0, -0.1);
-    c.fillStyle = colors.paper;
-    for (let i = 0; i < 19; i++) {
-      const a = (i / 19) * TAU,
-        r = 2.05,
-        flame = 0.18 + 0.3 * rand();
-      c.save();
-      c.rotate(a);
-      c.beginPath();
-      c.moveTo(-0.28, r);
-      c.quadraticCurveTo(-0.5, r + flame, 0.1, r + flame + 0.25);
-      c.lineTo(0.06, r + flame * 0.22);
-      c.quadraticCurveTo(0.3, r + 0.32, 0.43, r);
-      c.fill();
-      c.restore();
-    }
-    c.beginPath();
-    c.arc(0, 0, 2.1, 0, TAU);
-    c.fill();
-    c.restore();
-    // Vector brush construction keeps the 覇 seal legible on hosts without CJK fonts.
-    c.save();
-    c.translate(-1.53, -1.68);
-    c.scale(0.031, 0.031);
-    c.fillStyle = '#f7dc99';
-    const strokes = [
-      [6, 5, 90, 6],
-      [12, 18, 78, 6],
-      [12, 19, 6, 19],
-      [85, 18, 6, 20],
-      [38, 18, 5, 19],
-      [61, 18, 5, 19],
-      [12, 34, 78, 6],
-      [5, 47, 50, 6],
-      [16, 43, 5, 20],
-      [39, 43, 5, 20],
-      [14, 57, 31, 5],
-      [10, 67, 39, 5],
-      [10, 67, 5, 14],
-      [43, 67, 5, 14],
-      [10, 78, 38, 5],
-      [5, 88, 48, 5],
-      [25, 60, 7, 43],
-      [61, 46, 32, 6],
-      [62, 47, 6, 40],
-      [87, 47, 6, 53],
-      [63, 64, 28, 5],
-      [62, 80, 30, 5],
-      [80, 97, 13, 6],
-    ];
-    for (const [x, y, w, h] of strokes) c.fillRect(x, y, w, h);
-    c.beginPath();
-    c.moveTo(62, 81);
-    c.lineTo(67, 83);
-    c.lineTo(59, 101);
-    c.lineTo(52, 104);
-    c.fill();
-    c.restore();
-  } else if (arena.id === 'tobita') {
-    c.save();
-    c.translate(-2.23, -0.1);
-    c.transform(1, 0, -0.34, 1, 0, 0);
-    c.fillStyle = colors.paper;
-    for (let i = 0; i < 3; i++) c.fillRect(i * 0.5, -0.67, 0.31, 1.3);
-    c.restore();
-    text('TOBITA', 0.85, -0.1, 1.4, colors.ink);
-    text('GEAR FIGHT CLUB', 0, 0.95, 0.34, colors.paper);
-  } else if (arena.id === 'illusion') {
-    for (let i = 0; i < 5; i++) {
-      c.save();
-      c.rotate(0.24 + i * 0.09);
-      c.strokeStyle = i % 2 === 0 ? colors.paper : colors.ink;
-      c.lineWidth = 0.085;
-      c.strokeRect(-1.2 - i * 0.22, -1.2 - i * 0.22, 2.4 + i * 0.44, 2.4 + i * 0.44);
-      c.restore();
-    }
+  // A single alpha composite in *metres* keeps each 1:1 print square even
+  // though the deck canvas and track have slightly different aspect ratios.
+  const radius = arena.block ? 5.9 : 5.15;
+  c.save();
+  c.globalAlpha = arena.id === 'manganji' ? 0.9 : 0.72;
+  c.drawImage(asset(arena.mural), -radius, -radius, 2 * radius, 2 * radius);
+  c.restore();
+  if (arena.id === 'illusion') {
     for (const p of bumpers) {
       c.beginPath();
       c.arc(p.x, p.z, BUMPER_RADIUS + 0.21, 0, TAU);
@@ -372,13 +303,7 @@ function deckArt(arena: Arena, colors: Palette) {
       c.strokeStyle = colors.paper;
       c.stroke();
     }
-  } else if (arena.id === 'asia') {
-    c.save();
-    c.globalAlpha = 0.5;
-    c.drawImage(asset('spirit-dragon-king'), -6.45, -1.64, 3.6, 3.6);
-    c.drawImage(asset('spirit-tiger-paw'), 2.8, -1.68, 3.6, 3.6);
-    c.restore();
-  } else {
+  } else if (arena.id === 'world') {
     for (const strip of speedStrips) {
       c.save();
       c.translate(strip.x, strip.z);
@@ -407,10 +332,73 @@ function deckArt(arena: Arena, colors: Palette) {
     text(venue, 0, 5.99, 0.4, colors.ink);
     c.restore();
   }
-  const tex = new T.CanvasTexture(canvas);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
+  return canvas;
+}
+
+// Side signage uses a square crest plus a venue wordmark in the 4:1 frame.
+function venueSign(arena: Arena, colors: Palette) {
+  const sign = document.createElement('canvas');
+  sign.width = 1024;
+  sign.height = 256;
+  const c = sign.getContext('2d')!;
+  const names: Record<string, [string, string]> = {
+    tobita: ['TOBITA CLUB', 'HOME RING'],
+    manganji: ['MANGANJI', 'TOWER ROOFTOP'],
+    illusion: ['ILLUSION CUP', 'OBSTACLE RING'],
+    asia: ['ASIA CUP', 'CHAMPIONSHIP RING'],
+    world: ['WORLD CUP', 'FINALS DOME'],
+  };
+  const [venue, subtitle] = names[arena.id];
+  c.fillStyle = new T.Color(colors.frame).getStyle();
+  c.fillRect(0, 0, 1024, 256);
+  c.fillStyle = colors.deck;
+  c.beginPath();
+  c.moveTo(0, 0);
+  c.lineTo(315, 0);
+  c.lineTo(235, 256);
+  c.lineTo(0, 256);
+  c.fill();
+  c.drawImage(asset(arena.mural), 10, 6, 244, 244);
+  c.transform(1, 0, -0.25, 1, 0, 0);
+  c.fillStyle = new T.Color(colors.accent).getStyle();
+  c.fillRect(310, 0, 11, 256);
+  c.fillRect(330, 0, 5, 256);
+  for (let i = 0; i < 4; i++) c.fillRect(936 + 24 * i, 182, 16, 31);
+  c.fillStyle = '#fffaf0';
+  c.font = '900 116px "Barlow Condensed",sans-serif';
+  c.fillText(venue, 367, 143, 653);
+  c.fillStyle = colors.deck;
+  c.font = '800 39px "Barlow Condensed",sans-serif';
+  c.fillText(subtitle, 375, 211, 542);
+  return sign;
+}
+
+// 12 inward-facing, flush-mounted displays surround the ring. Each panel
+// receives exactly one 8:1 tile, so the UV scroll stays in sync at the seams.
+function perimeter(ribbon: VenueBatch, structure: VenueBatch, p: Palette) {
+  const width = S * 2;
+  const delta = Math.PI / 5;
+  const r = S / Math.tan(delta / 2);
+  function segment(x: number, z: number, yaw: number) {
+    ribbon.panel(x, 1.17, z, width - 0.08, (width - 0.08) / 8, yaw);
+    structure.box(
+      x - Math.sin(yaw) * 0.13,
+      0.41,
+      z - Math.cos(yaw) * 0.13,
+      width,
+      2.66,
+      0.2,
+      p.frame,
+      yaw,
+    );
+  }
+  for (const sign of [-1, 1]) {
+    segment(0, r * sign, sign < 0 ? 0 : Math.PI);
+    for (let i = -2; i <= 2; i++) {
+      const a = i * delta + (sign < 0 ? Math.PI : 0);
+      segment(sign * S + r * Math.cos(a), r * Math.sin(a), -Math.PI / 2 - a);
+    }
+  }
 }
 
 // Stadium cutaway: remove only the near-side architecture that can sit between
@@ -694,7 +682,7 @@ function stageHall(s: VenueBatch, l: VenueBatch, p: Palette, id: string) {
 }
 
 let lightBox: T.DataTexture | undefined;
-function studioLighting() {
+export function studioLighting() {
   if (lightBox) return lightBox;
   // Strip softboxes form long moving highlights on the chrome weapons and hubs.
   // sRGB pixels, converted to radiance by Three's environment prefilter.
@@ -721,7 +709,8 @@ function studioLighting() {
 
 function crowdTexture(p: Palette) {
   const c = document.createElement('canvas');
-  c.width = 512;
+  // Four different sections share one strip. Stagger sections each row.
+  c.width = 2048;
   c.height = 96;
   const g = c.getContext('2d')!,
     r = seeded(479);
@@ -734,7 +723,7 @@ function crowdTexture(p: Palette) {
     '#8a8794',
     new T.Color(p.accent).getStyle(),
   ];
-  for (let i = 0; i < 19; i++) {
+  for (let i = 0; i < 19 * 4; i++) {
     const x = ((i + 0.5) * 512) / 19,
       y = 15 + r() * 13,
       coat = coats[Math.floor(r() * coats.length)];
@@ -753,13 +742,21 @@ function crowdTexture(p: Palette) {
     g.beginPath();
     g.ellipse(x, y + 4, 7.1, 6.5, 0, Math.PI, TAU);
     g.fill();
-    if (i % 5 === 0) {
+    if (r() < 0.29) {
       g.strokeStyle = coat;
       g.lineWidth = 4.5;
       g.beginPath();
       g.moveTo(x + 6, y + 27);
       g.lineTo(x + 12, y - 5);
       g.stroke();
+      if (r() > 0.35) {
+        g.strokeStyle = i % 2 ? '#79eeff' : '#ffb746';
+        g.lineWidth = 2.6;
+        g.beginPath();
+        g.moveTo(x + 12, y - 5);
+        g.lineTo(x + 7, y - 15);
+        g.stroke();
+      }
     }
     g.lineWidth = 1.7;
     g.strokeStyle = 'rgba(20,25,34,.45)';
@@ -773,6 +770,19 @@ function crowdTexture(p: Palette) {
   return tex;
 }
 
+const reactions: Partial<Record<SimEvent['type'], string>> = {
+  go: 'GEAR FIGHT',
+  perfect: 'PERFECT LAUNCH',
+  counter: 'COUNTER',
+  ko: 'KNOCKOUT',
+  win: 'WINNER',
+  clash: 'WEAPON LOCK',
+  'super-clash': 'SUPER CLASH',
+  recover: 'RECOVERY',
+  rim: 'RING DANGER',
+  save: 'RIM SAVE',
+};
+
 export class Stadium {
   private scene: T.Scene;
   private group = new T.Group();
@@ -780,8 +790,12 @@ export class Stadium {
   private detach: (() => void)[] = [];
   private scoreboard: HTMLCanvasElement;
   private boardMap: T.CanvasTexture;
-  private ribbonMap?: T.CanvasTexture;
-  private boardKey = '';
+  private ribbon = stadiumLED();
+  private crest?: CrestIgnition;
+  private nextBoard = 0;
+  get ignition() {
+    return this.crest?.intensity ?? 0;
+  }
   private energy = 0;
   private lastEvent = '';
   private eventUntil = 0;
@@ -809,25 +823,25 @@ export class Stadium {
     const key = new T.DirectionalLight(p.light, day ? 2.5 : 2.85);
     key.position.set(-4, 12, 7);
     this.group.add(key);
-    const rim = new T.DirectionalLight(id === 'illusion' ? 0xe0abfc : 0xaccdff, 1.7);
+    const rim = new T.DirectionalLight(roof ? 0xff7950 : id === 'illusion' ? 0xe0abfc : 0xaccdff, 1.7);
     rim.position.set(7, 4, -11);
     this.group.add(rim);
-    const deck = deckArt(arena, p);
-    this.textures.push(deck);
-    if (id === 'asia') {
-      // The two floor prints also follow asynchronously supplied artist emblems.
-      const repaint = () => {
-        const replacement = deckArt(arena, p);
-        deck.image = replacement.image;
-        deck.needsUpdate = true;
-        replacement.dispose();
-      };
-      for (const stem of ['spirit-dragon-king', 'spirit-tiger-paw']) {
-        const emblem = asset(stem);
-        emblem.addEventListener('assetready', repaint);
-        this.detach.push(() => emblem.removeEventListener('assetready', repaint));
-      }
+    const deck = new T.CanvasTexture(deckArt(arena, p));
+    const signMap = new T.CanvasTexture(venueSign(arena, p));
+    for (const texture of [deck, signMap]) {
+      texture.colorSpace = T.SRGBColorSpace;
+      texture.anisotropy = 4;
     }
+    this.textures.push(deck, signMap, this.ribbon.map);
+    const emblem = asset(arena.mural);
+    const repaint = () => {
+      deck.image = deckArt(arena, p);
+      signMap.image = venueSign(arena, p);
+      deck.needsUpdate = true;
+      signMap.needsUpdate = true;
+    };
+    emblem.addEventListener('assetready', repaint);
+    this.detach.push(() => emblem.removeEventListener('assetready', repaint));
     const surface = new T.Mesh(
       ridingSurface(),
       new T.MeshStandardMaterial({
@@ -837,6 +851,7 @@ export class Stadium {
         envMapIntensity: 0.3,
       }),
     );
+    if (roof) this.crest = new CrestIgnition(surface.material);
     surface.name = 'Continuous bank and flat racing surface';
     this.group.add(surface);
     const solid = new VenueBatch(),
@@ -875,32 +890,33 @@ export class Stadium {
       boards.panel(bx - sign * 0.22, 4.15, 0, 8.28, 2.58, yaw);
       for (const zz of [-3.5, 3.5]) solid.box(bx, 1.38, zz, 0.3, 3.0, 0.22, p.steel);
     }
-    const sections = day ? 12 : roof ? 12 : 24,
-      rows = day ? 2 : roof ? 1 : id === 'world' ? 6 : 4;
+    perimeter(ribbon, solid, p);
+    const sections = roof ? 0 : day ? 12 : 24,
+      rows = day ? 2 : id === 'world' ? 6 : 4;
     for (let i = 0; i < sections; i++) {
       const a = ((i + 0.5) * TAU) / sections,
         nx = Math.cos(a),
         nz = Math.sin(a),
         yaw = -Math.PI / 2 - a;
-      if (day || roof) {
+      if (day) {
         if (Math.abs(nz) < 0.52) continue;
-        const z = Math.sign(nz) * (roof ? 13.65 : 12.85),
-          x = nx * (roof ? 18 : 16);
+        const z = Math.sign(nz) * 12.85,
+          x = nx * 16;
         if (Math.abs(x) < 4) continue;
-        ribbon.panel(x, 0.65, z, 5.7, 0.85, nz < 0 ? 0 : Math.PI);
-        if (day)
-          for (let j = 0; j < rows; j++)
-            spectators.panel(
-              x,
-              1.25 + j * 0.5,
-              z + Math.sign(z) * (1.2 + j * 0.85),
-              5.8,
-              1.0,
-              nz < 0 ? 0 : Math.PI,
-            );
+        for (let j = 0; j < rows; j++)
+          spectators.panel(
+            x,
+            1.25 + j * 0.5,
+            z + Math.sign(z) * (1.2 + j * 0.85),
+            5.8,
+            1.0,
+            nz < 0 ? 0 : Math.PI,
+            0xffffff,
+            (i + j) % 4,
+            4,
+          );
       } else {
         const r = id === 'world' ? 23 : 20;
-        ribbon.panel(nx * r, 0.3, nz * r, ((r * TAU) / sections) * 0.96, 0.86, yaw);
         for (let j = 0; j < rows; j++) {
           const rowRadius = r + 0.82 + j * 1.14;
           spectators.panel(
@@ -910,6 +926,9 @@ export class Stadium {
             ((TAU * rowRadius) / sections) * 0.91,
             1.13,
             yaw,
+            0xffffff,
+            (i + j) % 4,
+            4,
           );
         }
       }
@@ -955,8 +974,13 @@ export class Stadium {
         'Illuminated trim and flood banks',
       ),
     );
-    this.group.add(murals.finish(this.artMaterial(arena.mural), 'Venue murals'));
-    this.group.add(ribbon.finish(this.artMaterial('banner-stadium-led'), 'Perimeter LED fascia'));
+    this.group.add(
+      murals.finish(
+        clearSightline(new T.MeshBasicMaterial({ map: signMap, toneMapped: false })),
+        'Venue murals',
+      ),
+    );
+    this.group.add(ribbon.finish(clearSightline(this.ribbon.material), 'Perimeter LED fascia'));
     this.scoreboard = document.createElement('canvas');
     this.scoreboard.width = 768;
     this.scoreboard.height = 224;
@@ -993,21 +1017,6 @@ export class Stadium {
       this.group.add(spectators.finish(clearSightline(cloth), 'Spectator sections'));
     }
     if (id === 'illusion') this.buildObstacles(p);
-  }
-  private artMaterial(stem: string) {
-    const canvas = asset(stem);
-    const map = new T.CanvasTexture(canvas);
-    map.colorSpace = T.SRGBColorSpace;
-    map.anisotropy = 4;
-    if (stem === 'banner-stadium-led') {
-      map.wrapS = T.RepeatWrapping;
-      this.ribbonMap = map;
-    }
-    const change = () => (map.needsUpdate = true);
-    canvas.addEventListener('assetready', change);
-    this.detach.push(() => canvas.removeEventListener('assetready', change));
-    this.textures.push(map);
-    return clearSightline(new T.MeshBasicMaterial({ map, toneMapped: false }));
   }
   private buildObstacles(p: Palette) {
     const body = new VenueBatch(),
@@ -1069,7 +1078,7 @@ export class Stadium {
     }
     this.pistons.instanceMatrix.needsUpdate = true;
   }
-  private writeBoard(top: string, left: string, right: string, leftData = '', rightData = '') {
+  private writeBoard(top: string, left: string, right: string, world?: World) {
     const c = this.scoreboard.getContext('2d')!,
       w = this.scoreboard.width,
       h = this.scoreboard.height;
@@ -1084,16 +1093,46 @@ export class Stadium {
     c.textAlign = 'left';
     c.textBaseline = 'middle';
     c.fillText(top.toUpperCase(), 30, 42, 704);
-    c.fillStyle = '#ffe7a8';
-    c.font = '900 51px "Barlow Condensed",sans-serif';
-    c.fillText(left, 30, 132, 335);
-    c.fillStyle = '#c1e0ec';
-    c.textAlign = 'right';
-    c.fillText(right, w - 30, 132, 335);
-    c.font = '600 22px monospace';
-    c.fillText(rightData, w - 30, 183, 335);
-    c.textAlign = 'left';
-    c.fillText(leftData, 30, 183, 335);
+    const telemetry = world?.arena.id === 'world';
+    for (let i = 0; i < 2; i++) {
+      const f = world?.fighters[i];
+      const x = i ? w - 30 : 30;
+      c.textAlign = i ? 'right' : 'left';
+      c.fillStyle = i ? '#c1e0ec' : '#ffe7a8';
+      c.font = telemetry
+        ? '900 41px "Barlow Condensed",sans-serif'
+        : '900 51px "Barlow Condensed",sans-serif';
+      c.fillText(i ? right : left, x, telemetry ? 91 : 132, 335);
+      if (!f) continue;
+      c.font = '700 23px monospace';
+      const rpm = Math.round(f.rpm) + ' RPM';
+      if (telemetry) {
+        c.fillText(
+          rpm + '   ' + f.voltage.toFixed(2) + 'V  ' + Math.round(f.battery) + '%',
+          x,
+          131,
+          335,
+        );
+        c.fillStyle = '#fff';
+        c.font = '800 20px "Barlow Condensed",sans-serif';
+        c.fillText(
+          'DAMAGE    WEAPON ' +
+            Math.round(f.weaponDamage) +
+            '%   BODY ' +
+            Math.round(f.bodyDamage) +
+            '%   WHEEL ' +
+            Math.round(f.wheelDamage) +
+            '%',
+          x,
+          164,
+          335,
+        );
+        c.fillStyle = '#ffce45';
+        c.fillRect(i ? w - 365 : 30, 185, Math.round(f.spirit) * 2.2, 9);
+        c.textAlign = 'right';
+        c.fillText('SPIRIT ' + Math.round(f.spirit) + '%', i ? w - 30 : 365, 190, 110);
+      } else c.fillText(rpm, x, 183, 335);
+    }
     this.boardMap.needsUpdate = true;
   }
   update(world: World, dt: number) {
@@ -1101,46 +1140,48 @@ export class Stadium {
     this.energy = Math.max(0, this.energy - dt * 0.7);
     this.audienceTime.value = this.clock;
     this.audienceEnergy.value = this.energy;
-    if (this.ribbonMap) this.ribbonMap.offset.x = (world.time * 0.045) % 1;
+    this.ribbon.update(world.time > 0 ? dt : 0, this.energy);
+    if (this.crest) {
+      let locked = false;
+      for (const f of world.fighters) if (f.clash > 0) locked = true;
+      this.crest.update(dt, locked);
+    }
     this.poseObstacles(world.time);
-    const second = Math.floor(world.time),
-      caption =
+    if (this.clock >= this.nextBoard && world.fighters.length) {
+      const caption =
         this.clock < this.eventUntil ? this.lastEvent : 'ROUND ' + String(world.round).padStart(2, '0');
-    const key = caption + second + world.fighters.length;
-    if (key !== this.boardKey && world.fighters.length) {
-      this.boardKey = key;
+      this.nextBoard = this.clock + (world.arena.id === 'world' ? 0.25 : 0.7);
       const first = world.fighters[0],
         secondGear = world.fighters[1];
       this.writeBoard(
         caption + '    /    ' + world.arena.name,
         first.gear.name.toUpperCase(),
         secondGear?.gear.name.toUpperCase() ?? 'READY',
-        Math.round(first.rpm).toLocaleString('en-US') + ' RPM',
-        secondGear ? Math.round(secondGear.rpm).toLocaleString('en-US') + ' RPM' : '',
+        world,
       );
     }
   }
   event(e: SimEvent) {
-    const response: Record<string, string> = {
-      go: 'GEAR FIGHT',
-      perfect: 'PERFECT LAUNCH',
-      signature: e.text || 'SIGNATURE',
-      counter: 'COUNTER',
-      ko: 'KNOCKOUT',
-      win: 'WINNER',
-      'super-clash': 'SUPER CLASH',
-      recover: 'RECOVERY',
-    };
+    if (e.type === 'launch') {
+      this.energy = this.eventUntil = this.nextBoard = 0;
+      this.crest?.reset();
+      return;
+    }
     if (e.type === 'impact') {
+      if (e.value >= 9) this.crest?.strike();
       this.energy = Math.min(1, this.energy + Math.min(0.5, Math.max(0, e.value) * 0.025));
       return;
     }
-    if (!response[e.type]) return;
+    if (e.type === 'clash' || e.type === 'super-clash') this.crest?.strike();
+    const title = e.type === 'signature' ? e.text || 'SIGNATURE' : reactions[e.type];
+    if (!title) return;
     this.energy = 1;
-    this.lastEvent = response[e.type];
+    this.nextBoard = 0;
+    this.lastEvent = title;
     this.eventUntil = this.clock + 1.7;
   }
   dispose() {
+    this.crest?.reset();
     this.group.removeFromParent();
     this.group.traverse((obj) => {
       if (obj instanceof T.Mesh) {

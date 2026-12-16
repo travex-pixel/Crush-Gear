@@ -1,0 +1,1127 @@
+/* Fight graphics share an upper safe rail, leaving the bowl and lower thumb zones clear. */
+#board,
+#launchBay.dock {
+  --fight-font: 'Barlow Condensed', Impact, sans-serif;
+  --cut: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  --ice: #69dcff;
+  --ink: #08192f;
+  --speed: #ff6058;
+  --gold: #ffda67;
+  --rail: max(var(--left), var(--right), 10px);
+  --base: calc(var(--bottom) + clamp(8px, 2.4vh, 24px));
+  --tile: clamp(75px, 12vw, 132px);
+  --height: clamp(68px, 11vh, 110px);
+  color: white;
+  text-transform: uppercase;
+  touch-action: none;
+  user-select: none;
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+}
+#board button,
+#launchBay.dock button {
+  touch-action: none;
+  pointer-events: auto;
+  text-transform: uppercase;
+  -webkit-touch-callout: none;
+  color: inherit;
+}
+#board svg,
+#launchBay.dock svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+#board button:focus-visible,
+#launchBay.dock button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+}
+#board .fight-bug {
+  position: absolute;
+  inset: calc(var(--top) + 10px) var(--rail) auto;
+  display: grid;
+  grid-template-columns: minmax(0, 375px) minmax(122px, 1fr) minmax(0, 375px);
+  gap: 6px;
+  align-items: start;
+  font: 700 15px/1 var(--fight-font);
+  filter: drop-shadow(0 5px 9px #06162d66);
+}
+#board .fight-plate {
+  --side: var(--ice);
+  --state: #5beabb;
+  padding: 6px 14px 8px 12px;
+  border-top: 3px solid var(--side);
+  border-bottom: 1px solid #97d2fe80;
+  background: linear-gradient(121deg, #052542fa, #07132be8 62%, #09233ddc);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%);
+  display: grid;
+  gap: 4px;
+}
+#board #rightGear {
+  --side: var(--speed);
+  background: linear-gradient(-121deg, #511630f7, #150f23ec 65%, #19162cdb);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  padding-right: 12px;
+  padding-left: 14px;
+}
+#board .fight-name,
+#board .fight-meter,
+#board .fight-live {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+#board .fight-name {
+  justify-content: space-between;
+  white-space: nowrap;
+  margin-bottom: 2px;
+}
+#board .fight-name b {
+  font: italic 900 clamp(17px, 2.15vw, 26px) / 1.05 var(--fight-font);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#board .fight-name small,
+#board .fight-live small {
+  font: 500 11px/1.1 var(--mono);
+  color: #c1d8f1;
+}
+#board .fight-name small {
+  color: var(--side);
+}
+#board #rightGear :is(.fight-name, .fight-meter, .fight-live, .fight-meter i, .fight-live i) {
+  flex-direction: row-reverse;
+}
+#board .fight-meter {
+  color: #dce8ff;
+  font-size: 13px;
+}
+#board .fight-meter span {
+  width: 34px;
+}
+#board .fight-meter i,
+#board .fight-live i {
+  display: flex;
+  flex: 1;
+  height: 8px;
+  background: #030e23;
+  transform: skewX(-17deg);
+  box-shadow: 0 0 0 1px #8da4bf45;
+}
+#board .fight-meter strong {
+  min-width: 31px;
+  text-align: right;
+  color: var(--state);
+}
+#board #rightGear .fight-meter {
+  text-align: right;
+}
+#board #rightGear .fight-meter strong {
+  text-align: left;
+}
+#board .fight-meter u,
+#board .fight-live u {
+  background: var(--state);
+  box-shadow: inset 0 1px 0 #fff7;
+}
+#board .worn {
+  --state: #ffb157;
+}
+#board .critical {
+  --state: #ff4e50;
+}
+#board .fight-spirit {
+  --state: var(--gold);
+}
+#board .charged .fight-spirit u {
+  background: repeating-linear-gradient(100deg, #ffb839, #fff3ab 30px, #ffb839 60px);
+}
+#board .fight-live {
+  gap: 6px;
+}
+#board .fight-live i {
+  --state: #c3e0fb;
+  height: 5px;
+  mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%);
+}
+#board .draining .fight-live i {
+  --state: #ff689c;
+}
+#board .fight-live em {
+  background: var(--side);
+  color: #051627;
+  font: italic 900 12px/1.1 var(--fight-font);
+  padding: 0 5px;
+  transform: skewX(-10deg);
+}
+#board .winding .fight-live em {
+  background: white;
+  box-shadow: 0 0 10px #ff911a;
+}
+#board .fight-readings {
+  width: min(100%, 180px);
+  border-top: 1px solid #94b2cf63;
+  padding: 9px 12px 12px;
+  background: linear-gradient(135deg, #091f3bf7, #051127cf);
+  border-bottom: 2px solid var(--ice);
+  clip-path: var(--cut);
+  grid-column: 1;
+  color: #aec8e3;
+  display: grid;
+  gap: 6px;
+}
+#board .fight-readings:last-child {
+  justify-self: end;
+  grid-column: 3;
+  border-color: var(--speed);
+}
+#board .fight-readings div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#board .fight-readings b {
+  font: 500 12px var(--mono);
+  color: white;
+}
+#board .fight-clock {
+  justify-self: center;
+  text-align: center;
+  background: linear-gradient(#162b48f7, #08152ac7);
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 6px 14px 9px;
+  border-top: 2px solid #fff7d9;
+  border-bottom: 2px solid #9cd3ff7a;
+  clip-path: polygon(0 0, 100% 0, 100% 75%, 88% 100%, 12% 100%, 0 75%);
+}
+#board #boutNo {
+  font: italic 900 15px/1 var(--fight-font);
+  color: #fbe399;
+  letter-spacing: 0.085em;
+}
+#board #clock {
+  font: 500 24px/1 var(--mono);
+  letter-spacing: -0.07em;
+}
+#board #score {
+  font: 700 13px/1 var(--fight-font);
+  letter-spacing: 0.05em;
+  white-space: pre;
+}
+#board .fight-tools {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: var(--base);
+}
+#board .fight-tools button {
+  min-width: 42px;
+  height: 42px;
+  font: 700 14px/1 var(--fight-font);
+  background: #06132ad9;
+  clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px);
+  border: 1px solid #afcdea70;
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+  white-space: nowrap;
+}
+#board .fight-tools button:hover {
+  border-color: var(--ice);
+}
+#board .fight-tools [aria-expanded='true'] {
+  color: var(--ice);
+  border-color: currentColor;
+}
+#board #muteBtn[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  height: 2px;
+  width: 28px;
+  transform: rotate(-50deg);
+  background: #ff735b;
+}
+#board #pauseBtn svg {
+  stroke-width: 4;
+}
+#board #eventTicker {
+  position: absolute;
+  top: auto;
+  bottom: calc(var(--base) + 48px);
+  padding: 4px 16px 5px;
+  font: 700 clamp(13px, 1.6vw, 17px) / 1.06 var(--fight-font);
+  max-width: min(94vw, clamp(180px, 100vw - var(--rail) * 2 - var(--tile) * 4 - 40px, 540px));
+  width: max-content;
+  background: linear-gradient(90deg, #071630aa, #071630f2 25% 75%, #071630aa);
+  border: 0;
+  color: #ffedba;
+  text-wrap: balance;
+}
+#board #tactics {
+  position: absolute;
+  inset: auto var(--rail) var(--base);
+  display: grid;
+  grid-template-columns: var(--tile) var(--tile) 1fr var(--tile) var(--tile);
+  gap: 6px;
+}
+#board #tactics button {
+  --edge: #ff9c26;
+  --tilebase: #642711;
+  --glint: #ffdfa7;
+  width: 100%;
+  height: var(--height);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 4px 2px 5px;
+  gap: 2px;
+  font: 700 16px/1 var(--fight-font);
+  background: linear-gradient(
+    148deg,
+    var(--glint),
+    var(--edge) 38%,
+    var(--tilebase) 62%,
+    var(--edge) 86%,
+    white
+  );
+  clip-path: var(--cut);
+  border: 0;
+  transition: transform 0.1s;
+  transform: none;
+  overflow: hidden;
+}
+#board #tactics button[data-command='spin'] {
+  --edge: #38deff;
+  --tilebase: #00517b;
+  --glint: #b9f9ff;
+}
+#board #tactics button[data-command='surge'] {
+  --edge: #ff495e;
+  --tilebase: #810e34;
+  --glint: #ffd6df;
+  grid-column: 4;
+}
+#board #tactics button[data-command='signature'] {
+  --edge: #ffd041;
+  --tilebase: #825313;
+  --glint: #fff2aa;
+  grid-column: 5;
+}
+#board #tactics button[data-command='signature'].lethal {
+  --edge: #ff503e;
+  --tilebase: #b51429;
+  --glint: #ffe6cd;
+}
+#board #tactics button.lethal small {
+  background: #ffdfc3;
+  color: #78051a;
+  text-shadow: none;
+  padding: 1px 5px;
+}
+#board #tactics button::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  clip-path: var(--cut);
+  background: linear-gradient(161deg, var(--tilebase), var(--ink) 48%, #030c1c 65%, var(--tilebase));
+}
+#board #tactics button[aria-pressed='true']::before,
+#board #tactics button.armed::before {
+  background: linear-gradient(165deg, var(--edge), var(--tilebase) 68%);
+}
+#board #tactics button[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto auto 2px 0;
+  width: 28%;
+  height: 3px;
+  background: white;
+  transform: skew(-35deg);
+}
+#board #tactics button > * {
+  position: relative;
+  pointer-events: none;
+}
+#board #tactics kbd {
+  position: absolute;
+  left: 10%;
+  top: 9%;
+  color: var(--glint);
+  font: 500 12px/1 var(--mono);
+}
+#board #tactics i {
+  display: block;
+  position: relative;
+  height: clamp(20px, 4.3vh, 44px);
+  aspect-ratio: 1;
+  color: var(--edge);
+}
+#board #tactics i::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  background: conic-gradient(#050e239c var(--cool), transparent var(--cool));
+}
+#board #tactics i :is(canvas, svg) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+  stroke: var(--glint);
+  stroke-width: 1.2;
+}
+#board #tactics b {
+  font: italic 900 clamp(15px, 2.05vw, 25px) / 1.05 var(--fight-font);
+  text-shadow: 0 2px 3px #050b1ab0;
+}
+#board #tactics small {
+  font-size: clamp(12px, 1.35vw, 15px);
+  color: var(--glint);
+  letter-spacing: 0.035em;
+}
+#board #tactics .warn small {
+  color: #ff9269;
+}
+#board #tactics button[aria-disabled='true']:not([aria-pressed='true']) {
+  filter: saturate(0.66);
+}
+#board #tactics button:is(.pressed, :active) {
+  transform: scale(0.93);
+  filter: brightness(1.32);
+}
+#launchBay.dock {
+  width: auto;
+  transform: none;
+  padding: 0;
+  gap: 0;
+  background: none;
+  border: 0;
+  display: block;
+  box-shadow: none;
+}
+#launchBay.dock #launchPrompt {
+  position: absolute;
+  left: 50%;
+  top: 36%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(90deg, transparent, #08132fd4 19% 81%, transparent);
+  min-width: min(95vw, 540px);
+  padding: 5px 8px 9px;
+  gap: 8px;
+  font: italic 900 clamp(28px, min(7.4vw, 9vh), 72px) / 1 var(--fight-font);
+  text-align: center;
+  text-shadow:
+    0 0.05em 0 #041022,
+    0 0.09em 0.3em #123663;
+  white-space: nowrap;
+}
+#launchBay #launchPrompt canvas {
+  height: 1.5em;
+  width: 1.5em;
+}
+#launchBay.gold #launchPrompt {
+  color: #ffe078;
+}
+#launchBay.dock .launch-inputs {
+  display: flex;
+  gap: 4px;
+  position: absolute;
+  inset: auto var(--rail) var(--base);
+  max-width: 615px;
+  margin: auto;
+}
+#launchBay.dock button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  background: #07182ded;
+  border: 1px solid #9cd8ff77;
+  clip-path: var(--cut);
+  font: italic 900 clamp(14px, 2.4vw, 19px) / 1 var(--fight-font);
+  min-height: 72px;
+  text-wrap: balance;
+}
+#launchBay.dock button[data-do] {
+  flex-direction: column;
+  gap: 5px;
+}
+#launchBay.dock button[aria-pressed='true'] {
+  color: white;
+  background: linear-gradient(167deg, #157fbb, #0c3563);
+  border: 2px solid #89edff;
+}
+#launchBay.dock #releaseGear {
+  flex: 1.4;
+  display: flex;
+  gap: 8px;
+  position: relative;
+  background: linear-gradient(164deg, #f68818, #a42812);
+  border: 2px solid #ffd789;
+  letter-spacing: 0;
+  text-shadow: 0 1px 2px #47160091;
+}
+#launchBay.dock #releaseGear i {
+  display: block;
+  border-radius: 50%;
+  border: 2px solid #fff6;
+  width: 24px;
+  height: 24px;
+}
+#launchBay.dock #releaseGear i::after {
+  content: '';
+  display: block;
+  border-radius: 50%;
+  border: 2px solid white;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  transform: scale(var(--ring));
+}
+#launchBay.dock #releaseGear.held {
+  filter: brightness(1.15);
+  transform: scale(0.96);
+}
+#launchBay.dock #releaseGear small {
+  display: block;
+  font: 700 13px/1.05 var(--fight-font);
+  margin-top: 3px;
+}
+#launchBay.dock.gold #releaseGear {
+  background: var(--gold);
+  color: #382500;
+  text-shadow: none;
+  filter: none;
+}
+#launchBay.dock.gold #releaseGear i {
+  background: white;
+}
+#launchBay.dock button:disabled {
+  opacity: 0.78;
+}
+@media (hover: none), (max-width: 850px) {
+  #board #tactics kbd {
+    display: none;
+  }
+}
+@media (max-width: 1050px), (max-height: 600px) {
+  #board,
+  #launchBay.dock {
+    --rail: max(6px, var(--left), var(--right));
+    --height: 74px;
+    --tile: clamp(67px, 11.25vw, 114px);
+  }
+  #board .fight-bug {
+    inset: calc(var(--top) + 5px) var(--rail) auto;
+    grid-template-columns: minmax(0, 1fr) 105px minmax(0, 1fr);
+  }
+  #board .fight-plate,
+  #board #rightGear {
+    padding: 4px 10px 5px;
+    gap: 2px;
+  }
+  #board #clock {
+    font-size: 19px;
+  }
+  #board #boutNo {
+    font-size: 13px;
+  }
+  #board .fight-clock {
+    padding: 5px 10px;
+  }
+  #board .fight-name b {
+    font-size: 18px;
+  }
+  #board .fight-meter {
+    font-size: 12px;
+  }
+  #board .fight-meter i {
+    height: 6px;
+  }
+  #board .fight-live em {
+    font-size: 11px;
+  }
+  #board .fight-tools button {
+    height: 38px;
+    min-width: 38px;
+  }
+  #board #tactics i {
+    height: 24px;
+  }
+  #board #eventTicker {
+    bottom: calc(var(--base) + 42px);
+  }
+  #board #tactics b {
+    font-size: clamp(15px, 2.1vw, 19px);
+  }
+  #launchBay.dock .launch-inputs {
+    max-width: 514px;
+  }
+}
+@media (max-width: 740px) {
+  #board .fight-name small {
+    display: none;
+  }
+  #board .fight-tools {
+    gap: 2px;
+  }
+  #board .fight-tools button {
+    height: 36px;
+    min-width: 36px;
+  }
+  #board #cameraBtn span {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  #board .fight-bug {
+    grid-template-columns: minmax(0, 1fr) 82px minmax(0, 1fr);
+    gap: 3px;
+  }
+  #board .fight-plate,
+  #board #rightGear {
+    padding: 4px 6px 6px;
+  }
+  #board #clock {
+    font-size: 16px;
+  }
+  #board .fight-clock {
+    padding: 6px 4px;
+    gap: 6px;
+  }
+  #board #score {
+    font-size: 11px;
+  }
+  #board .fight-name b {
+    font-size: 14px;
+    letter-spacing: -0.015em;
+  }
+  #board .fight-meter {
+    font-size: 11px;
+  }
+  #board .fight-meter span {
+    width: 24px;
+  }
+  #board .fight-meter strong {
+    min-width: 22px;
+  }
+  #board .fight-live,
+  #board .fight-meter {
+    gap: 4px;
+  }
+  #board .fight-live small,
+  #board .fight-live em {
+    font-size: 10px;
+  }
+  #board .fight-readings {
+    font-size: 13px;
+  }
+  #board .fight-readings {
+    padding: 8px 6px 10px;
+  }
+  #board .fight-readings b {
+    font-size: 10px;
+  }
+  #launchBay.dock #releaseGear {
+    flex-direction: column;
+    font-size: 16px;
+  }
+  #launchBay.dock #releaseGear i {
+    width: 18px;
+    height: 18px;
+  }
+  #launchBay.dock #releaseGear small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 535px), (orientation: portrait) {
+  #board,
+  #launchBay.dock {
+    --height: clamp(80px, 12vh, 114px);
+    --base: calc(var(--bottom) + 18px);
+  }
+  #board #tactics {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  #board #tactics:has([data-command='surge'][hidden]) {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  #board #tactics button:nth-child(n) {
+    grid-column: auto;
+  }
+  #board #tactics button:first-child,
+  #board #tactics button:last-child {
+    bottom: 8px;
+  }
+  #board #tactics b {
+    font-size: clamp(15px, 4.55vw, 25px);
+  }
+  #board #tactics i {
+    height: clamp(23px, 4.6vh, 45px);
+  }
+  #board .fight-tools {
+    bottom: auto;
+    top: calc(var(--top) + 83px);
+    gap: 5px;
+  }
+  #board .fight-tools button {
+    height: 40px;
+    min-width: 40px;
+  }
+  #board .fight-readings {
+    margin-top: 50px;
+  }
+  #board #cameraBtn span {
+    display: block;
+  }
+  #board #eventTicker {
+    bottom: calc(var(--base) + var(--height) + 16px);
+    max-width: 95vw;
+    font-size: 16px;
+  }
+  #launchBay.dock .launch-inputs {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #launchBay.dock #releaseGear {
+    flex: 1 0 100%;
+    min-height: 64px;
+    flex-direction: row;
+    font-size: 24px;
+    gap: 18px;
+  }
+  #launchBay.dock #releaseGear small {
+    font-size: 14px;
+  }
+  #launchBay.dock #releaseGear i {
+    width: 28px;
+    height: 28px;
+  }
+  #launchBay.dock button {
+    font-size: 16px;
+  }
+  #launchBay.dock #launchPrompt {
+    top: 40%;
+  }
+}
+@media (orientation: portrait) and (min-width: 641px) {
+  #board .fight-tools {
+    top: calc(var(--top) + 115px);
+  }
+}
+@media (max-width: 365px) {
+  #board .fight-bug {
+    grid-template-columns: minmax(0, 1fr) 73px minmax(0, 1fr);
+  }
+  #board .fight-name b {
+    font-size: 12px;
+  }
+  #board #clock {
+    font-size: 14px;
+  }
+  #board #boutNo {
+    font-size: 12px;
+  }
+  #board .fight-readings b {
+    font-size: 9px;
+  }
+  #board .fight-tools button {
+    height: 36px;
+    min-width: 36px;
+  }
+  #board #cameraBtn span {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 460px) {
+  #board,
+  #launchBay.dock {
+    --base: calc(var(--bottom) + 6px);
+    --height: 68px;
+  }
+  #board .fight-readings {
+    gap: 2px;
+  }
+  #board #tactics i {
+    height: 20px;
+  }
+  #board #tactics b {
+    font-size: clamp(15px, 2vw, 17px);
+  }
+  #launchBay.dock #launchPrompt {
+    top: 40%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #board .critical .fight-meter:not(.fight-spirit) u,
+  #board .draining .fight-live i,
+  #board #tactics .armed::before {
+    animation: fight-signal 0.4s alternate infinite;
+  }
+  @keyframes fight-signal {
+    from {
+      filter: brightness(1);
+    }
+    to {
+      filter: brightness(1.65);
+    }
+  }
+}
+
+#board.clean-feed :is(.fight-bug, #eventTicker, .fight-tools button:not(#cleanBtn)) {
+  display: none;
+}
+#board.clean-feed .fight-tools {
+  left: auto;
+  top: calc(var(--top) + 5px);
+  right: var(--rail);
+  bottom: auto;
+  transform: none;
+  opacity: 0.32;
+}
+#board.clean-feed .fight-tools:hover {
+  opacity: 0.95;
+}
+#board.clean-feed + #launchBay #launchPrompt {
+  display: none;
+}
+#board.during-launch #telemetryBtn {
+  display: none;
+}
+@media (orientation: landscape) and (min-width: 536px) {
+  #board.during-launch .fight-tools {
+    left: auto;
+    right: var(--rail);
+    bottom: var(--base);
+    transform: none;
+    flex-direction: column;
+  }
+  #board.during-launch #cameraBtn {
+    display: none;
+  }
+  #board.during-launch + #launchBay.dock .launch-inputs {
+    inset-inline: calc(var(--rail) + 48px);
+  }
+}
+@media (orientation: portrait) and (min-width: 536px) {
+  #board .fight-readings {
+    margin-top: 66px;
+  }
+}
+@media (max-height: 460px) and (max-width: 535px) {
+  #board .fight-tools {
+    top: calc(var(--top) + 77px);
+  }
+  #launchBay.dock .launch-inputs {
+    flex-wrap: nowrap;
+  }
+  #launchBay.dock #releaseGear {
+    flex: 1.25;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 16px;
+  }
+  #launchBay.dock #releaseGear i {
+    width: 16px;
+    height: 16px;
+  }
+  #launchBay.dock #releaseGear small {
+    font-size: 11px;
+  }
+  #launchBay.dock #launchPrompt {
+    top: 50%;
+  }
+}
+
+#launchBay.dock.gold #releaseGear small {
+  color: inherit;
+}
+#launchBay.dock.gold #launchPrompt {
+  top: 32%;
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  #launchBay.dock.gold #launchPrompt {
+    top: max(calc(var(--top) + 104px), 30%);
+    font-size: clamp(20px, 6vh, 28px);
+  }
+}
+
+/* Portraits live on the outside edges of the score strip. Narrow screens
+   keep both meter widths by flanking the broadcast controls instead. */
+#board .fight-pilot {
+  position: absolute;
+  width: 73px;
+  height: 74px;
+  top: 4px;
+  left: 0;
+  background:
+    repeating-linear-gradient(155deg, transparent, transparent 6px, #fff2 7px, transparent 8px 12px),
+    linear-gradient(145deg, #112449, #1479bb 70%, #7af9ff);
+  border-right: 2px solid var(--ice);
+  clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%);
+  overflow: hidden;
+  pointer-events: none;
+}
+#board .fight-pilot[data-side='rightGear'] {
+  left: auto;
+  right: 0;
+  transform: scaleX(-1);
+  border-color: var(--speed);
+  background:
+    repeating-linear-gradient(155deg, transparent, transparent 6px, #fff2 7px, transparent 8px 12px),
+    linear-gradient(145deg, #3e122b, #b61f29 70%, #ffb853);
+}
+#board .fight-pilot .pilot-portrait {
+  width: 105%;
+  height: 105%;
+  display: none;
+  position: absolute;
+  left: -8%;
+  bottom: -3%;
+  stroke: none;
+  fill: none;
+}
+#board .fight-pilot[data-mood='focus'] svg:nth-child(1),
+#board .fight-pilot[data-mood='shout'] svg:nth-child(2),
+#board .fight-pilot[data-mood='hurt'] svg:nth-child(3),
+#board .fight-pilot[data-mood='win'] svg:nth-child(4) {
+  display: block;
+}
+#board .fight-pilot[data-mood='hurt'] {
+  background: #ff7061;
+}
+#board .fight-pilot[data-mood='shout'] {
+  background: #ffd45f;
+}
+#board .fight-pilot[data-mood='shout'] svg {
+  transform: scale(1.18);
+  transform-origin: 65% 53%;
+}
+#board #leftGear {
+  padding-left: 78px;
+}
+#board #rightGear {
+  padding-right: 78px;
+}
+@media (max-width: 1050px), (max-height: 600px) {
+  #board .fight-pilot {
+    width: 63px;
+    height: 65px;
+  }
+  #board #leftGear {
+    padding-left: 69px;
+  }
+  #board #rightGear {
+    padding-right: 69px;
+  }
+}
+@media (max-width: 640px), (orientation: portrait) {
+  #board #leftGear {
+    padding-left: 6px;
+  }
+  #board #rightGear {
+    padding-right: 6px;
+  }
+  #board .fight-pilot {
+    width: 48px;
+    height: 44px;
+    top: 76px;
+    border-block: 1px solid var(--ice);
+  }
+}
+@media (orientation: portrait) and (min-width: 641px) {
+  #board .fight-pilot {
+    top: 99px;
+    width: 64px;
+    height: 60px;
+  }
+}
+@media (orientation: landscape) and (min-width: 536px) and (max-width: 640px),
+  (max-width: 365px),
+  (max-height: 460px) and (max-width: 535px) {
+  #board .fight-pilot {
+    display: none;
+  }
+}
+
+/* The timing strip uses the game's actual countdown. Gold marks the final
+   0.30 seconds. The cursor stops when the player commits to a release. */
+#launchBay.dock .launch-track,
+#board #eventTicker i {
+  position: absolute;
+  height: 5px;
+  background: #102442;
+  border: 1px solid #091426;
+  box-shadow: 0 1px 0 #fff6;
+  bottom: 0;
+  left: 7%;
+  right: 7%;
+}
+#launchBay.dock .launch-track {
+  background: linear-gradient(90deg, #2b5173 89.28%, #ffcc45 89.28% 100%);
+  height: 7px;
+  left: 19%;
+  right: 19%;
+}
+#board #eventTicker:is([data-cue=''], :not([data-cue])) i {
+  display: none;
+}
+#board #eventTicker:not([data-cue='']) {
+  transition: none;
+  min-width: min(172px, 92vw);
+  padding: 3px 12px 8px;
+  letter-spacing: 0.02em;
+  font: italic 900 clamp(15px, 1.7vw, 21px) / 1.05 var(--fight-font);
+  background: #071630f2;
+  color: #fff;
+  clip-path: var(--cut);
+}
+#board #eventTicker[data-cue='dash'] {
+  --fill: #ff9c26;
+}
+#board #eventTicker[data-cue='spin'] {
+  --fill: var(--ice);
+}
+#board #eventTicker[data-cue='surge'] {
+  --fill: #ff4962;
+}
+#board #eventTicker i {
+  background: linear-gradient(90deg, var(--fill) var(--cursor), #364463 var(--cursor));
+}
+#board #eventTicker[data-cue='beat'] i {
+  background: linear-gradient(90deg, #2b5173 43%, #ffcc45 43% 61%, #2b5173 61%);
+}
+#board #eventTicker.on-beat {
+  color: #ffdb6d;
+  background: #572407;
+}
+#launchBay.dock .launch-track::after,
+#board #eventTicker[data-cue='beat'] i::after {
+  content: '';
+  position: absolute;
+  left: var(--cursor);
+  width: 4px;
+  height: 11px;
+  background: white;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 3px 1px #112742;
+}
+
+#board #score.pressure {
+  width: 100%;
+  height: 10px;
+  background: linear-gradient(90deg, var(--ice) var(--share), var(--speed) var(--share));
+  box-shadow: inset 0 -3px #06102444;
+  position: relative;
+  transform: skewX(-17deg);
+}
+#board #score.pressure::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: var(--share);
+  width: 3px;
+  transform: translateX(-50%);
+  background: white;
+  box-shadow: 0 0 4px #091529;
+}
+@media (max-width: 640px) {
+  #board #boutNo {
+    font-size: 12px;
+    letter-spacing: 0.03em;
+  }
+}
+@media (max-width: 420px) {
+  #board #speedBtn:not([hidden]) ~ #cameraBtn span {
+    display: none;
+  }
+  #board .fight-tools:has(#speedBtn:not([hidden])) {
+    gap: 2px;
+  }
+}
+@media (orientation: portrait) and (min-width: 641px) {
+  #board .fight-readings {
+    margin-top: 88px;
+  }
+}
+
+/* Keep the duel invitation on the existing ticker and thumb control.
+   A split team stripe is the quiet standby signal before a rival commits. */
+#board #tactics button[data-duel='primed']::before {
+  animation: none;
+  background: linear-gradient(110deg, #015784 28%, #0a1931 49%, #7f1735 71%);
+}
+#board #tactics button[data-duel='primed']::after {
+  content: '';
+  position: absolute;
+  inset: auto 13% 3px;
+  height: 3px;
+  background: linear-gradient(110deg, var(--ice) 46%, white 47% 53%, var(--speed) 54%);
+}
+#board #eventTicker[data-cue='signature'] {
+  --fill: var(--gold);
+  color: var(--gold);
+  background: linear-gradient(110deg, #532c0b, #15121b 44% 90%, #924a0e);
+  border-top: 2px solid var(--gold);
+}
+#board #tactics button[data-duel='answer'] {
+  --glint: #fffcdf;
+  --edge: #ffbd30;
+  color: #271407;
+}
+#board #tactics button[data-duel='answer']::before {
+  animation: none;
+  background: linear-gradient(156deg, #fff8c1, #ffcf41 58%, #ff8c1f);
+}
+#board #tactics button[data-duel='answer'] b {
+  text-shadow: none;
+}
+#board #tactics button[data-duel='answer'] svg {
+  fill: #88340e;
+  stroke: #fff7c5;
+}
+#board #tactics button[data-duel='answer'] small {
+  color: #271407;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.still):not(.low-flash) #board #tactics button[data-duel='answer'] i {
+    animation: duel-call 0.27s ease-out;
+  }
+  @keyframes duel-call {
+    from {
+      transform: scale(0.7) rotate(-35deg);
+    }
+    58% {
+      transform: scale(1.16);
+    }
+    to {
+      transform: none;
+    }
+  }
+}

@@ -1,9 +1,11 @@
 import type { PerspectiveCamera } from 'three';
 import type { GearState, World } from '../sim/types.ts';
 import type { SimEvent } from '../sim/events.ts';
+import { cue, signatureDefinition, showdownProgress } from '../sim/combat/choreography.ts';
 import { bankHeight } from '../sim/physics/bowlSdf.ts';
 import { asset } from '../render/assetManifest.ts';
 import { signatureInk } from './signatureInk.ts';
+import { tacticalInk } from './tacticalInk.ts';
 import { Ink } from './projector.ts';
 
 const TAU = 2 * Math.PI;
@@ -29,6 +31,7 @@ type Note = {
   text: string;
   color: string;
   badge: string;
+  contact: boolean;
 };
 type Mark = { x: number; z: number; tx: number; tz: number; life: number };
 type Pose = { x: number; y: number; z: number; yaw: number };
@@ -38,11 +41,18 @@ type Track = {
   count: number;
   smoke: number;
   sample: number;
-  cracked: boolean;
+  damage: number;
+  breakAge: number;
+  tearX: number;
+  tearY: number;
+  tearZ: number;
+  angle: number;
+  sequence: number;
 };
 
 export class Effects {
   reducedMotion = false;
+  reducedFlashes = false;
   private readonly ink: Ink;
   private world: World | null = null;
   private particles: Particle[] = Array.from({ length: 192 }, () => ({
@@ -73,6 +83,7 @@ export class Effects {
     text: '',
     color: '',
     badge: '',
+    contact: false,
   }));
   private tracks = new Map<number, Track>();
   private particleHead = 0;
@@ -80,6 +91,7 @@ export class Effects {
   private noteHead = 0;
   private time = 0;
   private flash = 0;
+  private burst = { x: 0, y: 0, z: 0, strength: 0, life: 0, cool: false };
   private goTime = 0;
   private tunnel = 0;
   private callout = 0;
@@ -99,7 +111,7 @@ export class Effects {
     for (const n of this.notes) n.life = 0;
     this.tracks.clear();
     this.world = null;
-    this.shiftTime = 0;
+    this.shiftTime = this.burst.life = 0;
     this.goTime = this.flash = this.tunnel = this.callout = this.arcHold = 0;
     this.time = 0;
     this.generation++;
@@ -109,9 +121,27 @@ export class Effects {
     this.ink.begin();
     this.world = null;
   }
-  private note(x: number, y: number, z: number, text: string, color: string, life = 0.76, badge = '') {
+  private note(
+    x: number,
+    y: number,
+    z: number,
+    text: string,
+    color: string,
+    life = 0.76,
+    badge = '',
+    contact = false,
+  ) {
+    // Consecutive hits at the same spot read as a single exchange. Keep the
+    // tactical result visible if it is followed by a generic damage tick.
+    if (contact) {
+      for (const n of this.notes) {
+        if (!n.contact || n.life <= 0 || (n.x - x) ** 2 + (n.z - z) ** 2 > 4) continue;
+        if ((text === 'DIRECT HIT' || text === 'STRIKE') && n.life > 0.28) return;
+        n.life = 0;
+      }
+    }
     const slot = this.notes[this.noteHead++ % this.notes.length];
-    Object.assign(slot, { x, y, z, text, color, max: life, life, badge });
+    Object.assign(slot, { x, y, z, text, color, max: life, life, badge, contact });
   }
   private spray(e: SimEvent, blue: boolean, n: number, amp: number) {
     const f = this.world?.fighters.find((f) => f.id === e.actor);
@@ -165,37 +195,81 @@ export class Effects {
       case 'perfect':
         this.spray(e, false, 28, 1.2);
         this.tunnel = 0.6;
-        this.note(e.x, y + 1.3, e.z, 'PERFECT LAUNCH', '#ffe7a0', 0.85, 'badge-perfect-launch');
+        // The launch prompt owns the badge and callout while the deck is live.
         break;
       case 'impact':
       case 'grind': {
         const force = clamp(e.value * 0.06, 0.38, 1.65);
-        this.spray(e, false, e.type === 'grind' ? 4 : Math.min(36, Math.round(9 + force * 13)), force);
-        if (e.value > 12) this.flash = Math.max(this.flash, 0.075);
-        if (e.target >= 0 && e.type === 'impact' && e.value >= 3)
+        const lock = e.text === 'AERIAL LOCK';
+        const parry = lock || e.text === 'DEFLECTION' || e.text === 'COUNTER RAM';
+        if (lock) {
+          this.arcHold = 1.6;
+          this.arcA = e.actor;
+          this.arcB = e.target;
+        }
+        this.spray(
+          e,
+          parry,
+          lock ? 54 : e.type === 'grind' ? (parry ? 12 : 4) : Math.min(36, Math.round(9 + force * 13)),
+          force,
+        );
+        if (e.value > 12) this.flash = Math.max(this.flash, 0.06);
+        if (e.value >= 8 || parry) {
+          const burst = this.burst;
+          burst.x = e.x;
+          burst.y = y + 0.44;
+          burst.z = e.z;
+          burst.life = 0.17;
+          burst.strength = force;
+          burst.cool = parry;
+        }
+        if (!lock && e.target >= 0 && e.type === 'impact' && e.value >= 3)
           this.note(
             e.x,
             y + 0.95,
             e.z,
-            ['DIRECT HIT', 'COUNTER RAM', 'SIDE SHRED'].includes(e.text) ? e.text : 'STRIKE',
+            ['DIRECT HIT', 'COUNTER RAM', 'SIDE SHRED', 'PUNISH'].includes(e.text) ? e.text : 'STRIKE',
             '#ffe5ae',
             0.58,
+            '',
+            true,
           );
         break;
       }
+      case 'super-clash':
+        // Machines are still apart. Wait for physical AERIAL LOCK rather
+        // than throwing a second burst at the start of the wind-up.
+        this.goTime = this.callout = this.arcHold = 0;
+        break;
       case 'clash':
       case 'clash-win':
-      case 'super-clash':
-        if (e.type === 'clash-win') this.note(e.x, y + 1.25, e.z, 'CLASH WIN!', '#a9eeff', 0.85);
-        this.arcHold = e.type === 'super-clash' ? 0.95 : 0.47;
+        if (e.type === 'clash-win') this.note(e.x, y + 1.25, e.z, 'LOCK BREAK!', '#a9eeff', 0.85);
+        this.arcHold = e.type === 'clash' ? 0.78 : 0.18;
         this.arcA = e.actor;
         this.arcB = e.target;
-        this.spray(e, true, e.type === 'super-clash' ? 54 : 23, 1.28);
+        {
+          const q = this.world?.fighters[e.target];
+          // Both clash events carry the actor's pose. The grinder belongs
+          // at the meeting of the two noses.
+          const hit = f && q ? { ...e, x: (f.x + q.x) * 0.5, z: (f.z + q.z) * 0.5 } : e;
+          this.spray(hit, true, e.text === 'SUPER CLASH' ? 52 : 23, 1.28);
+          if (e.text === 'SUPER CLASH') {
+            Object.assign(this.burst, {
+              x: hit.x,
+              y: y + 0.42,
+              z: hit.z,
+              life: 0.17,
+              strength: 2.1,
+              cool: false,
+            });
+          }
+        }
         if (e.type !== 'clash') this.flash = Math.max(this.flash, 0.105);
         break;
       case 'flip':
         if (e.target >= 0) this.note(e.x, y + 1.95, e.z, 'SCOOP!', '#ffc46b', 0.7);
         break;
+      case 'evade':
       case 'counter':
       case 'save':
       case 'recover':
@@ -206,6 +280,7 @@ export class Effects {
           y + 1.16,
           e.z,
           {
+            evade: 'EVADE!',
             counter: 'COUNTER',
             save: 'RIM SAVE',
             recover: 'SELF RIGHT',
@@ -216,27 +291,76 @@ export class Effects {
         break;
       case 'phase':
         if (e.text === 'CALLOUT') {
+          this.goTime = 0;
           this.callout = 0.55;
           this.callActor = e.actor;
         }
-        if (e.text === 'HITSTOP') {
+        // Fast playback and restored highlights may deliver several
+        // phases in one frame. Never obscure an apex with an old callout.
+        if (e.text === 'APEX' && this.callActor === e.actor) this.callout = 0;
+        if (e.text === 'HITSTOP' && e.value > 0) {
+          // A miss has a zero-duration HITSTOP. Only confirmed impact
+          // events throw sparks, from their real contact coordinates.
           this.flash = Math.max(this.flash, 0.12);
-          this.spray(e, false, 28, 1.5);
         }
         break;
       case 'ko':
+        this.callout = this.goTime = 0;
         this.spray(e, false, 38, 1.45);
         this.flash = Math.max(this.flash, 0.1);
         this.note(
           e.x,
           Math.max(1.2, y + 1.4),
           e.z,
-          e.text === 'destruction' ? 'GEAR CRACKED!' : e.text.replaceAll('-', ' ').toUpperCase(),
+          e.text === 'destruction' ? 'CRUSH KO!' : e.text.replaceAll('-', ' ').toUpperCase(),
           '#fff0b5',
           1.1,
           e.text === 'ring-out' ? 'badge-ring-out' : '',
         );
         break;
+    }
+  }
+  /** Eject incandescent flecks at the slipping tyre, or across the
+   * contact normal when weapons are locked. Fixed pool and sampling rate.
+   * Travel during each particle lifetime leaves a fan behind the chassis. */
+  private grind(f: GearState, tr: Track, slip: number) {
+    const rival = this.world?.fighters[f.target];
+    const clamped = f.clash > 0 && rival && rival.clash > 0;
+    const duel = showdownProgress(f);
+    if (clamped && (f.id > rival.id || (duel >= 0 && duel < 0.5))) return;
+    const speed = Math.hypot(f.vx, f.vz);
+    const load = clamped
+      ? 1
+      : clamp(
+          Math.max(
+            (slip - 1.4) / 5,
+            (f.spin - 8) / 9,
+            f.vt === 'FRONT_DASH' || f.phase === 'STRIKE' ? (speed - 6) / 7 : 0,
+          ),
+          0,
+          1,
+        );
+    if (load <= 0 || (!clamped && speed < 1.5)) return;
+    const fx = Math.sin(f.yaw),
+      fz = Math.cos(f.yaw);
+    const n = this.reducedMotion ? 1 : 1 + Math.floor(load * 4);
+    for (let i = 0; i < n; i++) {
+      const p = this.particles[this.particleHead++ % this.particles.length];
+      const tick = ++tr.sequence,
+        side = tick % 2 ? 1 : -1;
+      const spread = Math.sin(tick * 92.11 + f.id);
+      const jitter = 0.5 + 0.5 * Math.sin(tick * 25.87);
+      const along = clamped ? spread * 2 : (-1.65 - 3.65 * jitter) * load;
+      const lateral = side * (clamped ? 3.6 + 4 * jitter : 0.65 + spread * 1.8);
+      p.x = clamped ? (f.x + rival.x) * 0.5 : f.x + fz * 0.65 * side - fx * 0.65;
+      p.z = clamped ? (f.z + rival.z) * 0.5 : f.z - fx * 0.65 * side - fz * 0.65;
+      p.y = clamped ? (f.y + rival.y) * 0.5 + 0.36 : bankHeight(p.x, p.z) + 0.05;
+      p.vx = along * fx + lateral * fz;
+      p.vz = along * fz - lateral * fx;
+      p.vy = 0.45 + jitter * (clamped ? 3.3 : 1.4);
+      p.life = p.max = 0.12 + load * 0.23 + spread * 0.08;
+      p.smoke = false;
+      p.color = clamped ? (i % 3 ? '#48bdff' : '#cdffff') : i % 2 ? '#ff8d25' : '#ffdc72';
     }
   }
   private sample(f: GearState, dt: number) {
@@ -245,24 +369,40 @@ export class Effects {
       track = {
         poses: Array.from({ length: 17 }, () => ({ x: 0, y: 0, z: 0, yaw: 0 })),
         count: 0,
-        cracked: false,
+        damage: f.damage,
+        breakAge: 2,
+        tearX: 0,
+        tearY: 0,
+        tearZ: 0,
+        angle: 0,
+        sequence: 0,
         head: 0,
         sample: 0,
         smoke: 0,
       };
       this.tracks.set(f.id, track);
     }
-    if (f.damage > 65 && !track.cracked && !f.ko) {
-      track.cracked = true;
-      this.note(f.x, f.y + 1.25, f.z, 'GEAR CRACKED!', '#ffb180', 0.85);
+    // Rewinding into an already damaged machine must not invent a new hit.
+    track.breakAge += dt;
+    if ((track.damage <= 65 && f.damage > 65) || (track.damage < 100 && f.ko === 'destruction')) {
+      track.breakAge = 0;
+      const angle = f.yaw + (f.spinYaw ?? 0);
+      track.angle = angle + f.crackSide * 1.12;
+      track.tearX = f.x + Math.sin(angle) * f.crackZ + Math.cos(angle) * f.crackSide * 0.24;
+      track.tearY = f.y + 0.72;
+      track.tearZ = f.z + Math.cos(angle) * f.crackZ - Math.sin(angle) * f.crackSide * 0.24;
+      for (const n of this.notes) if (n.contact && (n.x - f.x) ** 2 + (n.z - f.z) ** 2 < 2.8) n.life = 0;
     }
+    track.damage = f.damage;
     track.sample -= dt;
     track.smoke -= dt;
     if (track.sample <= 0) {
       const prev = track.poses[track.head];
+      if (f.clash > 0 && !f.ko) this.grind(f, track, 0);
       if (track.count && f.airborne <= 0 && !f.ko && f.y <= bankHeight(f.x, f.z) + 0.12) {
         const slip = Math.abs(f.vx * Math.cos(f.yaw) - f.vz * Math.sin(f.yaw));
         const travel = Math.hypot(f.x - prev.x, f.z - prev.z);
+        if (!f.clash && travel > 0.06 && travel < 1.8) this.grind(f, track, slip);
         if ((slip > 2.6 || f.spin > 8 || f.clash > 0) && travel > 0.08 && travel < 1.8) {
           const offset = 0.58 * (this.markHead % 2 ? 1 : -1);
           const mark = this.marks[this.markHead++ % 64];
@@ -285,7 +425,7 @@ export class Effects {
       });
       track.sample = 0.035;
     }
-    const mist = /mist/i.test(f.signature) && !!f.phase && f.phase !== 'RECOVERY';
+    const mist = !!f.phase && signatureDefinition(f)?.pattern === 'mist' && f.phase !== 'RECOVERY';
     if ((f.damage > 65 || mist) && !f.ko && track.smoke <= 0) {
       const p = this.particles[this.particleHead++ % this.particles.length];
       const a = f.yaw + Math.PI + 0.37 * Math.sin(this.time * 9 + f.id);
@@ -305,12 +445,66 @@ export class Effects {
     }
     return track;
   }
+  // A short spray leaves the fractured panel, while the warning travels with
+  // the gear. The world anchors and the existing track expire on replay/reset.
+  private crackInk(f: GearState, track: Track, finish: boolean) {
+    const t = track.breakAge;
+    if (t >= 1.14) return;
+    const ink = this.ink,
+      c = ink.ctx;
+    c.save();
+    if (!this.reducedMotion && t < 0.57) {
+      const count = f.ko === 'destruction' ? 17 : 9;
+      for (let i = 0; i < count; i++) {
+        const angle = track.angle + Math.sin(i * 17.2) * 1.53;
+        const travel = t * (2 + (i % 5) * 0.68);
+        const y = track.tearY + t * (1 + (i % 4) * 0.64 - 9 * t);
+        const x = track.tearX + Math.sin(angle) * travel;
+        const z = track.tearZ + Math.cos(angle) * travel;
+        if (y < bankHeight(x, z) || !ink.project(x, y, z)) continue;
+        const spin = angle + t * (11 + i);
+        const size = (4 + (i % 3)) * (1 - t);
+        const dx = Math.cos(spin) * size,
+          dy = Math.sin(spin) * size;
+        c.beginPath();
+        c.moveTo(ink.sx - dx, ink.sy - dy);
+        c.lineTo(ink.sx + dx, ink.sy + dy);
+        c.lineTo(ink.sx - dy * 0.72, ink.sy + dx * 0.72);
+        c.closePath();
+        c.strokeStyle = '#230f24';
+        c.lineWidth = 1.4;
+        c.stroke();
+        c.fillStyle = i % 3 ? '#ff9748' : '#ffeed0';
+        c.fill();
+      }
+    }
+    if (!finish && !f.ko && !f.inverted && !f.phase && !f.clash && ink.project(f.x, f.y + 1.25, f.z)) {
+      c.globalAlpha = clamp((1.14 - t) * 5, 0, 1);
+      c.font = 'italic 900 17px "Barlow Condensed", sans-serif';
+      const x = clamp(ink.sx, 69, ink.w - 69);
+      c.translate(x, ink.sy - 12);
+      c.fillStyle = '#240e21ed';
+      c.fillRect(-62, -13, 124, 25);
+      c.fillStyle = '#ff6944';
+      c.fillRect(-62, 10, 124, 2);
+      c.beginPath();
+      c.moveTo(-6, 12);
+      c.lineTo(6, 12);
+      c.lineTo(0, 18);
+      c.fill();
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = '#ffdec0';
+      c.fillText('ARMOUR CRACKED', 0, -1);
+    }
+    c.restore();
+  }
   private trails(f: GearState, tr: Track) {
     const ink = this.ink,
       c = ink.ctx,
       fx = Math.sin(f.yaw),
       fz = Math.cos(f.yaw);
-    const lightning = /lightning flash/i.test(f.signature) && !!f.phase;
+    const lightning = !!f.phase && signatureDefinition(f)?.pattern === 'flash';
     // Retain up to sixteen historical poses. Lightning silhouettes depict the
     // machine's actual heading through the turn, including missed attacks.
     if (lightning) {
@@ -324,8 +518,8 @@ export class Effects {
           6,
           (n) => {
             const k = Math.round(n * 6),
-              side = [0, -0.74, -0.66, 0, 0.66, 0.74, 0][k],
-              fore = [1.5, 0.45, -0.9, -1.1, -0.9, 0.45, 1.5][k];
+              side = ghostSide[k],
+              fore = ghostFore[k];
             ink.project(p.x + side * sx + fore * dx, p.y + 0.36, p.z + side * sz + fore * dz);
           },
           i % 3 ? '#9279ff' : '#86deff',
@@ -335,7 +529,7 @@ export class Effects {
         );
       }
     }
-    if (f.ko || f.rpm < 1000 || f.inverted > 0) return;
+    if (f.ko || f.rpm < 1000 || f.inverted > 0 || (f.phase && cue(f))) return;
     const speed = Math.hypot(f.vx, f.vz),
       strength = clamp(Math.max(speed / 12, this.shiftActor === f.id ? this.shiftTime * 2.2 : 0), 0, 1);
     if (strength < 0.28 && !f.clash) return;
@@ -362,7 +556,7 @@ export class Effects {
       );
     }
     if (burn) {
-      const pulse = 0.76 + 0.24 * Math.sin(this.time * 33 + f.id);
+      const pulse = this.reducedFlashes ? 0.76 : 0.76 + 0.24 * Math.sin(this.time * 33 + f.id);
       for (const s of [-1, 1])
         ink.trace(
           3,
@@ -416,17 +610,52 @@ export class Effects {
     c.fillText(label, ink.sx, ink.sy);
     c.restore();
   }
+  /** Contact ink is anchored to the physical hit point, not screen center.
+   * A short white core separates the first frame from the longer spark spray. */
+  private impactInk(dt: number) {
+    const burst = this.burst;
+    if (burst.life <= 0) return;
+    const ink = this.ink,
+      c = ink.ctx,
+      fade = burst.life / 0.17;
+    burst.life -= dt;
+    if (this.reducedMotion || this.reducedFlashes || !ink.project(burst.x, burst.y, burst.z)) return;
+    const size = Math.min(ink.h, ink.w) * (0.045 + 0.06 * burst.strength) * (1.38 - 0.58 * fade);
+    c.save();
+    c.translate(ink.sx, ink.sy);
+    c.rotate(-0.23);
+    c.globalAlpha = fade * 0.86;
+    c.fillStyle = burst.cool ? '#70ddff' : '#ffb244';
+    c.strokeStyle = burst.cool ? '#c6fcff' : '#fff1a3';
+    c.lineWidth = 1.8 * fade;
+    c.beginPath();
+    c.ellipse(0, 0, size * 1.14, size * 0.47, 0, 0, TAU);
+    c.stroke();
+    for (let layer = 0; layer < 2; layer++) {
+      c.beginPath();
+      for (let i = 0; i < 24; i++) {
+        const r = size * (i % 2 ? 0.16 : i % 6 ? 0.72 : 1.35);
+        c.lineTo(Math.cos((TAU * i) / 24) * r, Math.sin((TAU * i) / 24) * r * 0.8);
+      }
+      c.closePath();
+      c.fill();
+      c.fillStyle = '#fffefd';
+      c.scale(0.83, 0.75);
+    }
+    c.restore();
+  }
   private call(f: GearState) {
     const ink = this.ink,
       c = ink.ctx,
       w = ink.w,
       h = ink.h;
     const u = clamp((0.55 - this.callout) / 0.55, 0, 1),
-      inOut = Math.min(1, u * 11, (1 - u) * 10);
-    const width = Math.min(w * 0.92, 680),
-      height = clamp(h * 0.17, 74, 124);
-    const x = (w - width) / 2 + (1 - inOut) * w * (u < 0.5 ? -1 : 1),
-      y = h * (w < h ? 0.19 : 0.21);
+      inOut = this.reducedMotion ? 1 : Math.min(1, u * 8, (1 - u) * 8);
+    const leftWing = !!cue(f) && w > 1.4 * h;
+    const width = Math.min(w * (leftWing ? 0.52 : 0.92), 680),
+      height = Math.min(width * 0.22, clamp(h * (leftWing ? 0.13 : 0.16), 56, 124));
+    const x = (leftWing ? 0.02 * w : (w - width) / 2) + (1 - inOut) * w * (u < 0.5 || leftWing ? -1 : 1),
+      y = h * (w < h ? 0.19 : 0.23);
     const color = '#' + f.gear.accent.toString(16).padStart(6, '0');
     c.save();
     c.translate(x, y);
@@ -437,27 +666,40 @@ export class Effects {
     c.lineTo(0, height);
     c.closePath();
     c.clip();
-    c.fillStyle = '#0a1825';
+    c.fillStyle = '#081626';
     c.fillRect(0, 0, width, height);
-    c.fillStyle = color;
-    c.fillRect(0, 0, width, 3);
-    c.fillRect(0, height - 4, width, 4);
+    const left = Math.min(width * 0.39, height * 2.12);
     c.fillStyle = color;
     c.globalAlpha = 0.16;
-    c.beginPath();
-    c.moveTo(35, 0);
-    c.lineTo(width * 0.39, 0);
-    c.lineTo(width * 0.26, height);
-    c.lineTo(0, height);
-    c.fill();
+    for (let i = 0; i < 13; i++) {
+      const offset = (i * 71 + u * 120) % (width * 0.45);
+      c.fillRect(width * 0.46 + offset, (height * i) / 13, width * 0.21, i % 3 === 0 ? 3 : 1);
+    }
     c.globalAlpha = 1;
     const art = asset(f.gear.spirit);
-    c.drawImage(art, 12, -height * 0.14, height * 1.26, height * 1.26);
-    c.textBaseline = 'middle';
+    c.save();
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(left + 6, 0);
+    c.lineTo(left - 20, height);
+    c.lineTo(0, height);
+    c.closePath();
+    c.clip();
+    const artHeight = Math.max(height, left / 2) * (this.reducedMotion ? 1 : 1.1 - 0.1 * u);
+    c.drawImage(art, left / 2 - artHeight + 4, (height - artHeight) / 2, artHeight * 2, artHeight);
+    c.restore();
     c.fillStyle = color;
-    c.font = '700 ' + clamp(height * 0.13, 10, 16) + 'px "IBM Plex Mono", monospace';
-    const left = height * 1.22;
-    c.fillText(f.gear.fighter.toUpperCase(), left, height * 0.27, width - left - 27);
+    c.fillRect(0, 0, width, 2);
+    c.fillRect(0, height - 3, width, 3);
+    c.beginPath();
+    c.moveTo(left + 8, 0);
+    c.lineTo(left + 12, 0);
+    c.lineTo(left - 22, height);
+    c.lineTo(left - 28, height);
+    c.fill();
+    c.textBaseline = 'middle';
+    c.font = '700 ' + clamp(height * 0.14, 10, 16) + 'px "IBM Plex Mono", monospace';
+    c.fillText(f.gear.fighter.toUpperCase(), left + 10, height * 0.26, width - left - 35);
     c.font = 'italic 900 ' + clamp(height * 0.4, 24, 49) + 'px "Barlow Condensed", sans-serif';
     c.fillStyle = '#fff7e1';
     c.fillText(
@@ -468,7 +710,47 @@ export class Effects {
     );
     c.restore();
   }
-  update(world: World, dt: number) {
+  private streak(p: Particle) {
+    // A long tapered shutter streak with a fine white-hot core. Keep all
+    // flecks above the curved floor and let the first bounce shed energy.
+    const floor = bankHeight(p.x, p.z) + 0.015;
+    if (p.y < floor) {
+      p.y = floor;
+      p.vy = Math.abs(p.vy) * 0.32;
+      p.vx *= 0.77;
+      p.vz *= 0.77;
+    }
+    const ink = this.ink,
+      c = ink.ctx;
+    if (!ink.project(p.x, p.y, p.z)) return;
+    const x = ink.sx,
+      y = ink.sy;
+    const shutter = Math.min(0.084, p.max - p.life + 0.011);
+    if (!ink.project(p.x - shutter * p.vx, Math.max(floor, p.y - shutter * p.vy), p.z - shutter * p.vz))
+      return;
+    const dx = ink.sx - x,
+      dy = ink.sy - y;
+    const len = Math.hypot(dx, dy);
+    if (len > Math.min(ink.w, ink.h) * 0.45) return;
+    const opacity = clamp((p.life / p.max) * 1.7, 0, 1);
+    const half = clamp(len * 0.067, 0.75, 1.8) * opacity;
+    const nx = (dy / (len || 1)) * half,
+      ny = (-dx / (len || 1)) * half;
+    c.globalAlpha = opacity;
+    c.beginPath();
+    c.moveTo(x + nx, y + ny);
+    c.lineTo(ink.sx, ink.sy);
+    c.lineTo(x - nx, y - ny);
+    c.lineTo(x - dx * 0.13, y - dy * 0.13);
+    c.closePath();
+    c.fillStyle = p.color;
+    c.fill();
+    if (len > 8) {
+      c.fillStyle = '#fffbe5';
+      c.fillRect(x - 0.85, y - 0.85, 1.7, 1.7);
+    }
+  }
+  update(world: World, dt: number, finish = false) {
     dt = clamp(dt, 0, 0.12);
     if (this.world && this.world !== world) this.reset();
     this.world = world;
@@ -495,30 +777,13 @@ export class Effects {
     for (const f of world.fighters) {
       const tr = this.sample(f, dt);
       this.trails(f, tr);
-      // A contracting red marker tracks the actual counter window at the nose.
-      if (!f.ko && f.telegraph > 0 && !f.clash) {
-        const x = f.x + Math.sin(f.yaw) * 1.22,
-          z = f.z + Math.cos(f.yaw) * 1.22;
-        const u = clamp(f.telegraph / 0.32, 0, 1);
-        ink.ring(x, f.y + 0.23, z, 0.42 + u * 0.7, '#fc503e', 3, 0.92);
-        if (ink.project(x, f.y + 1.05, z)) {
-          c.save();
-          c.translate(ink.sx, ink.sy);
-          c.rotate(Math.PI * 0.25);
-          c.fillStyle = '#d02827';
-          c.fillRect(-9, -9, 18, 18);
-          c.strokeStyle = '#fff5de';
-          c.lineWidth = 1.6;
-          c.strokeRect(-9, -9, 18, 18);
-          c.rotate(-Math.PI * 0.25);
-          c.fillStyle = '#fff';
-          c.font = '900 16px sans-serif';
-          c.textAlign = 'center';
-          c.fillText('!', 0, 6);
-          c.restore();
-        }
-      }
       if (!f.ko && f.phase) signatureInk(ink, f, world.fighters[f.target], this.time);
+    }
+    const page = document.body.dataset.page;
+    const clean = document.getElementById('board')?.classList.contains('clean-feed') ?? false;
+    if (!finish && !clean && (page === 'launch' || page === 'fight') && this.callout <= 0) {
+      const cracked = this.tracks.get(world.fighters[0].id)!.breakAge < 1.14;
+      tacticalInk(ink, world, page === 'launch', this.reducedMotion, this.goTime > 0 || cracked);
     }
     if (this.arcHold > 0) {
       this.arcHold -= dt;
@@ -533,7 +798,11 @@ export class Effects {
             9,
             (t) => {
               const zig =
-                Math.sin(Math.round(t * 9) * 11 + j * 9 + Math.floor(this.time * 22)) *
+                Math.sin(
+                  Math.round(t * 9) * 11 +
+                    j * 9 +
+                    Math.floor(this.time * (this.reducedFlashes || this.reducedMotion ? 3 : 22)),
+                ) *
                 0.31 *
                 Math.sin(t * Math.PI);
               ink.project(
@@ -549,6 +818,7 @@ export class Effects {
       }
     }
     c.save();
+    this.impactInk(dt);
     for (const p of this.particles)
       if (p.life > 0) {
         p.life -= dt;
@@ -566,35 +836,40 @@ export class Effects {
           c.fill();
         } else {
           p.vy -= dt * 9;
-          ink.line(
-            p.x,
-            p.y,
-            p.z,
-            p.x - 0.053 * p.vx,
-            p.y - 0.053 * p.vy,
-            p.z - 0.053 * p.vz,
-            p.color,
-            1.5,
-            clamp((p.life / p.max) * 2, 0, 1),
-          );
+          this.streak(p);
         }
       }
     c.restore();
     for (const n of this.notes)
       if (n.life > 0) {
         n.life -= dt;
+        if (clean) continue;
         const height = n.y + (1 - n.life / n.max) * 0.95;
-        if (n.badge && ink.project(n.x, height, n.z)) {
+        // Once the machine clears the rail its original contact mark can fall
+        // outside the lens. Keep the result on the lower broadcast safe line.
+        if (n.badge === 'badge-ring-out') {
           c.save();
           c.globalAlpha = clamp(n.life * 4, 0, 1);
-          const size = clamp(ink.h * 0.075, 34, 62);
-          c.drawImage(asset(n.badge), ink.sx - size / 2, ink.sy - size - 17, size, size);
+          const size = clamp(Math.min(ink.h, ink.w) * 0.17, 48, 90);
+          c.translate(ink.w * 0.5, ink.h * 0.77);
+          c.rotate(-0.055);
+          c.drawImage(asset(n.badge), -size * 1.64, -size * 0.5, size, size);
+          c.font = 'italic 900 ' + size * 0.47 + 'px "Barlow Condensed", sans-serif';
+          c.fillStyle = '#fff8dd';
+          c.strokeStyle = '#29111d';
+          c.lineWidth = 6;
+          c.textBaseline = 'middle';
+          c.strokeText('RING OUT!', -size * 0.84, 0, size * 2.4);
+          c.fillText('RING OUT!', -size * 0.84, 0, size * 2.4);
           c.restore();
+          continue;
         }
+        if (finish) continue;
         this.pop(n.x, height, n.z, n.text, n.color, clamp(n.life * 4, 0, 1));
       }
+    for (const f of world.fighters) this.crackInk(f, this.tracks.get(f.id)!, finish || clean);
     for (const f of world.fighters)
-      if (f.inverted > 0 && !f.ko)
+      if (!clean && f.inverted > 0 && !f.ko)
         this.pop(f.x, f.y + 1.42, f.z, String(Math.ceil(f.inverted)), '#ff3c37', 0.82, true);
     if (this.tunnel > 0) {
       this.tunnel -= dt;
@@ -619,11 +894,12 @@ export class Effects {
     }
     if (this.flash > 0) {
       this.flash -= dt;
-      if (!this.reducedMotion) {
+      if (!this.reducedMotion && !this.reducedFlashes) {
         c.fillStyle = 'rgba(255,249,224,' + clamp(this.flash * 2, 0, 0.23) + ')';
         c.fillRect(0, 0, ink.w, ink.h);
       }
     }
+    if (clean || world.time > 0.44) this.goTime = 0;
     if (this.goTime > 0) {
       this.goTime -= dt;
       c.save();
@@ -640,8 +916,11 @@ export class Effects {
     }
     if (this.callout > 0) {
       const f = world.fighters[this.callActor];
-      if (f) this.call(f);
+      if (f && !clean) this.call(f);
       this.callout -= dt;
     }
   }
 }
+
+const ghostSide = [0, -0.74, -0.66, 0, 0.66, 0.74, 0];
+const ghostFore = [1.5, 0.45, -0.9, -1.1, -0.9, 0.45, 1.5];

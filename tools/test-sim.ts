@@ -1,3 +1,4 @@
+import './test-career.ts';
 import { runContactTests } from './contact-test.ts';
 // Uses only Node built-ins and the same simulation modules as the game.
 import assert from 'node:assert/strict';
@@ -69,7 +70,7 @@ const first = Array.from({ length: 100 }, (_, i) => runRound(i, true));
 for (let i = 0; i < first.length; i++)
   assert.deepEqual(runRound(i, false), first[i], `seed ${i} diverged`);
 assert.equal(venues.size, 5);
-assert.equal(machines.size, 15);
+assert.equal(machines.size, 27);
 const mean = first.reduce((sum, x) => sum + x.seconds, 0) / first.length;
 assert.ok(mean > 8 && mean < 60, 'check pacing');
 assert.ok(tally.signature > 50 && tally.clash > 10 && tally.recover > 0);

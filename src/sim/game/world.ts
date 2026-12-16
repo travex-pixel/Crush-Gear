@@ -4,6 +4,12 @@ import { EventBus } from '../events.ts';
 import type { World, GearState } from '../types.ts';
 
 export function createWorld(ids: number[], arenaIndex = 0, seed = 1): World {
+  // The head-to-head rivalry runs its longer championship rules in either
+  // order. Keep the shorter standard format for other pairings and royales.
+  const championship =
+    ids.length === 2 &&
+    ids.some((i) => gears[i].id === 'phoenix') &&
+    ids.some((i) => gears[i].id === 'gaiki');
   const fighters = ids.map((index, id): GearState => {
     const angle = Math.PI / 2 + (Math.PI * 2 * id) / ids.length;
     return {
@@ -17,9 +23,16 @@ export function createWorld(ids: number[], arenaIndex = 0, seed = 1): World {
       vz: 0,
       yaw: angle,
       spin: 0,
+      spinYaw: 0,
       battery: 100,
       rpm: 0,
       damage: 0,
+      crackSide: id % 2 ? -1 : 1,
+      crackZ: 0.12,
+      voltage: 3.2,
+      bodyDamage: 0,
+      wheelDamage: 0,
+      weaponDamage: 0,
       spirit: 0,
       vt: 'BALANCED',
       wheel: 'NORMAL_BALANCED',
@@ -29,6 +42,9 @@ export function createWorld(ids: number[], arenaIndex = 0, seed = 1): World {
       rim: 0,
       saveUsed: false,
       telegraph: 0,
+      opening: 0,
+      echo: 0,
+      championship,
       cooldown: 0,
       counter: 0,
       snap: 0,

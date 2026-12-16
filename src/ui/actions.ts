@@ -1,6 +1,20 @@
 import type { Command, Settings, Launch } from '../sim/types.ts';
 export interface Actions {
-  start(mode: Settings['mode']): void;
+  start(mode: Settings['mode'], quick?: boolean, skip?: boolean, showdown?: boolean): void;
+  cue(kind: 'move' | 'confirm' | 'back' | 'preview'): void;
+  haptic: boolean;
+  reducedMotion: boolean;
+  reducedFlashes: boolean;
+  assist: boolean;
+  guidance: boolean;
+  practice(): void;
+  graduate(): void;
+  retryMoment(): void;
+  leaveDrill(): void;
+  toggle(key: 'guidance' | 'reducedMotion' | 'reducedFlashes' | 'assist'): void;
+  vibrate(): void;
+  demo(): void;
+  stopDemo(): void;
   configure(patch: Partial<Settings>): void;
   garage(open: boolean): void;
   home(): void;

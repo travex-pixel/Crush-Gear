@@ -22,6 +22,22 @@ const playHtml = rootHtml
   .replace(/(["'(])\.\/assets\//g, '$1../assets/')
   .replace(/(["'(])\.\/media\//g, '$1../media/');
 
+// Resolve scripts, fonts, styles and navigation as a static server would.
+// Both entry points must address the very same files, even in a subfolder.
+function targets(html, folder) {
+  return [...html.matchAll(/(?:href|src)="(\.{1,2}\/[^"]+)"/g)].map(([, rel]) => {
+    const file = path.resolve(folder, rel);
+    if (!file.startsWith(stagingDir + path.sep) || !fs.existsSync(file)) {
+      throw new Error('Missing staged Pages target ' + file);
+    }
+    return file;
+  });
+}
+const files = targets(rootHtml, stagingDir);
+if (!files.length || JSON.stringify(files) !== JSON.stringify(targets(playHtml, playDir))) {
+  throw new Error('Pages routes disagree on application or asset URLs');
+}
+
 fs.mkdirSync(playDir, { recursive: true });
 fs.writeFileSync(path.join(playDir, 'index.html'), playHtml, 'utf8');
 // Keep the repository's existing static Pages layout alongside dist/.
@@ -31,7 +47,7 @@ for (const entry of ['index.html', 'legacy.html', 'play', 'assets', 'media']) {
 }
 for (const file of previous) {
   if (
-    /^(index|legacy|fonts|three\.module)-[\w-]{8}\.(js|css)$/.test(file) &&
+    /^(index|legacy|localBuilder|fonts|zenith|three\.module)-[\w-]{8}\.(js|css)$/.test(file) &&
     !current.has('assets/' + file)
   ) {
     fs.unlinkSync(path.join(assetsDir, file));

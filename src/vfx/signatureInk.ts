@@ -1,12 +1,13 @@
+import { signatureDefinition, phaseProgress } from '../sim/combat/choreography.ts';
 import type { GearState } from '../sim/types.ts';
 import type { Ink } from './projector.ts';
 const TAU = Math.PI * 2;
-const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** All geometry here lives in deck coordinates, including the corkscrews on the airborne strikes. */
 export function signatureInk(ink: Ink, f: GearState, target: GearState | undefined, time: number) {
-  if (!f.phase || f.phase === 'RECOVERY') return;
-  const name = (f.signature || f.gear.moves[f.moveIndex] || '').toLowerCase();
+  if (!f.phase || f.phase === 'RECOVERY' || f.ko) return;
+  const p = signatureDefinition(f)?.pattern;
+  if (!p || p === 'dive' || p === 'multi' || p === 'dragon') return;
   const { x, z } = f,
     y = f.y + 0.16;
   const rightX = Math.cos(f.yaw),
@@ -17,105 +18,41 @@ export function signatureInk(ink: Ink, f: GearState, target: GearState | undefin
   const strength = hot ? 1 : 0.38;
   const turn = time * 6;
   const enemy = target ?? f;
-  if (/sword|shining|phoenix/.test(name)) {
-    const length = hot ? 4.7 : 1.6;
-    // Tapering blade of light and a pair of feather vanes, following the actual air arc.
-    ink.trace(
-      4,
-      (n) => {
-        const i = Math.round(4 * n),
-          side = [0, -0.28, 0, 0.28, 0][i],
-          dy = [0, 0.8, length, 0.8, 0][i];
-        ink.project(
-          x + foreX * (1 + dy * 0.23) + rightX * side,
-          y + 0.35 + dy,
-          z + foreZ * (1 + dy * 0.23) + rightZ * side,
-        );
-      },
-      '#ffb31e',
-      1,
-      0.82 * strength,
-      true,
-    );
-    ink.line(
-      x + foreX,
-      y + 0.4,
-      z + foreZ,
-      x + foreX * (1 + length * 0.23),
-      y + 0.35 + length,
-      z + foreZ * (1 + length * 0.23),
-      '#fffaf0',
-      2,
-      0.95 * strength,
-    );
-    if (hot) {
-      ink.ring(x + foreX, y + 0.32, z + foreZ, 1.35, '#ffbd38', 2.8, 0.9, turn, 5.3);
-      for (const offset of [0, Math.PI])
-        ink.trace(
-          18,
-          (n) => {
-            const r = (1 - n) * 0.52,
-              angle = offset + turn + n * Math.PI * 2.4;
-            ink.project(
-              x + foreX * (1 + 0.23 * n * length) + Math.cos(angle) * r,
-              y + 0.35 + n * length,
-              z + foreZ * (1 + 0.23 * n * length) + Math.sin(angle) * r,
-            );
-          },
-          '#ffce52',
-          1.7,
-          0.9,
-        );
+  if (p === 'counter' || p === 'booster' || p === 'flash') {
+    const trail = p === 'counter' ? 0.68 : -1;
+    for (let i = -1; i <= 1; i += 2) {
+      const dx = rightX * i * 0.47,
+        dz = rightZ * i * 0.47;
+      ink.line(
+        x + dx,
+        y + 0.32,
+        z + dz,
+        x + dx + foreX * trail * 1.9,
+        y + 0.37,
+        z + dz + foreZ * trail * 1.9,
+        p === 'flash' ? '#ecddff' : '#97ffff',
+        1.8,
+        strength * 0.84,
+      );
     }
-    for (const side of [-1, 1])
-      for (let i = 0; i < 3; i++) {
-        const span = side * (1.3 + i * 0.22),
-          sweep = 0.75 + i * 0.32;
-        ink.line(
-          x + rightX * 0.3 * side,
-          y + 0.4,
-          z + rightZ * 0.3 * side,
-          x + rightX * span - foreX * sweep,
-          y + 1.1 + i * 0.12,
-          z + rightZ * span - foreZ * sweep,
-          '#ffc84f',
-          2.1,
-          strength * 0.65,
-        );
-      }
-  } else if (/dragon/.test(name)) {
-    const cx = enemy.x,
-      cz = enemy.z,
-      cy = enemy.y + 0.04;
-    ink.ring(cx, cy, cz, 2.65, '#ebc660', 1.4, 0.75 * strength);
-    for (let i = 0; i < 8; i++) {
-      const a = i * Math.PI * 0.25;
-      for (let k = 0; k < 3; k++) {
-        const radius = 2.15 + k * 0.15;
-        if ((i >> k) & 1) {
-          ink.ring(cx, cy, cz, radius, '#fff3a8', 2, 0.74 * strength, a + 0.09, 0.19);
-          ink.ring(cx, cy, cz, radius, '#fff3a8', 2, 0.74 * strength, a + 0.35, 0.19);
-        } else ink.ring(cx, cy, cz, radius, '#ffd16a', 2, 0.74 * strength, a + 0.09, 0.45);
-      }
+  } else if (p === 'quake' && f.phase === 'HITSTOP' && f.phaseTime > 0) {
+    const extent = phaseProgress(f);
+    for (let i = 0; i < 9; i++) {
+      const a = (TAU * i) / 9,
+        r = 0.44 + extent * 2;
+      ink.trace(
+        5,
+        (n) => {
+          const angle = a + 0.12 * Math.sin(n * 16);
+          ink.project(x + foreX + Math.sin(angle) * r * n, y, z + foreZ + Math.cos(angle) * r * n);
+        },
+        '#ffd153',
+        2,
+        1 - extent,
+      );
     }
-    if (hot)
-      for (let i = 0; i < (name.includes('multi') ? 3 : 1); i++)
-        ink.trace(
-          26,
-          (n) => {
-            const a = turn + n * TAU + (i * TAU) / 3,
-              r = Math.sin(n * Math.PI) * 1.45;
-            ink.project(
-              mix(x, cx, n) + Math.cos(a) * r,
-              mix(y, cy, n) + 0.35 + r * 0.78,
-              mix(z, cz, n) + Math.sin(a) * r,
-            );
-          },
-          i === 1 ? '#ffe493' : '#4de8d1',
-          3,
-          0.88,
-        );
-  } else if (/hurricane|tornado|slam/.test(name)) {
+    ink.ring(x + foreX, y, z + foreZ, extent * 2.4, '#fff3a9', 2, 1 - extent);
+  } else if (p === 'gale' || p === 'tornado') {
     for (let i = 0; i < 3; i++)
       ink.trace(
         32,
@@ -124,11 +61,11 @@ export function signatureInk(ink: Ink, f: GearState, target: GearState | undefin
             r = 0.5 + n * (hot ? 1.55 : 0.68);
           ink.project(x + Math.cos(a) * r, y + n * 2.6, z + Math.sin(a) * r);
         },
-        i === 1 ? '#e7faf9' : '#76bac8',
+        i === 1 ? '#e7faf9' : f.gear.id === 'black' ? '#377aff' : '#76bac8',
         2,
         strength * (1 - i * 0.12),
       );
-  } else if (/spinner|inferno/.test(name)) {
+  } else if (p === 'saw' || p === 'inferno') {
     for (let i = 0; i < 3; i++) {
       const r = 0.95 + i * 0.37 + Math.sin(turn) * 0.04;
       ink.ring(
@@ -143,7 +80,7 @@ export function signatureInk(ink: Ink, f: GearState, target: GearState | undefin
         4.8,
       );
     }
-  } else if (/tiger|killer paw/.test(name)) {
+  } else if (p === 'paw') {
     for (let i = -1; i <= 1; i++)
       ink.trace(
         12,
@@ -160,7 +97,7 @@ export function signatureInk(ink: Ink, f: GearState, target: GearState | undefin
         3,
         strength,
       );
-  } else if (/kougessen/.test(name)) {
+  } else if (p === 'crescent') {
     const cx = enemy.x,
       cz = enemy.z;
     for (let i = -2; i <= 2; i++) {
@@ -188,7 +125,7 @@ export function signatureInk(ink: Ink, f: GearState, target: GearState | undefin
       );
     }
     ink.line(x, y + 0.4, z, cx, enemy.y + 0.23, cz, '#b8ffae', 2, 0.9 * strength);
-  } else if (/slipstream|mach|apex/.test(name)) {
+  } else if (p === 'pit') {
     for (let i = 0; i < 3; i++)
       ink.trace(
         32,
@@ -206,7 +143,7 @@ export function signatureInk(ink: Ink, f: GearState, target: GearState | undefin
         1.8,
         strength * (1 - i * 0.22),
       );
-  } else if (/upper/.test(name)) {
+  } else if (p === 'upper') {
     for (let i = 0; i < 3; i++)
       ink.trace(
         18,
