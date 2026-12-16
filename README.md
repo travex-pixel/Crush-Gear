@@ -14,6 +14,10 @@ For offline play, extract the ZIP and open the HTML file in a WebGL2 browser. Sa
 
 [27 machines](docs/ROSTER.md) · [Battle guide](docs/TACTICS.md) · [Model credits](docs/GEARBUILDER.md) · [Audio](docs/AUDIO.md)
 
+## Check your phone
+
+Open [performance mode](https://travex-pixel.github.io/Crush-Gear/?perf). Play until the meter reads **60/60s**, using Rematch if needed. Tap **Copy report**. Only active fight time counts. The report includes browser, device and graphics information. It stays on your device until you share it.
+
 ## Develop and publish
 
 Use Node 24 and Python 3. Run `npm ci` then `npm run dev`. The simulation lives in `src/sim`. The browser starts in `src/pass2.ts`.

@@ -1,11 +1,13 @@
+import './driveBench.css';
+import { modes, wheels, biases, level, countLabel, btn, choices } from './menu.ts';
 import { changePack, isServer, modelSource, restorePack } from '../render/gearPack.ts';
 import { ReplayClip } from './replayClip.ts';
 import { pilotPortrait, pilotLine } from './pilots.ts';
-import { assemble, canSwap } from '../sim/game/workshop.ts';
+import { assemble } from '../sim/game/workshop.ts';
 import { gears } from '../sim/data/gears.ts';
 import { arenas } from '../sim/data/arenas.ts';
 import { stages } from '../sim/game/tournament.ts';
-import { medals, tuning } from '../sim/game/career.ts';
+import { tuning } from '../sim/game/career.ts';
 import type { Session } from '../sim/game/session.ts';
 import type { SimEvent } from '../sim/events.ts';
 import type { Mode, Settings } from '../sim/types.ts';
@@ -58,22 +60,6 @@ const scout: Record<string,string> = {
   vault: 'Dash as they land',
   adaptive: 'Vary your approach',
 };
-const modes: Record<Mode, string> = {
-  singles: 'Best of three',
-  royale: 'Battle royale',
-  coach: 'Coach',
-  team: 'Club team',
-  spectator: 'Spectator',
-  tournament: 'Championship',
-};
-const wheels = {
-  NORMAL_BALANCED: 'Balanced',
-  HIGH_SPEED_SPIKE: 'Speed spike',
-  WIDE_GRIP: 'Wide grip',
-};
-const biases = { BALANCED: 'Balanced', FRONT_DASH: 'Dash', REAR_SPIN: 'Spin' };
-const level = ['Rookie', 'Club', 'Champion', 'World class'];
-const countLabel = (n: number, noun: string) => n + ' ' + noun + (n === 1 ? '' : 's');
 const num = (v: number) => String(v).padStart(2, '0');
 const tone = (v: number) => '#' + v.toString(16).padStart(6, '0');
 const art = (stem: string) =>
@@ -92,8 +78,6 @@ function ink(root: HTMLElement) {
     }
   }
 }
-const btn = (action: string, label: string, cls = 'metal') =>
-  `<button class="${cls}" data-do="${action}">${label}</button>`;
 const primary = (action: string, label: string, id = '') =>
   `<button ${id ? 'id="' + id + '"' : ''} class="ignite" data-do="${action}">${label}<i class="chevs"></i></button>`;
 const top = (text: string, tag: string, back = 'home') =>
@@ -106,13 +90,7 @@ const tabs: Record<Exclude<Tab, 'parts'>, string> = {
   tune: 'Tune',
   rules: 'Format',
 };
-const modenames: Mode[] = ['singles', 'team', 'royale', 'coach', 'spectator'];
 const grade = (score: number) => (score >= 90 ? 'S' : score >= 75 ? 'A' : score >= 55 ? 'B' : 'C');
-function choices<T extends string>(type: string, labels: Record<T, string>, chosen: T) {
-  return (Object.keys(labels) as T[])
-    .map((k) => `<button aria-pressed="${k === chosen}" data-do="${type}:${k}">${labels[k]}</button>`)
-    .join('');
-}
 export class ArcadeUI {
   private a: Actions;
   private s: Session;
@@ -284,7 +262,24 @@ export class ArcadeUI {
   refreshParts() {
     if (this.s.screen === 'garage' && this.tab === 'parts') this.setup();
   }
+  private extras?: typeof import('./garageExtras.ts');
+  private lastAction = 0;
   private act(action: string) {
+    // A second tap or navigation supersedes a pending menu request.
+    const request = ++this.lastAction;
+    if (!this.extras && ['records', 'tab:parts', 'tab:rules', 'tab:tune', 'tune'].includes(action)) {
+      void import('./garageExtras.ts').then((tools) => {
+        if (request !== this.lastAction) return;
+        this.extras = tools;
+        tools.installDriveBench(this.s, this.a, () => this.refreshParts());
+        this.act(action);
+      }, () => {
+        if (request !== this.lastAction) return;
+        $('utilityBody').textContent = 'Panel unavailable. Check your connection and reload.';
+        ($('utility') as HTMLDialogElement).showModal();
+      });
+      return;
+    }
     const [verb, value] = action.split(':');
     const { a, s } = this,
       c = s.settings;
@@ -455,7 +450,7 @@ export class ArcadeUI {
     let body = '';
     if (kind === 'options')
       body =
-        '<h2>Settings <small>v3.1 · 16 Dec</small></h2>' +
+        '<h2>Settings <small>v3.2 · 16 Dec</small></h2>' +
         (book.matches < 2 ? btn('allCommands', 'Next fight · ' + (a.allCommands ? 'All commands' : 'Learn in stages')) : '') +
         btn('models', 'GearBuilder · ' + (modelSource.enabled ? 'Active' : 'Import models')) +
         btn('mute', 'Sound · ' + (a.muted ? 'Off' : 'On')) +
@@ -504,36 +499,7 @@ export class ArcadeUI {
         '<h2>Build codes</h2><input id="buildCode" aria-label="Build code" placeholder="Paste a build code"><p id="codeMsg">Share your tuning and match settings.</p>' +
         btn('export', 'Export') +
         btn('import', 'Import');
-    if (kind === 'records') {
-      const next = gears.findIndex((_,i) => !book.collection.includes(i) && i !== s.settings.gear);
-      const prize = next < 0 ? gears.findIndex((_,i) => !book.collection.includes(i)) : next;
-      body =
-        '<h2>Trophy room</h2><p>Earn a perfect launch, a Spin-to-Dash reversal and a Signature hit. Medals count even on a loss.</p><p>' +
-        countLabel(book.wins, 'win') +
-        ' · ' +
-        countLabel(book.matches, 'fight') +
-        ' · ' +
-        book.bestStreak +
-        ' best streak</p><p>' +
-        (book.bestTime
-          ? 'Fastest win ' + book.bestTime.toFixed(2) + ' s · Best score ' + book.bestRating
-          : 'Win a match to collect a tuned rival machine.') +
-        '</p><div class="medals">' +
-        medals
-          .map(
-            (name) =>
-              '<span class="' + (book.medals.includes(name) ? 'won' : '') + '">' + name + '</span>',
-          )
-          .join('') +
-        '</div><b>Prize machines · ' +
-        book.collection.length +
-        ' / ' +
-        gears.length +
-        '</b>' +
-        (prize < 0 ? '<b>All prize builds collected!</b>' :
-          btn('hunt:' + prize, 'Challenge ' + gears[prize].name + ' →')) +
-        book.collection.map((i) => btn('use:' + i, gears[i].name + ' · Equip')).join('');
-    }
+    if (kind === 'records') body = this.extras!.trophyRoom(s);
     dlg.classList.toggle('catalog', kind === 'roster');
     if (kind === 'roster') body = catalog(this.hero, this.tab === 'rival', book.collection);
     $('utilityBody').innerHTML = body;
@@ -655,35 +621,15 @@ export class ArcadeUI {
         icons.next,
       'preview-btn',
     );
-    const tuned = cfg.swap || gear !== gears[index] || (cfg.decal && cfg.decal !== 'stock') || cfg.paint;
-    const panes = {
-      parts: `<div class="settings-pane parts-pane">
- <div>${btn('explode', this.split ? 'Assemble' : 'Explode')}${btn('stock', 'Restore stock')}</div>
- <small>${name} · ${tuned ? 'Custom kit' : 'Stock kit'}</small>
- ${
-   canSwap(gear)
-     ? `<div>${choices('kit', { stock: gear.id === 'phoenix' ? 'Trident + wing' : 'Wedge rollers', swap: gear.id === 'phoenix' ? 'Wedge rollers' : 'Trident + wing' }, cfg.swap ? 'swap' : 'stock')}</div>
- <p>${!cfg.swap ? 'Swap the weapon assembly to test a hybrid.' : gear.id === 'phoenix' ? '+9% power · −9% speed · no rim save' : '+9% speed · −9% power · rim save'}</p>`
-     : '<p>' + gear.weapon.replaceAll('_', ' ') + '</p>'
- }
- <small>Paint</small><div>${choices('paint', { '0': 'Factory', '1': 'I', '2': 'II', '3': 'III' }, String(cfg.paint ?? 0))}</div>
- <div>${btn('tab:tune', 'Wheels & VT')}${btn('tune-drive', 'Motor & chassis')}${btn('codes', 'Build code')}</div></div>`,
-      gear: block + preview,
-      rival: block + preview,
-      venue: block,
-      tune: `<div class="settings-pane"><small>Wheels</small><div>${choices('setwheel', wheels, cfg.wheel)}</div>
- <p>${{ NORMAL_BALANCED: 'Neutral grip and acceleration', HIGH_SPEED_SPIKE: '+21% top speed · reduced traction', WIDE_GRIP: 'More grip · lower top speed' }[cfg.wheel]}</p>
- <small>Battery position</small><div>${choices('setvt', biases, cfg.vt)}</div>
- <small>Finisher</small><div>${owner.moves.map((m, i) => `<button data-do="move:${i}" aria-pressed="${i === cfg.move}">${m}</button>`).join('')}</div>
- ${btn('codes', 'Import / export build', 'textkey')}</div>`,
-      rules: `<div class="settings-pane"><small>Match format</small><div class="formats">${modenames.map((m) => `<button aria-pressed="${m === cfg.mode}" data-do="mode:${m}">${modes[m]}</button>`).join('')}</div><small>Rival level</small><div>${level.map((l, i) => `<button data-do="level:${i + 1}" aria-pressed="${cfg.tier === i + 1}">${l}</button>`).join('')}</div>${cfg.mode === 'spectator' ? '<small>Playback speed</small><div>' + choices('speed', { '0.5': '½×', '1': '1×', '2': '2×' }, String(cfg.speed)) + '</div>' : ''}</div>`,
-    };
+    const pane = this.tab === 'parts' || this.tab === 'rules' || this.tab === 'tune'
+      ? this.extras!.settingsPane(this.tab, cfg, gear, owner, this.split)
+      : venue ? block : block + preview;
     $('paddock').innerHTML =
       head +
       `<div class="turn-zone">${btn('prev', icons.prev, 'previous')}${btn('next', icons.next, 'following')}${this.rotate ? btn(this.tab === 'parts' ? 'tab:gear' : 'tab:parts', this.tab === 'parts' ? 'Back to gear' : 'Parts & paint', 'parts-key') : '<small>' + (venue ? 'Venue' : this.pick || rival ? 'Swipe' : 'Drag to rotate') + ' &nbsp; ' + num(id + 1) + ' / ' + num(count) + '</small>'}</div>
  <div class="workbench">
  <div class="benchTabs">${this.pick ? tabsForQuick + btn('tune', 'Tune gear', 'textkey') : choices('tab', tabs, this.tab === 'parts' ? 'gear' : this.tab)}</div>
- <div class="benchContent">${panes[this.tab]}</div>
+ <div class="benchContent">${pane}</div>
  ${this.tab === 'gear' || rival || venue ? '<div class="lineup">' + lineup + (venue ? '' : btn('roster', 'All', 'all')) + '</div>' : ''}
  <div class="ready-row"><small>VS &nbsp; ${gears[cfg.rival].name} &nbsp; / &nbsp; ${arena.name}</small>${primary('enter', cfg.mode === 'spectator' ? 'Start broadcast' : this.exhibition ? 'Clash now' : 'Fight', 'enterMatch')}</div></div>`;
     ink($('paddock'));

@@ -1,6 +1,6 @@
-import { installDriveBench } from './ui/driveBench.ts';
+import { Quality, installReport } from './performance.ts';
 import { drawContacts } from './render/contactOverlay.ts';
-import { Spirits } from './vfx/spirits.ts';
+import type { Spirits, Effects, Stadium } from './render/battleScene.ts';
 import { decisionRate } from './sim/game/workshop.ts';
 import { fixture } from './qa.ts';
 import { Showroom } from './render/showroom.ts';
@@ -10,12 +10,10 @@ import * as THREE from 'three';
 import { Session } from './sim/game/session.ts';
 import { validBuild, defaults } from './sim/game/tournament.ts';
 import { GearModel } from './render/gears.ts';
-import { Stadium } from './render/arena.ts';
 import { ContactShadows } from './render/contactShadows.ts';
 import { CameraDirector } from './camera/cameraDirector.ts';
 import { installOpening } from './audio/opening.ts';
 import { CrushAudio } from './audio/crushAudio.ts';
-import { Effects } from './vfx/effects.ts';
 import { ArcadeUI } from './ui/arcade.ts';
 import type { Actions } from './ui/actions.ts';
 import type { World, Settings } from './sim/types.ts';
@@ -30,14 +28,30 @@ const renderer = new THREE.WebGLRenderer({
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(46, 1, 0.075, 150);
 const zenith = new ZenithRig(scene);
-const spirits = new Spirits(scene);
+let spirits: Spirits;
+let fx: Effects;
+let battle: typeof import('./render/battleScene.ts') | undefined;
+let loading: Promise<void> | undefined;
+function prepareBattle() {
+  return loading ??= import('./render/battleScene.ts').then((module) => {
+    spirits = new module.Spirits(scene);
+    fx = new module.Effects(overlay, camera);
+    battle = module;
+    motion();
+  }).catch(() => {
+    const reload = document.createElement('dialog');
+    reload.innerHTML = '<p>The arena could not load. Check your connection and try again.</p><button>Reload</button>';
+    reload.querySelector('button')!.onclick = () => location.reload();
+    document.body.append(reload);
+    reload.showModal();
+  });
+}
 const showroom = new Showroom();
 const scenario = new URLSearchParams(location.search).get('qa') || '';
 let demo: Session | undefined;
 let demoTime = 0;
 const director = new CameraDirector(camera);
 const audio = new CrushAudio();
-const fx = new Effects(overlay, camera);
 const shadows = new ContactShadows(scene);
 const qa = new URLSearchParams(location.search).has('qa');
 const inspectContacts = qa && new URLSearchParams(location.search).has('contacts');
@@ -45,10 +59,14 @@ const session = new Session(qa ? 1776 : crypto.getRandomValues(new Uint32Array(1
 const storage = 'gearFight.pass2.v1';
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 function motion() {
-  director.reducedMotion = fx.reducedMotion = reduced.matches || actions.reducedMotion;
-  fx.reducedFlashes = actions.reducedFlashes || director.reducedMotion;
+  director.reducedMotion = reduced.matches || actions.reducedMotion;
+  const flashes = actions.reducedFlashes || director.reducedMotion;
+  if (fx) {
+    fx.reducedMotion = director.reducedMotion;
+    fx.reducedFlashes = flashes;
+  }
   document.body.classList.toggle('still', director.reducedMotion);
-  document.body.classList.toggle('low-flash', fx.reducedFlashes);
+  document.body.classList.toggle('low-flash', flashes);
 }
 reduced.addEventListener('change', motion);
 function restoreBuild(s: Settings) {
@@ -206,8 +224,10 @@ const actions: Actions = {
     audio.spectator(false);
     unpause();
     audio.stop();
-    if (open) session.garage();
-    else session.home();
+    if (open) {
+      void prepareBattle();
+      session.garage();
+    } else session.home();
   },
   home() {
     audio.spectator(false);
@@ -290,7 +310,6 @@ if (!returning) session.configure({ tier: 1 });
 motion();
 const opening = installOpening(actions.muted, !qa);
 const ui = new ArcadeUI(session, actions, returning);
-installDriveBench(session, actions, () => ui.refreshParts());
 const models: GearModel[] = [];
 let previous: World | undefined, stadium: Stadium;
 let launchCursor: number | undefined;
@@ -319,10 +338,10 @@ canvas.addEventListener('pointermove', (e) => {
   if (before > 0) showroom.magnify(span() / before);
 });
 function sync(w: World) {
-  if (previous === w) return;
+  if (!battle || previous === w) return;
   if (w.arena !== previous?.arena) {
     stadium?.dispose();
-    stadium = new Stadium(scene, w.arena);
+    stadium = new battle.Stadium(scene, w.arena);
   }
   for (let i = 0; i < Math.max(models.length, w.fighters.length); i++) {
     const gear = w.fighters[i]?.gear;
@@ -342,19 +361,24 @@ function sync(w: World) {
   }
   previous = w;
 }
-// Software rasterizers are exceptionally sensitive to fill rate. Keep
-// typography and HUD at CSS resolution regardless of the 3D budget.
+// Drop the optical pass and reduce spark density before reducing pixels.
+// Only ?perf creates a report. Keep the device label out of storage.
 const gl = renderer.getContext();
 const driver = gl.getExtension('WEBGL_debug_renderer_info');
-const software = driver && /SwiftShader|llvmpipe/i.test(gl.getParameter(driver.UNMASKED_RENDERER_WEBGL));
-const initialQuality = software ? 0.68 : 1;
-let quality = initialQuality;
-let slowFrames = 0,
-  fastFrames = 0;
+const gpu = String(gl.getParameter(driver ? driver.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+const qualityKey = 'gearFight.quality.v1:' + Math.min(1.75, devicePixelRatio);
+let initialTier = /SwiftShader|llvmpipe/i.test(gpu) ? 3 : 0;
+try {
+  const saved = localStorage.getItem(qualityKey);
+  if (saved !== null) initialTier = Number(saved);
+} catch {}
+const quality = new Quality(initialTier);
+const meter = new URLSearchParams(location.search).has('perf') ? installReport(gpu, quality) : null;
+let previousFight = false;
 function resize() {
   const width = window.innerWidth,
     height = window.innerHeight;
-  renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio) * quality);
+  renderer.setPixelRatio(Math.min(1.75, window.devicePixelRatio) * quality.scale);
   renderer.setSize(width, height, false);
   overlay.width = canvas.width;
   overlay.height = canvas.height;
@@ -363,6 +387,15 @@ function resize() {
 }
 resize();
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => {
+  fingers.clear();
+  requestAnimationFrame(resize);
+});
+window.addEventListener('pageshow', () => {
+  last = performance.now();
+  resize();
+  audio.pause(session.paused);
+});
 function unlock(event: Event) {
   audio.unlock();
   if (!(event.target instanceof HTMLAudioElement)) opening.unlock();
@@ -371,6 +404,9 @@ window.addEventListener('pointerdown', unlock, true);
 window.addEventListener('pointerup', unlock, true);
 window.addEventListener('keydown', unlock, true);
 document.addEventListener('visibilitychange', () => {
+  last = performance.now();
+  previousFight = false;
+  fingers.clear();
   if (document.hidden) {
     if (ui.clip.recording) ui.clip.cancel();
     session.replay.stop();
@@ -420,19 +456,22 @@ function frame(now: number) {
   const dt = frozen ? Math.min(1 / 30, Math.max(0, 0.24 - freezeAge)) : Math.min(1 / 30, wall);
   if (frozen) freezeAge += dt;
   last = now;
-  // Sustained GPU pressure lowers raster cost without altering fixed steps.
-  if (wall > 0 && !frozen) {
-    slowFrames = wall > 0.028 ? slowFrames + 1 : 0;
-    fastFrames = wall < 0.019 ? fastFrames + 1 : 0;
-    if (slowFrames >= 24 && quality > 0.61) {
-      quality = Math.max(0.6, quality - 0.2);
-      slowFrames = 0;
-      resize();
-    } else if (fastFrames >= 300 && quality < initialQuality) {
-      quality = Math.min(initialQuality, quality + 0.2);
-      fastFrames = 0;
-      resize();
-    }
+  const fighting = session.screen === 'fight' && !demo && !session.replay.playing &&
+    !document.hidden && !session.paused && !frozen;
+  // A rAF delta and draw counters describe the previous frame. Exclude
+  // menu, replay, pause and app-switch time even at screen boundaries.
+  const fightFrame = previousFight && fighting;
+  meter?.(wall * 1000, renderer.info.render.calls, fightFrame);
+  previousFight = fighting;
+  if (fightFrame && quality.sample(wall * 1000)) {
+    try { localStorage.setItem(qualityKey, String(quality.tier)); } catch {}
+    if (renderer.getPixelRatio() !== Math.min(1.75, devicePixelRatio) * quality.scale) resize();
+  }
+  // The picker normally hides the transfer. On a very slow connection keep
+  // the showroom responsive and hold simulation time until we can draw a fight.
+  if (!battle && (!ui.exhibit || ui.viewingRing || session.screen === 'launch')) {
+    void prepareBattle();
+    return;
   }
   const inDrill = session.drill;
   const finishing = session.screen === 'finish';
@@ -490,7 +529,7 @@ function frame(now: number) {
     ui.update(dt);
     if (session.paused) return;
     zenith.reset();
-    spirits.reset();
+    spirits?.reset();
     zenithActive = false;
     overlay.hidden = true;
     if (view !== 'versus') {
@@ -504,12 +543,13 @@ function frame(now: number) {
   }
   const w = demo?.world ?? (session.replay.playing ? session.replay.view : session.world);
   sync(w);
+  fx.lean = quality.tier > 0;
   events(w);
   ui.update(dt);
   if (session.paused) return;
   const garage = !demo && session.screen === 'garage',
     title = session.screen === 'title';
-  stadium.update(w, dt);
+  stadium.update(w, dt, quality.tier > 0);
   for (const f of w.fighters) {
     const customized =
       f.id === 0 &&
@@ -560,7 +600,7 @@ function frame(now: number) {
   const light = ending && !!director.zenith;
   if (light && !zenithActive) audio.zenith();
   zenithActive = light;
-  zenith.update(camera, director.zenith, ending && !fx.reducedFlashes);
+  zenith.update(camera, director.zenith, ending && !fx.reducedFlashes && !fx.lean);
   renderer.render(scene, camera);
   overlay.hidden = garage || title;
   if (!overlay.hidden) {
@@ -575,10 +615,11 @@ function inspectFixture(name: string) {
   resumeFixture();
   if (scenario) frozen = fixture(name, session, actions, sync);
 }
-if (scenario) inspectFixture(scenario);
-renderer.setAnimationLoop(frame);
-requestAnimationFrame(() => setTimeout(() => preloadBroadcast(), 100));
-if (qa) {
+if (!qa) renderer.setAnimationLoop(frame);
+else void prepareBattle().then(() => {
+  if (!battle) return;
+  if (scenario) inspectFixture(scenario);
+  renderer.setAnimationLoop(frame);
   Object.assign(window, {
     turbo: {
       session,
@@ -601,4 +642,5 @@ if (qa) {
       },
     },
   });
-}
+});
+requestAnimationFrame(() => setTimeout(() => preloadBroadcast(), 100));

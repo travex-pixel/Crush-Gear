@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { studioLighting } from './arena.ts';
+import { studioLighting } from './studioLighting.ts';
 import { GearModel } from './gears.ts';
 import { createWorld } from '../sim/game/world.ts';
 import { assemble } from '../sim/game/workshop.ts';

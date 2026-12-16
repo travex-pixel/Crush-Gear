@@ -24,7 +24,9 @@
     "test:smart": "node tools/test-smart.ts",
     "test:opener": "node tools/test-second-chance.ts && node tools/test-retry.ts && node tools/study-opening.ts 100",
     "test:opener-browser": "node tools/test-opener.mjs",
-    "test:lessons": "node tools/test-lessons.mjs"
+    "test:lessons": "node tools/test-lessons.mjs",
+    "test:startup": "node tools/test-startup.mjs",
+    "test:device": "node tools/test-performance.ts && node tools/test-device.mjs"
   },
   "dependencies": {
     "fflate": "^0.8.4",

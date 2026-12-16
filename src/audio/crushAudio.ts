@@ -358,7 +358,10 @@ export class CrushAudio {
   }
 
   pause(value: boolean): void {
-    if (this.paused === value) return;
+    if (this.paused === value) {
+      if (!value && this.ctx && this.ctx.state !== 'running') this.unlock();
+      return;
+    }
     this.paused = value;
     this.nextBeat = 0;
     this.updateVolume();

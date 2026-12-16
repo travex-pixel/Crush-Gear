@@ -1,3 +1,4 @@
+import { studioLighting } from './studioLighting.ts';
 import * as T from 'three';
 import type { Arena, World } from '../sim/types.ts';
 import type { SimEvent } from '../sim/events.ts';
@@ -681,32 +682,6 @@ function stageHall(s: VenueBatch, l: VenueBatch, p: Palette, id: string) {
   }
 }
 
-let lightBox: T.DataTexture | undefined;
-export function studioLighting() {
-  if (lightBox) return lightBox;
-  // Strip softboxes form long moving highlights on the chrome weapons and hubs.
-  // sRGB pixels, converted to radiance by Three's environment prefilter.
-  const w = 128,
-    h = 64,
-    texels = new Uint8Array(w * h * 4);
-  for (let j = 0; j < h; j++)
-    for (let i = 0; i < w; i++) {
-      const c = j < 28 ? [72, 73, 74] : j < 33 ? [25, 35, 50] : [80, 96, 115];
-      const key = i > 11 && i < 44 && j > 41 && j < 48,
-        edge = i > 68 && i < 85 && j > 36 && j < 55;
-      const strip = i > 101 && i < 124 && j > 44 && j < 47;
-      const col = key ? [255, 239, 211] : edge ? [187, 220, 255] : strip ? [252, 250, 232] : c;
-      texels.set([col[0], col[1], col[2], 255], (i + j * w) * 4);
-    }
-  lightBox = new T.DataTexture(texels, w, h, T.RGBAFormat);
-  lightBox.colorSpace = T.SRGBColorSpace;
-  lightBox.mapping = T.EquirectangularReflectionMapping;
-  lightBox.magFilter = T.LinearFilter;
-  lightBox.minFilter = T.LinearFilter;
-  lightBox.needsUpdate = true;
-  return lightBox;
-}
-
 function crowdTexture(p: Palette) {
   const c = document.createElement('canvas');
   // Four different sections share one strip. Stagger sections each row.
@@ -803,6 +778,7 @@ export class Stadium {
   private roller?: T.Mesh;
   private pistons?: T.InstancedMesh;
   private transform = new T.Object3D();
+  private crowd?: T.Mesh;
   private audienceTime = { value: 0 };
   private audienceEnergy = { value: 0 };
   private palette: Palette;
@@ -1014,7 +990,8 @@ export class Stadium {
             '#include <begin_vertex>\ntransformed.y+=uv.y*(.02+.18*crowdEnergy)*sin(3.4*crowdTime+position.x*.58+position.z*.36);',
           );
       };
-      this.group.add(spectators.finish(clearSightline(cloth), 'Spectator sections'));
+      this.crowd = spectators.finish(clearSightline(cloth), 'Spectator sections');
+      this.group.add(this.crowd);
     }
     if (id === 'illusion') this.buildObstacles(p);
   }
@@ -1135,7 +1112,8 @@ export class Stadium {
     }
     this.boardMap.needsUpdate = true;
   }
-  update(world: World, dt: number) {
+  update(world: World, dt: number, lean = false) {
+    if (this.crowd) this.crowd.visible = !lean;
     this.clock += dt;
     this.energy = Math.max(0, this.energy - dt * 0.7);
     this.audienceTime.value = this.clock;
@@ -1150,7 +1128,7 @@ export class Stadium {
     if (this.clock >= this.nextBoard && world.fighters.length) {
       const caption =
         this.clock < this.eventUntil ? this.lastEvent : 'ROUND ' + String(world.round).padStart(2, '0');
-      this.nextBoard = this.clock + (world.arena.id === 'world' ? 0.25 : 0.7);
+      this.nextBoard = this.clock + (lean ? 1 : world.arena.id === 'world' ? 0.25 : 0.7);
       const first = world.fighters[0],
         secondGear = world.fighters[1];
       this.writeBoard(
@@ -1192,7 +1170,7 @@ export class Stadium {
     });
     for (const texture of this.textures) texture.dispose();
     for (const fn of this.detach) fn();
-    if (this.scene.environment === lightBox) this.scene.environment = null;
+    if (this.scene.environment === studioLighting()) this.scene.environment = null;
     this.scene.fog = null;
     this.scene.background = null;
   }

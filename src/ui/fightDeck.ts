@@ -31,7 +31,9 @@ const visible = (el: HTMLElement, on: boolean) => {
   if (el.hidden === on) el.hidden = !on;
 };
 const pad = (n: number) => String(n).padStart(2, '0');
-const pct = (n: number) => Math.max(0, Math.min(100, Math.floor(n))) + '%';
+const percents = Array.from({length:101}, (_, i) => i + '%');
+const clocks = Array.from({length:91}, (_, i) => pad(Math.floor(i / 60)) + ':' + pad(i % 60));
+const pct = (n: number) => percents[Math.max(0, Math.min(100, Math.floor(n)))];
 const keys: Partial<Record<string, Command>> = {
   KeyQ: 'dash',
   Digit1: 'dash',
@@ -941,10 +943,7 @@ export class FightDeck {
     if (s.screen === 'launch' || (s.screen === 'fight' && w.time < 1.2)) this.launch();
     else visible(this.bay, false);
     const seconds = Math.max(0, Math.ceil(s.clock));
-    text(
-      $('clock'),
-      pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60),
-    );
+    text($('clock'), clocks[seconds]);
     const context = playing && (!w.lesson || w.surgeReady) ? surgeLabel(f, w) : '';
     // Read the same clock as the resolver. Respond on the first displayed
     // frame of a challenge and retire the invitation immediately on expiry.

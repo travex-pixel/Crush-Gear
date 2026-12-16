@@ -2,7 +2,7 @@
 .casting {
   display: block;
   aspect-ratio: 256 / 168;
-  background: var(--casting-atlas) no-repeat;
+  background: url('../assets/machines.webp') no-repeat;
   background-size: var(--casting-size);
   filter: drop-shadow(0 4px 3px #000a);
   pointer-events: none;

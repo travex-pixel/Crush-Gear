@@ -1,4 +1,3 @@
-import { unzipSync } from 'fflate';
 // Model numbers for GearBuilder 4c83dca. These are group references,
 // not roster positions. Verify them against the local source catalogue.
 const previousGroups = {
@@ -179,6 +178,7 @@ export async function changePack(selection?: FileList) {
         throw Error('ZIP too large. Choose the game folder instead.');
       let total = 0,
         entries = 0;
+      const { unzipSync } = await import('./unpack.ts');
       const parts = unzipSync(new Uint8Array(await selection[0].arrayBuffer()), {
         filter(entry) {
           if (!files.has(pathOf(entry.name))) return false;
