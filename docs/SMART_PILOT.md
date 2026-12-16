@@ -2,9 +2,9 @@
 
 Branch `studio/smart-pilot`, based on `d46e15c`. Combat milestone `cbc932b`, roster and Rookie UI `d68fae7`, camera and tuning correction `e8a42d2`. Run `git diff --name-status d46e15c..HEAD` for the complete file manifest. The GitHub Pages branch is unchanged.
 
-[Offline game](review/smart/Crush-Gear-Smart-Pilot.zip) · [Previous lineup](review/rivals/roster.jpg) · [Revised lineup](review/smart/roster.jpg) · [Overhead](review/smart/top.jpg) · [Rear](review/smart/rear.jpg) · [Gaiki](review/smart/gaiki.jpg)
+[Offline game](../review/smart/Crush-Gear-Smart-Pilot.zip) · [Previous lineup](../review/rivals/roster.jpg) · [Revised lineup](../review/smart/roster.jpg) · [Overhead](../review/smart/top.jpg) · [Rear](../review/smart/rear.jpg) · [Gaiki](../review/smart/gaiki.jpg)
 
-[Phoenix versus Gaiki](review/smart/showdown.mp4) is a silent 4.67 s capture from the unranked Showdown opener. It samples the live game canvases at 12 frames per simulated presentation second with manual frame stepping. Use it to inspect composition and effects. It does not measure real-time performance.
+[Phoenix versus Gaiki](../review/smart/showdown.mp4) is a silent 4.67 s capture from the unranked Showdown opener. It samples the live game canvases at 12 frames per simulated presentation second with manual frame stepping. Use it to inspect composition and effects. It does not measure real-time performance.
 
 ## First battle
 
@@ -27,7 +27,7 @@ Open the extracted HTML in a WebGL2 browser. For development use Node 24, `npm c
 - `src/sim/physics/contact.ts`, `combatResolver.ts` and `combat/wear.ts` sweep rotating groups of discs for the front, wheel hubs, frame and applicable rear parts. Off-centre impulses rotate the gear. Side loads between the wheels reach the bearings. Rapid battery reversals can scrub speed and expose a chassis. A genuine dodge, guard or punish can bypass that penalty.
 - `src/render/` revises all 15 built-in machines, including Eagle's helmet and extended sweep, Phoenix's trident and rear blade, Gaiki's diadem and rollers, distinct Bull and Dino evolutions, drill variants and rival castings. The shared wheelbase stays at 0.67 world units. The line-up images were captured during development before the last small trim edits. The two snapshots in the viewer are built-in models, both captured under the same orthographic lens.
 - `src/sim/combat/choreography.ts` and `signatures.ts` define 17 techniques across 22 gear and move pairings. The presentation uses `src/vfx/`, `src/camera/` and `src/audio/`. Contact, phase and resource logic stay in simulation. The sword dive, kinetic return, plough, drill, saw and dragon paths have different impact or miss conditions. Audio distinguishes impacts on wheel, front, rear and chassis. Highlight playback retains the hit parts and spin orientation.
-- `src/ui/`, `src/styles/guidance.css`, `src/pass2.ts` and `src/sim/game/` share legal action prompts, practice, persistent settings, workshop stats and post-match hints. The camera accounts for projected build reach and checks both subjects over the bank. [Before the correction](review/smart/obstructed.jpg) · [After](review/smart/rookie-prompt-wide.jpg) · [Portrait](review/smart/rookie-prompt.jpg) · [Workshop](review/smart/rookie-tune-wide.jpg).
+- `src/ui/`, `src/styles/guidance.css`, `src/pass2.ts` and `src/sim/game/` share legal action prompts, practice, persistent settings, workshop stats and post-match hints. The camera accounts for projected build reach and checks both subjects over the bank. [Before the correction](../review/smart/obstructed.jpg) · [After](../review/smart/rookie-prompt-wide.jpg) · [Portrait](../review/smart/rookie-prompt.jpg) · [Workshop](../review/smart/rookie-tune-wide.jpg).
 
 ## Verification
 

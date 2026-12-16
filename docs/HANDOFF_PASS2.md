@@ -4,7 +4,7 @@ See [the current handoff](SMART_PILOT.md) for the new offline build, tests, evid
 
 ## Roster scale and Gaiki review
 
-Branch `studio/anime-showdown`, compared with `69ba68a`. [Before](review/rivals/trio-before.jpg) · [After](review/rivals/trio.jpg) · [Overhead](review/rivals/top.jpg) · [Gaiki front](review/rivals/gaiki.jpg) · [Rear](review/rivals/rear.jpg) · [Old roster](review/rivals/roster-before.jpg) · [New roster](review/rivals/roster.jpg) · [Offline game](review/rivals/Crush-Gear-Rivals.zip)
+Branch `studio/anime-showdown`, compared with `69ba68a`. [Before](../review/rivals/trio-before.jpg) · [After](../review/rivals/trio.jpg) · [Overhead](../review/rivals/top.jpg) · [Gaiki front](../review/rivals/gaiki.jpg) · [Rear](../review/rivals/rear.jpg) · [Old roster](../review/rivals/roster-before.jpg) · [New roster](../review/rivals/roster.jpg) · [Offline game](../review/rivals/Crush-Gear-Rivals.zip)
 
 The old shared frame had 1.36 ring units between axles, compared with 0.660 on Eagle and 0.662 on Phoenix. Different showroom distances masked the mismatch. All 15 built-in kits and the [optional GearBuilder adapter](GEARBUILDER.md) now use 0.67. Length and width still vary with overhang, wheel tips and silhouette. In a fixed three-quarter orthographic view the ratio of Gaiki to Eagle in opaque projected area fell from 4.068 / 1.642 (2.48×) to 2.218 / 1.807 (1.23×). This measures pixels visible from one camera angle. No combat stats, hit detection or rules changed.
 
@@ -12,7 +12,7 @@ The built-in models are independent interpretations. Gaiki combines the supplied
 
 Run `node tools/roster-sheet.mjs /tmp/cg` to generate consistent images and area measurements. Run `npm run test:models` for 15 stock and two workshop assemblies. The checks include finite vertices, axle geometry, size bounds and forward reach in neutral. Animated and imported tips can still move outside the simulation proxy. The optional adapter suite exercised 39 builds over 120 poses each. TypeScript, standalone build, simulation (100 seeded rounds plus repeat runs) and duel studies passed. The primary and /play/ entries use the same compiled code.
 
-[Eagle vs Gaiki](review/rivals/eagle-portrait.jpg) · [Phoenix vs Gaiki](review/rivals/phoenix-portrait.jpg)
+[Eagle vs Gaiki](../review/rivals/eagle-portrait.jpg) · [Phoenix vs Gaiki](../review/rivals/phoenix-portrait.jpg)
 
 The offline Chromium run exercised touch controls at 390×844 and 844×390 with SwiftShader and DPR 2. In a rapid exchange, two contact labels overlapped on the first portrait capture. Close hits now keep the tactical callout visible over a generic damage tick. The separate import run checked folder and ZIP selection, invalid pack rejection, reload, removal and an imported Phoenix vs Gaiki fight (25 draws for the sampled frame). No physical-device performance claim.
 
@@ -22,9 +22,9 @@ The offline Chromium run exercised touch controls at 390×844 and 844×390 with 
 
 Work is isolated on `studio/flagship`. The gameplay commit is `3360860` against `f15ac20`. The Classic callout fix is in `1c02eb2`. The final application and Pages build are in `367731a`. No merge or deployment. The earlier [architecture audit](ARCHITECTURE_AUDIT.md) covers the transition to Vite and headless combat. The initial Pass 2 report is available via `git show f15ac20:HANDOFF_PASS2.md`.
 
-[Title before](review/flagship/before-title.jpg) · [Title now](review/flagship/title.jpg) · [Garage before](review/flagship/before-garage.jpg) · [Garage now](review/flagship/garage.jpg) · [Fight before](review/flagship/before-fight.jpg) · [Fight now](review/flagship/landscape.jpg)
+[Title before](../review/flagship/before-title.jpg) · [Title now](../review/flagship/title.jpg) · [Garage before](../review/flagship/before-garage.jpg) · [Garage now](../review/flagship/garage.jpg) · [Fight before](../review/flagship/before-fight.jpg) · [Fight now](../review/flagship/landscape.jpg)
 
-[Mobile home](review/flagship/home.jpg) · [Choice](review/flagship/select.jpg) · [Tuning bay](review/flagship/bench.jpg) · [Cup](review/flagship/cup.jpg) · [Versus](review/flagship/versus.jpg) · [Launch](review/flagship/launch.jpg) · [Perfect](review/flagship/portrait.jpg) · [Finisher](review/flagship/signature.jpg) · [Illustrated artwork slots](review/flagship/art-slots.jpg)
+[Mobile home](../review/flagship/home.jpg) · [Choice](../review/flagship/select.jpg) · [Tuning bay](../review/flagship/bench.jpg) · [Cup](../review/flagship/cup.jpg) · [Versus](../review/flagship/versus.jpg) · [Launch](../review/flagship/launch.jpg) · [Perfect](../review/flagship/portrait.jpg) · [Finisher](../review/flagship/signature.jpg) · [Illustrated artwork slots](../review/flagship/art-slots.jpg)
 
 ## Start a round
 
@@ -112,7 +112,7 @@ The paired comparison uses identical first-round seeds, builds, venues, difficul
 - Chromium touch emulation measured four buttons of 91.5×101 at 390×844 and 94.94×68 at 844×390. Smaller HUD fixtures at 320 and 568 pixels wide gave 74×80 and 67×68. Controls are split across the lower corners in landscape, with the tools above the action on portrait. No physical phone or gamepad was tested.
 - An isolated Web Audio probe exercised all 17 move voices, motor pitch changes, mute, pause and disposal. Haptic calls were observed via a browser spy. Speaker quality, vibration strength and thermal limits remain unverified.
 
-[World Cup portrait](review/flagship/watch-portrait.jpg) · [Landscape](review/flagship/watch-landscape.jpg) · [Royale](review/flagship/royale.jpg) · [Pit](review/flagship/pit.jpg) · [Replay](review/flagship/replay.jpg)
+[World Cup portrait](../review/flagship/watch-portrait.jpg) · [Landscape](../review/flagship/watch-landscape.jpg) · [Royale](../review/flagship/royale.jpg) · [Pit](../review/flagship/pit.jpg) · [Replay](../review/flagship/replay.jpg)
 
 ### Performance limits
 
@@ -152,7 +152,7 @@ The title previously used 16 calls. Caching the showroom increases retained geom
 
 A separate self-contained HTML download embeds the primary production game, fonts and illustrations. It omits the Classic link and legacy challenge redirect. The managed browser blocks direct file navigation. The smoke test served the exact HTML bytes through a local intercepted response, with networking disabled, and reached Battle → Fight → Skip → Launch. For reliable persistence and both editions, use the normal HTTP build. An offline HTML file is a snapshot and will not pick up PNGs added later.
 
-[World Cup finish](review/flagship/finish.mp4) is a silent 640×360 excerpt sampled at 15 frames per second. It uses the primary renderer and effects canvas without the HTML HUD. The recording script set the session seed to 17 before starting a Phoenix versus Gaiki AI round. It advanced the fixed-step engine to the late exchange, sampled every four steps and trimmed stale labels from the initial fast-forward. The clip shows the aerial struggle and ring-out. This is a presentation sample, not a live device capture or a scripted win.
+[World Cup finish](../review/flagship/finish.mp4) is a silent 640×360 excerpt sampled at 15 frames per second. It uses the primary renderer and effects canvas without the HTML HUD. The recording script set the session seed to 17 before starting a Phoenix versus Gaiki AI round. It advanced the fixed-step engine to the late exchange, sampled every four steps and trimmed stale labels from the initial fast-forward. The clip shows the aerial struggle and ring-out. This is a presentation sample, not a live device capture or a scripted win.
 
 ### Classic compatibility
 
@@ -162,7 +162,7 @@ The initial Classic pass timed out waiting for the deck after launch. Moving the
 
 All 15 models mounted in the primary showroom in the Chromium review. The regular 390×844 bench and the smaller 360×740 and 667×375 layouts fit the sampled standard gear panel. The tuning drawer can scroll vertically on short screens. One manually stopped render loop captured an empty canvas on the first frame immediately after resizing. The following render restored it. Repeat rapid rotation on hardware. No persistent blank view appeared in the normal navigation tests.
 
-[360×740](review/flagship/garage360.jpg) · [667×375](review/flagship/garage667.jpg) · [844×390](review/flagship/garage844.jpg) · [Earned badge](review/flagship/perfect.png) · [Lock and crest](review/flagship/clash.png) · [Zenith](review/flagship/zenith.jpg) · [Wide zenith](review/flagship/zenithwide.jpg) · [Victory](review/flagship/victory.jpg) · [Defeat](review/flagship/defeatwide.jpg)
+[360×740](../review/flagship/garage360.jpg) · [667×375](../review/flagship/garage667.jpg) · [844×390](../review/flagship/garage844.jpg) · [Earned badge](../review/flagship/perfect.png) · [Lock and crest](../review/flagship/clash.png) · [Zenith](../review/flagship/zenith.jpg) · [Wide zenith](../review/flagship/zenithwide.jpg) · [Victory](../review/flagship/victory.jpg) · [Defeat](../review/flagship/defeatwide.jpg)
 
 The result fixtures were captured consecutively, so their in-memory trophy counters include prior inspection results. The screenshots and movie precede a final grammar correction for single wins, medals, counters and locks. The final package was rebuilt with that correction.
 

@@ -1,6 +1,6 @@
 # The first duel
 
-[Play the offline build](review/smart/Crush-Gear-Smart-Pilot.zip) · [See the opening and the playable retry](review/smart/First-Minute.pdf)
+[Play the offline build](../review/smart/Crush-Gear-Smart-Pilot.zip) · [See the opening and the playable retry](../review/smart/First-Minute.pdf)
 
 Extract the ZIP and open the HTML in a WebGL2 browser. On a new profile tap **Battle** and **Fight**. Garuda Phoenix drives itself. Press **Launch** on gold or hold and release there. Let a telegraphed charge come in, tap **Spin** to dodge, then **Dash** into the opening. Gaiki can guard instead, so watch the cue. Hold **Surge** in locks. Tap **Signature** when charged and in reach. On keyboard use Space to launch and Q, W, E, R for Dash, Spin, Surge and Signature.
 

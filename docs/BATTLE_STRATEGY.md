@@ -1,6 +1,6 @@
 # Make the next fight personal
 
-[Four-page visual guide](review/podium/battle-strategy.pdf) · [Phone damage check](review/podium/cracked.jpg)
+[Four-page visual guide](../review/podium/battle-strategy.pdf) · [Phone damage check](../review/podium/cracked.jpg)
 
 **Design bet** · A new player should be able to say “I saw his rollers turn, dodged him and cracked his side.” The job of the camera, animation, music and coaching is to make that sentence true. The best early test is what a player can explain with the sound off.
 
@@ -14,7 +14,7 @@
 - **Wear risk** and **Self KO** have different meanings. The latter means the selected move would exhaust the remaining chassis or battery immediately. The move stays yours to choose. A chassis lost to activation gets a specific tip in Quick Battle.
 - The picker, named verdict and podium introduced in the previous build remain. The winner stays identified during a replay, even when the camera follows a tumbling loser.
 
-[See the eight rendered damage states](review/podium/fracture.jpg) · [Check the phone view](review/podium/critical.jpg)
+[See the eight rendered damage states](../review/podium/fracture.jpg) · [Check the phone view](../review/podium/critical.jpg)
 
 ## What 800 scripted beginner fights tell us
 

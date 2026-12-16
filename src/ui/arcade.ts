@@ -454,7 +454,7 @@ export class ArcadeUI {
     let body = '';
     if (kind === 'options')
       body =
-        '<h2>Settings</h2>' +
+        '<h2>Settings <small>v3.0 · 16 Dec</small></h2>' +
         btn('models', 'GearBuilder · ' + (modelSource.enabled ? 'Active' : 'Import models')) +
         btn('mute', 'Sound · ' + (a.muted ? 'Off' : 'On')) +
         btn('lens', 'Camera · ' + { FULL: 'Anime', LITE: 'Player', TACTICAL: 'Tactical' }[a.director]) +

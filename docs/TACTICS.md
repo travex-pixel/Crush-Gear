@@ -2,7 +2,7 @@
 
 **Keep the four commands in fixed positions.** Let players decide what to save, when to commit and how to answer a rival. Reactions need to be available when the machine needs them. A draw system makes more sense for optional choices before a fight, where players have time to compare trade-offs.
 
-[Illustrated field guide](review/tactics/Field-Guide.pdf) · [Roster, stock references and matchup advice](ROSTER.md) · [Offline game](review/tactics/Crush-Gear-Tactical.zip)
+[Illustrated field guide](../review/tactics/Field-Guide.pdf) · [Roster, stock references and matchup advice](ROSTER.md) · [Offline game](../review/tactics/Crush-Gear-Tactical.zip)
 
 ## What prompted the change
 
@@ -23,7 +23,7 @@ The supplied PS1 sheets for reference A show pilot and machine pairings, gauges 
 | Weapons lock | Hold Surge. In an aerial lock tap again on gold. | One ignition per lock. Holding applies pressure. The gold bonus can score only once. Mass, speed and preparation still count. |
 | Tipped or going over the rail | Hold Surge to recover or tap it for a rear-claw save when offered | These stay available at zero TP. A rear-claw save requires compatible hardware and is spent for the round. |
 
-![Real block against Gaiki captured through the mobile controls](review/tactics/block.jpg)
+![Real block against Gaiki captured through the mobile controls](../review/tactics/block.jpg)
 
 Both motors start with 3 TP and regenerate a point per 2.1 simulation seconds outside locks and signature phases. Commands normally commit for 0.44 s. An immediate brake during charge and the earned return are exceptions. A blind last-point expenditure exposes the machine for up to 0.95 s with reduced drive and a punishable guard. There is no passive health penalty. An opponent has to make contact. An input rejected by the motor cannot redirect the pilot. Signature spends Spirit, battery and durability separately.
 
@@ -31,7 +31,7 @@ The 10 Hz AI banks a response when safe. Anchors can read a finisher and plant t
 
 ## Experiment
 
-[Raw paired study results](review/tactics/results)
+[Raw paired study results](../review/tactics/results)
 
 The first cooldown prototype let random play win 72/100 Rookie fights. A long motor penalty overcorrected to 9/100, worse than the hands-off pilot at 23. The shorter opening, AI reserve and tactical refunds brought the original fixed-step comparison to 37 random wins, 33 cycling, 22 idle and 88 guided on 100 seeds. Guided players had their first actionable prompt response at a median 3.20 s and first cast at 20.72 s of modeled play in the opening study. All 100 cast at least once and 92 connected. These policies describe bots.
 

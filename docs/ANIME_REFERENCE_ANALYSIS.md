@@ -1,10 +1,10 @@
 # Phoenix vs Gaiki • reference review
 
-Baseline is `4718b34` on studio/flagship, including [rendered frames](review/flagship) and [KO clip](review/flagship/finish.mp4). Read REFERENCE_INDEX.md and inspected the 13 sheets from Crush_Gear_Video_Reference_Pack.zip before implementation. These were reference stills only. No video streams, dialogue or audio were supplied or fetched. The pack and its overlays are excluded from the build.
+Baseline is `4718b34` on studio/flagship, including [rendered frames](../review/flagship) and [KO clip](../review/flagship/finish.mp4). Read REFERENCE_INDEX.md and inspected the 13 sheets from Crush_Gear_Video_Reference_Pack.zip before implementation. These were reference stills only. No video streams, dialogue or audio were supplied or fetched. The pack and its overlays are excluded from the build.
 
 ## Smart Pilot follow-up
 
-The [current handoff](SMART_PILOT.md) and [move definitions](src/sim/combat/choreography.ts) cover 22 combinations. The submitted Phoenix, Eagle and Gaiki images anchor the profile changes. Reference A around 5:02–5:05 and 5:27–5:30 informed optional reaction prompts over live combat. The player can hold a lock, counter or sidestep a charge, punish a recovery, or answer a signature. The pilot continues to steer with no input.
+The [current handoff](SMART_PILOT.md) and [move definitions](../src/sim/combat/choreography.ts) cover 22 combinations. The submitted Phoenix, Eagle and Gaiki images anchor the profile changes. Reference A around 5:02–5:05 and 5:27–5:30 informed optional reaction prompts over live combat. The player can hold a lock, counter or sidestep a charge, punish a recovery, or answer a signature. The pilot continues to steer with no input.
 
 B around 0:12–0:45 and 6:32–7:10 informed the wing, bird and sword motifs. Around 2:33–3:20 the dragon, rings and seal informed Gaiki's sequence. B around 0:50–1:20, 1:25–1:55 and 2:00–2:20 informed the vortex, fire and drilling treatments. The timing, physics, three-head variation, pilot text and simultaneous showcase are game interpretations. Palette resemblance alone cannot assign a machine or a move to a PS1 clip. Check the original video frames for alignment, joint travel, contacts, shot lengths and sound onsets in the next pass. No audiovisual samples were extracted.
 
@@ -95,10 +95,10 @@ Deliberate Phoenix inputs won 77 of the paired 100, random inputs won 50. Both p
 
 Branch `studio/anime-showdown` separates the observation matrix (`5f609e7`), model pipeline (`60f1d97`), combat (`6bdd684`), presentation and workshop (`5d91c6a`) and Pages build (`7cef392`). Use `git diff --stat 4718b34..HEAD` for the complete file list.
 
-- [Home](review/showdown/title.jpg) · [Face-off](review/showdown/versus.jpg) · [Release](review/showdown/launch.jpg) · [Portrait](review/showdown/portrait.jpg) · [Landscape](review/showdown/landscape.jpg)
-- [Blade](review/showdown/sword.jpg) · [Bird](review/showdown/phoenix.jpg) · [Ice coil](review/showdown/dragon.jpg) · [Seal](review/showdown/gaiki.jpg) · [Convergence](review/showdown/converge.jpg) · [Surge timing](review/showdown/showdown-p.jpg)
-- [Weapon lock](review/showdown/lock-p.jpg) · [Rim save](review/showdown/rim.jpg) · [Workshop](review/showdown/workshop.jpg) · [Cross-fit](review/showdown/parts-wide.jpg) · [Broadcast](review/showdown/spectator1.jpg)
-- [New 8.6-second reel](review/showdown/showcase.mp4). The earlier [finish clip](review/flagship/finish.mp4) focuses on an impact and the KO. This reel shows the sword rising above the gear, the bird following its dive, the dragon coiling up to the seal and both machines closing to a single point before separating. It combines three staged activations. It samples actual WebGL and effects canvases every six simulation ticks at 560×316, 10 fps, with sound and HTML controls omitted. The clips cover different exchanges. Use the playable version for input, pacing and audio.
+- [Home](../review/showdown/title.jpg) · [Face-off](../review/showdown/versus.jpg) · [Release](../review/showdown/launch.jpg) · [Portrait](../review/showdown/portrait.jpg) · [Landscape](../review/showdown/landscape.jpg)
+- [Blade](../review/showdown/sword.jpg) · [Bird](../review/showdown/phoenix.jpg) · [Ice coil](../review/showdown/dragon.jpg) · [Seal](../review/showdown/gaiki.jpg) · [Convergence](../review/showdown/converge.jpg) · [Surge timing](../review/showdown/showdown-p.jpg)
+- [Weapon lock](../review/showdown/lock-p.jpg) · [Rim save](../review/showdown/rim.jpg) · [Workshop](../review/showdown/workshop.jpg) · [Cross-fit](../review/showdown/parts-wide.jpg) · [Broadcast](../review/showdown/spectator1.jpg)
+- [New 8.6-second reel](../review/showdown/showcase.mp4). The earlier [finish clip](../review/flagship/finish.mp4) focuses on an impact and the KO. This reel shows the sword rising above the gear, the bird following its dive, the dragon coiling up to the seal and both machines closing to a single point before separating. It combines three staged activations. It samples actual WebGL and effects canvases every six simulation ticks at 560×316, 10 fps, with sound and HTML controls omitted. The clips cover different exchanges. Use the playable version for input, pacing and audio.
 
 ### Automated verification
 
@@ -123,14 +123,14 @@ The flagship kits support linked front and rear assemblies, stock restore, tyres
 
 ### Single-file download
 
-Use `npm run build:standalone` to produce `dist/Crush-Gear-Showdown.html`. It embeds the current main application, fonts, styles and [runtime notices](assets/NOTICE.txt). The separate Classic game and its challenge redirect stay in the normal build. The optional packager will stop if it finds external PNG artwork until that artwork can be embedded too. The normal Vite and Pages builds retain their progressive artwork loading.
+Use `npm run build:standalone` to produce `dist/Crush-Gear-Showdown.html`. It embeds the current main application, fonts, styles and [runtime notices](../assets/NOTICE.txt). The separate Classic game and its challenge redirect stay in the normal build. The optional packager will stop if it finds external PNG artwork until that artwork can be embedded too. The normal Vite and Pages builds retain their progressive artwork loading.
 
 The cloud browser blocked direct file navigation. An offline Chromium context received only the single HTML response through a local Playwright route. A scripted check with `?qa=journey` tapped Battle and Fight in portrait, released on the perfect window, exercised keyboard commands and advanced three matches at fixed ticks to results in 33.4, 35.25 and 36.22 simulated seconds. Both sides recorded wins. The run also opened the spectator fixture with zero page errors or failed requests. This verifies the packaged content independently of a file manager's launch behaviour.
 
-The separate [offline first-run check](tools/test-standalone.mjs) also passed without a query string, QA hooks or manual simulation steps. Run `node tools/test-standalone.mjs` after the standalone build. It checks for accidental external requests, taps through to Phoenix versus Gaiki, uses Space at launch and verifies all four live buttons.
+The separate [offline first-run check](../tools/test-standalone.mjs) also passed without a query string, QA hooks or manual simulation steps. Run `node tools/test-standalone.mjs` after the standalone build. It checks for accidental external requests, taps through to Phoenix versus Gaiki, uses Space at launch and verifies all four live buttons.
 
 ### Garuda Phoenix visual comparison
 
 The later user-supplied anime still and painted toy turnaround add a closer view of the face, flanks and rear. The red eye, three black slots, white forehead and blue and gold side panels are visible in both. The toy angles clarify the individual silver drums, four gold claws, recessed green lens and low rear blade. The gold is brighter on the painted toy. The new public model uses the toy for side and rear shapes and the still for contrast. It has no new footage or timing claims.
 
-[GearBuilder verification](GEARBUILDER.md#stock-phoenix-alignment) confirms the stock IDs and explains the independent model. Compare the public [mobile title](review/rivals/phoenix-home.jpg), [selection](review/rivals/phoenix-wide.jpg), [opening exchange](review/rivals/phoenix-fight.jpg) and [aerial duel](review/rivals/beat.jpg). Recheck the trident stroke rate, wheel phase under load and weapon contact timing against future footage.
+[GearBuilder verification](GEARBUILDER.md#stock-phoenix-alignment) confirms the stock IDs and explains the independent model. Compare the public [mobile title](../review/rivals/phoenix-home.jpg), [selection](../review/rivals/phoenix-wide.jpg), [opening exchange](../review/rivals/phoenix-fight.jpg) and [aerial duel](../review/rivals/beat.jpg). Recheck the trident stroke rate, wheel phase under load and weapon contact timing against future footage.

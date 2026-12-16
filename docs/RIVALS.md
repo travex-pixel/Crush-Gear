@@ -9,7 +9,7 @@ This update builds on [the reference and provenance report](ANIME_REFERENCE_ANAL
 - When a rival commits, tap **Signature** or press **R** during the gold invitation to contest it. You need full Spirit and enough battery and chassis strength to survive activation. The window is 0.85 seconds in the simulation. Decision assist gives you extra real time. The AI can briefly hold its charge while fighting if its rival is close to ready.
 - On results, **Replay** shows the ending. **Best Play** shows the strongest recorded exchange, even early in the fight. **Make clip → Save clip** records that play locally without sound. A Share button appears if the device supports file sharing. The game never uploads the file. Save it before starting another match.
 
-[Selection](review/rivals/select.jpg) · [Approach](review/rivals/duel.jpg) · [Surge timing](review/rivals/beat.jpg) · [Duel invitation](review/rivals/challenge.jpg) · [Lock break](review/rivals/echo.jpg) · [Results](review/rivals/result.jpg) · [Landscape](review/rivals/landscape.jpg) · [Replay](review/rivals/best.jpg)
+[Selection](../review/rivals/select.jpg) · [Approach](../review/rivals/duel.jpg) · [Surge timing](../review/rivals/beat.jpg) · [Duel invitation](../review/rivals/challenge.jpg) · [Lock break](../review/rivals/echo.jpg) · [Results](../review/rivals/result.jpg) · [Landscape](../review/rivals/landscape.jpg) · [Replay](../review/rivals/best.jpg)
 
 ## What changed in Standard
 

@@ -2,7 +2,7 @@
 
 The player should be able to look away at the impact, return at any point and name the winner. The previous replay removed the scoreboard, left only a skip button and could show a damage callout over either machine. A lock victory could look like a match victory. At the rail, an unrelated orbit could also put a wall in front of the collision.
 
-[Visual review with model comparisons](review/podium/visual-review.pdf) · [Winning replay](review/podium/replay.mp4) · [Offline build](review/smart/Crush-Gear-Smart-Pilot.zip)
+[Visual review with model comparisons](../review/podium/visual-review.pdf) · [Winning replay](../review/podium/replay.mp4) · [Offline build](../review/smart/Crush-Gear-Smart-Pilot.zip)
 
 ## Give each shot a job
 
