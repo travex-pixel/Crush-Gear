@@ -1,4 +1,3 @@
-import atlas from '../assets/machines.webp?inline';
 import { gears } from '../sim/data/gears.ts';
 
 // tools/machine-atlas.mjs renders five columns using the stock garage materials.
@@ -6,7 +5,6 @@ import { gears } from '../sim/data/gears.ts';
 const columns = 5;
 const rows = Math.ceil(gears.length / columns);
 const root = document.documentElement.style;
-root.setProperty('--casting-atlas', 'url("' + atlas + '")');
 root.setProperty('--casting-size', columns * 100 + '% ' + rows * 100 + '%');
 export const gearIndex = (id: string) => gears.findIndex((g) => g.id === id);
 export function casting(index: number) {

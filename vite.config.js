@@ -20,6 +20,13 @@ export default defineConfig({
   publicDir: '../public',
   base: './',
   build: {
+    // The standalone rebundle folds dynamic imports back into its script.
+    // Preload only the static graph so it never fetches external chunks.
+    modulePreload: {
+      resolveDependencies(_, deps, { hostType }) {
+        return hostType === 'html' ? deps : deps.filter((file) => file.endsWith('.css'));
+      },
+    },
     outDir: '../dist',
     emptyOutDir: true,
     assetsDir: 'assets',

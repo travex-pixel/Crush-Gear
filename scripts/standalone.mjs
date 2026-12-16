@@ -20,8 +20,9 @@ const js = buildSync({
   write: false,
   legalComments: 'inline',
 }).outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-const css = read(styles).replace(/url\(["']?(?:\.\/)?([^"')]+\.woff2)["']?\)/g, (_, file) =>
-  'url("data:font/woff2;base64,' + fs.readFileSync('dist/assets/' + file).toString('base64') + '")',
+const css = read(styles).replace(/url\(["']?(?:\.\/)?([^"')]+\.(?:woff2|webp))["']?\)/g, (_, file) =>
+  'url("data:' + (file.endsWith('.webp') ? 'image/webp' : 'font/woff2') + ';base64,' +
+    fs.readFileSync('dist/assets/' + file).toString('base64') + '")',
 );
 const html = page
   .replace('href="./assets/share/turbo-icon.png"', () =>

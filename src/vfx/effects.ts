@@ -51,6 +51,7 @@ type Track = {
 };
 
 export class Effects {
+  lean = false;
   reducedMotion = false;
   reducedFlashes = false;
   private readonly ink: Ink;
@@ -144,8 +145,8 @@ export class Effects {
     Object.assign(slot, { x, y, z, text, color, max: life, life, badge, contact });
   }
   private spray(e: SimEvent, blue: boolean, n: number, amp: number) {
-    const f = this.world?.fighters.find((f) => f.id === e.actor);
-    const q = this.world?.fighters.find((f) => f.id === e.target);
+    const f = this.world?.fighters[e.actor];
+    const q = this.world?.fighters[e.target];
     const floor = bankHeight(e.x, e.z);
     const yaw = f && q ? Math.atan2(q.x - f.x, q.z - f.z) : (f?.yaw ?? 0);
     // Local sequence only. Replaying an event serial reproduces its cone of sparks.
@@ -154,23 +155,22 @@ export class Effects {
       seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
       return seed / 4294967296;
     };
+    if (this.lean) n = Math.ceil(n * 0.44);
     for (let i = 0; i < n; i++) {
       const slot = this.particles[this.particleHead++ % this.particles.length];
       const theta = yaw + (i % 2 ? 1 : -1) * (0.46 + rand() * 1.3),
         speed = (2.5 + rand() * 6) * amp;
       const life = (0.14 + rand() * 0.27) * (blue ? 1.22 : 1);
-      Object.assign(slot, {
-        x: e.x,
-        y: Math.max(floor + 0.35, q && f ? (q.y + f.y) * 0.5 + 0.38 : floor + 0.38),
-        z: e.z,
-        vx: Math.sin(theta) * speed,
-        vy: 0.4 + rand() * 3.8,
-        vz: Math.cos(theta) * speed,
-        life,
-        max: life,
-        smoke: false,
-        color: blue ? (i % 3 ? '#64ceff' : '#f1fbff') : i % 4 ? '#ffac36' : '#fff2bd',
-      });
+      slot.x = e.x;
+      slot.y = Math.max(floor + 0.35, q && f ? (q.y + f.y) * 0.5 + 0.38 : floor + 0.38);
+      slot.z = e.z;
+      slot.vx = Math.sin(theta) * speed;
+      slot.vy = 0.4 + rand() * 3.8;
+      slot.vz = Math.cos(theta) * speed;
+      slot.life = life;
+      slot.max = life;
+      slot.smoke = false;
+      slot.color = blue ? (i % 3 ? '#64ceff' : '#f1fbff') : i % 4 ? '#ffac36' : '#fff2bd';
     }
   }
   event(e: SimEvent) {
@@ -178,7 +178,7 @@ export class Effects {
       this.reset();
       return;
     }
-    const f = this.world?.fighters.find((f) => f.id === e.actor),
+    const f = this.world?.fighters[e.actor],
       y = f?.y ?? bankHeight(e.x, e.z);
     switch (e.type) {
       case 'go':
@@ -343,7 +343,7 @@ export class Effects {
     if (load <= 0 || (!clamped && speed < 1.5)) return;
     const fx = Math.sin(f.yaw),
       fz = Math.cos(f.yaw);
-    const n = this.reducedMotion ? 1 : 1 + Math.floor(load * 4);
+    const n = this.reducedMotion || this.lean ? 1 : 1 + Math.floor(load * 4);
     for (let i = 0; i < n; i++) {
       const p = this.particles[this.particleHead++ % this.particles.length];
       const tick = ++tr.sequence,
@@ -417,30 +417,27 @@ export class Effects {
       }
       track.head = (track.head + 1) % 17;
       track.count = Math.min(17, track.count + 1);
-      Object.assign(track.poses[track.head], {
-        x: f.x,
-        y: f.y,
-        z: f.z,
-        yaw: f.yaw,
-      });
+      const pose = track.poses[track.head];
+      pose.x = f.x;
+      pose.y = f.y;
+      pose.z = f.z;
+      pose.yaw = f.yaw;
       track.sample = 0.035;
     }
     const mist = !!f.phase && signatureDefinition(f)?.pattern === 'mist' && f.phase !== 'RECOVERY';
     if ((f.damage > 65 || mist) && !f.ko && track.smoke <= 0) {
       const p = this.particles[this.particleHead++ % this.particles.length];
       const a = f.yaw + Math.PI + 0.37 * Math.sin(this.time * 9 + f.id);
-      Object.assign(p, {
-        x: f.x + Math.sin(a) * 0.76,
-        y: f.y + 0.6,
-        z: f.z + Math.cos(a) * 0.76,
-        vx: Math.sin(a) * 0.35,
-        vy: mist ? 0.72 : 1.1,
-        vz: Math.cos(a) * 0.35,
-        smoke: true,
-        color: mist ? '#dcccf3' : '#685c52',
-        max: 0.83,
-        life: 0.83,
-      });
+      p.x = f.x + Math.sin(a) * 0.76;
+      p.y = f.y + 0.6;
+      p.z = f.z + Math.cos(a) * 0.76;
+      p.vx = Math.sin(a) * 0.35;
+      p.vy = mist ? 0.72 : 1.1;
+      p.vz = Math.cos(a) * 0.35;
+      p.smoke = true;
+      p.color = mist ? '#dcccf3' : '#685c52';
+      p.max = 0.83;
+      p.life = 0.83;
       track.smoke = mist ? 0.08 : 0.15;
     }
     return track;
@@ -595,6 +592,23 @@ export class Effects {
     const ink = this.ink,
       c = ink.ctx;
     if (!ink.project(x, y, z)) return;
+    // Keep the actual contact visible. A flip countdown takes priority
+    // over transient hit labels, even from a low tracking camera.
+    const left = ink.sx;
+    let bottom = ink.sy;
+    if (!big && this.world) {
+      if (left < 42 || left > ink.w - 42) return;
+      for (const f of this.world.fighters) {
+        if (f.ko || !ink.project(f.x, f.y + 0.45, f.z)) continue;
+        const px = ink.sx, py = ink.sy;
+        if (!ink.project(f.x, f.y + 1.45, f.z)) continue;
+        const radius = Math.max(32, Math.abs(py - ink.sy) * 1.35);
+        if (Math.abs(px - left) > radius + 65) continue;
+        if (f.inverted) return;
+        if (Math.abs(py - bottom) < radius + 20) bottom = Math.min(bottom, py - radius - 8);
+      }
+      if (bottom < (ink.w < ink.h ? 148 : 88) || bottom > ink.h * 0.75) return;
+    }
     c.save();
     c.globalAlpha = opacity;
     c.textAlign = 'center';
@@ -605,9 +619,9 @@ export class Effects {
       'px "Barlow Condensed", sans-serif';
     c.lineWidth = 3.5;
     c.strokeStyle = '#15212b';
-    c.strokeText(label, ink.sx, ink.sy);
+    c.strokeText(label, left, bottom);
     c.fillStyle = color;
-    c.fillText(label, ink.sx, ink.sy);
+    c.fillText(label, left, bottom);
     c.restore();
   }
   /** Contact ink is anchored to the physical hit point, not screen center.
@@ -787,8 +801,8 @@ export class Effects {
     }
     if (this.arcHold > 0) {
       this.arcHold -= dt;
-      const a = world.fighters.find((f) => f.id === this.arcA),
-        b = world.fighters.find((f) => f.id === this.arcB);
+      const a = world.fighters[this.arcA],
+        b = world.fighters[this.arcB];
       if (a && b) {
         const nx = b.x - a.x,
           nz = b.z - a.z,

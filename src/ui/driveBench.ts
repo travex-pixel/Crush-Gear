@@ -1,4 +1,3 @@
-import './driveBench.css';
 import { gears } from '../sim/data/gears.ts';
 import { assemble } from '../sim/game/workshop.ts';
 import type { Session } from '../sim/game/session.ts';

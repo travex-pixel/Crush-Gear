@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { build } from 'vite';
 
 const rootDir = process.cwd();
@@ -11,9 +12,27 @@ const playDir = path.join(stagingDir, 'play');
 // assets, subdirectories and concurrently supplied files untouched.
 const previous = fs.existsSync(assetsDir) ? fs.readdirSync(assetsDir) : [];
 const result = await build();
-const current = new Set(
-  [result].flat().flatMap((bundle) => bundle.output.map((chunk) => chunk.fileName)),
-);
+const output = [result].flat().flatMap((bundle) => bundle.output);
+const current = new Set(output.map((chunk) => chunk.fileName));
+
+// Count the whole title dependency graph, including shared Three.js modules.
+// Dynamic scenes, Classic and local model importers load on demand.
+const chunks = new Map(output.filter((file) => file.type === 'chunk').map((c) => [c.fileName, c]));
+const startup = new Set();
+function include(file) {
+  if (startup.has(file)) return;
+  const chunk = chunks.get(file);
+  if (!chunk) throw Error('Missing title dependency ' + file);
+  startup.add(file);
+  for (const dependency of chunk.imports) include(dependency);
+}
+const title = output.find((c) => c.isEntry && c.name === 'index');
+if (!title) throw Error('Missing title script');
+include(title.fileName);
+let bytes = 0;
+for (const file of startup) bytes += gzipSync(chunks.get(file).code).length;
+console.log('Title JavaScript (' + startup.size + ' scripts, gzip): ' + bytes + ' bytes');
+if (bytes >= 350_000) throw Error('Title JavaScript exceeds the 350 kB mobile budget.');
 // Keep /play/ route synchronized with root index.html using parent-relative URLs.
 const rootHtmlPath = path.join(stagingDir, 'index.html');
 const rootHtml = fs.readFileSync(rootHtmlPath, 'utf8');
@@ -47,7 +66,8 @@ for (const entry of ['index.html', 'legacy.html', 'play', 'assets', 'media']) {
 }
 for (const file of previous) {
   if (
-    /^(index|legacy|localBuilder|fonts|zenith|three\.module)-[\w-]{8}\.(js|css)$/.test(file) &&
+    (/^(index|legacy|localBuilder|unpack|venueEffects|garageExtras|battleScene|fonts|zenith|three\.module)-[\w-]{8}\.(js|css)$/.test(file) ||
+      /^machines-[\w-]{8}\.webp$/.test(file)) &&
     !current.has('assets/' + file)
   ) {
     fs.unlinkSync(path.join(assetsDir, file));

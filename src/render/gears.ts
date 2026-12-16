@@ -7,7 +7,7 @@ import { contactProfile } from '../sim/physics/contact.ts';
 import type { Gear, GearState, VT, Wheel } from '../sim/types.ts';
 import { bankHeight, bankNormal, rimDistance } from '../sim/physics/bowlSdf.ts';
 import { kitMaterial, type MotorUniforms } from './gearGeometry.ts';
-import { loadStock, type LocalRig } from './localBuilder.ts';
+import type { LocalRig } from './localBuilder.ts';
 import { modelSource, supported, type LocalGear } from './gearPack.ts';
 import { castKit, type Mount } from './gearKits.ts';
 import { WHEELBASE } from './modelScale.ts';
@@ -205,6 +205,7 @@ export class GearModel {
     try {
       const swap =
         id === 'phoenix' ? this.gear.weapon !== 'BEAK_TRIDENT' : this.gear.weapon === 'BEAK_TRIDENT';
+      const { loadStock } = await import('./localBuilder.ts');
       const rig = await loadStock(id, wheel, swap);
       if (this.disposed || this.requestedTyre !== wheel || version !== modelSource.version) {
         rig.dispose();
